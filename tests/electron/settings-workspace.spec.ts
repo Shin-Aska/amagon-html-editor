@@ -15,6 +15,9 @@ test('settings dialogs keep a stable frame across every section', async () => {
             window.setMinimumSize(300, 400);
             window.setContentSize(request.width, 835);
         }, { url: harness.page.url(), width });
+        // Native frame rounding on scaled Windows displays can add a CSS pixel.
+        // Pin the renderer to the requested breakpoint regardless of that rounding.
+        await harness.page.setViewportSize({width, height: 835});
         await expect.poll(() => harness.page.evaluate(() => window.innerWidth)).toBe(width);
     };
     try {
@@ -25,7 +28,7 @@ test('settings dialogs keep a stable frame across every section', async () => {
         await harness.page.getByRole('button', { name: 'Presets', exact: true }).click();
         await expect.poll(() => theme.boundingBox()).toEqual(initialBounds);
         const themeSections = ['Colors', 'Presets', 'Typography', 'Spacing', 'Borders', 'Custom CSS'];
-        const appSections = ['General', 'Credentials', 'AI Assistant', 'Media Search'];
+        const appSections = ['General', 'Credentials', 'MCP Server', 'Media Search'];
         for (const width of [1384, 768, 375]) {
             await resize(width);
             const bounds = await theme.boundingBox();
