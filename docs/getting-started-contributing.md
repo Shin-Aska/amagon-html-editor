@@ -2,9 +2,9 @@
 
 Welcome to **Amagon** (internal codename: *Hoarses*). This guide will get you from zero to productive in the codebase.
 
-For AI-provider changes, cover model discovery and generation separately. OpenAI's protocol helpers live in `src/main/openaiProvider.ts`; retain modern GPT/reasoning models, legacy Chat Completions support, explicit model selections, and redacted discovery errors. Codex completion calls must work without a Git repository and use a read-only sandbox. `tests/electron/ai-provider-connectivity.spec.ts` checks modern model choices and API-error recovery through the real Settings UI with fake credentials; it is included in the portable release test command. Enter real credentials only in the app when performing optional live verification.
+Amagon is a desktop HTML editor built with Electron, React, and TypeScript. You can drag blocks onto a canvas, edit properties in the inspector, switch to Monaco for code editing, and export standalone sites. The desktop app also serves [MCP tools](mcp.md) for the open project.
 
-Amagon is a desktop HTML editor built with Electron, React, and TypeScript. You drag-and-drop blocks onto a canvas, edit properties in an inspector panel, switch to a Monaco code editor for raw HTML when you need it, and export standalone sites. It is an alternative to tools like Pingendo or Bootstrap Studio, with a built-in AI assistant that understands your project's block structure and theme.
+For MCP changes, start with `src/shared/editor/tools.ts`. Follow a call through `src/main/mcp/registerMcpIpc.ts` to `src/renderer/editor/session.ts`. Keep the editor functional with sharing off and keep credentials and publishing out of the tool catalog. Build the desktop app and run `npm run test:e2e:electron -- mcp-server.spec.ts` to exercise the real client, change review, saving, and revocation in a temporary profile.
 
 > **For AI assistants:** read `.aiassistant/rules/project-context.md` first, then come back here for the human-friendly tour.
 
@@ -35,7 +35,7 @@ The app runs in three layers:
 
 ```mermaid
 flowchart TB
-  main["MAIN PROCESS (Node.js)<br/>File I/O, IPC handlers, AI service,<br/>encryption, media search, native menu, auto-save"]
+  main["MAIN PROCESS (Node.js)<br/>File I/O, IPC handlers, local MCP server,<br/>encryption, media search, native menu, auto-save"]
   renderer["RENDERER PROCESS (React + Vite)<br/>Zustand stores -> Components -> Monaco / Canvas iframe"]
   canvas["CANVAS IFRAME (preview/runtime.ts)<br/>Isolated DOM, block rendering, click/hover/drag relay"]
 
@@ -59,8 +59,8 @@ All main ↔ renderer communication goes through the typed `window.api` bridge d
 | **Theme editor / colors / typography**                    | `src/renderer/components/ThemeEditor/ThemeEditor.tsx`, `src/renderer/themes/themePacks.ts`, `src/renderer/themes/componentTokens.ts`                 |
 | **Theme gallery / presets**                               | `src/renderer/themes/themeGalleryRegistry.ts`, `src/renderer/themes/themePacks.ts`, `src/renderer/components/ThemeGallery/ThemeMiniPreview.tsx`      |
 | **Page / section templates**                              | `src/renderer/templates/pageTemplates.ts`, `src/renderer/templates/sectionTemplates.ts`, `src/renderer/templates/templateTypes.ts`                   |
-| **AI chat assistant**                                     | `src/renderer/components/AiAssistant/AiAssistant.tsx`, `src/main/aiService.ts`                                                                       |
-| **AI provider adapters (OpenAI, Anthropic, Ollama, CLI)** | `src/main/aiService.ts`, `src/main/cliHelpers.ts`                                                                                                    |
+| **MCP access and transport** | `src/main/mcp/`, `src/shared/editor/tools.ts` |
+| **Native edits and review** | `src/renderer/editor/`, `src/renderer/components/Mcp/` |
 | **Settings dialog**                                       | `src/renderer/components/SettingsDialog/SettingsDialog.tsx`, `src/renderer/store/appSettingsStore.ts`                                                |
 | **Credentials / API key management**                      | `src/main/credentialCatalog.ts`, `src/renderer/components/SettingsDialog/CredentialEditModal.tsx`                                                    |
 | **Publish to web**                                        | `src/publish/registry.ts`, `src/publish/providers/`, `src/renderer/components/PublishDialog/PublishDialog.tsx`                                       |
@@ -71,7 +71,7 @@ All main ↔ renderer communication goes through the typed `window.api` bridge d
 | **Keyboard shortcuts / command palette**                  | `src/renderer/hooks/useKeyboardShortcuts.ts`, `src/renderer/components/CommandPalette/CommandPalette.tsx`                                            |
 | **Toolbar / status bar / sidebar**                        | `src/renderer/components/Toolbar/Toolbar.tsx`, `src/renderer/components/StatusBar/StatusBar.tsx`, `src/renderer/components/Sidebar/Sidebar.tsx`      |
 | **Data models / TypeScript types**                        | `src/renderer/store/types.ts`                                                                                                                        |
-| **State management**                                      | `src/renderer/store/editorStore.ts`, `src/renderer/store/projectStore.ts`, `src/renderer/store/aiStore.ts`, `src/renderer/store/appSettingsStore.ts` |
+| **State management**                                      | `src/renderer/store/editorStore.ts`, `src/renderer/store/projectStore.ts`, `src/renderer/store/appSettingsStore.ts` |
 | **Main process IPC handlers**                             | `src/main/index.ts`                                                                                                                                  |
 | **Preload / bridge**                                      | `src/preload/index.ts`                                                                                                                               |
 
@@ -81,7 +81,7 @@ All main ↔ renderer communication goes through the typed `window.api` bridge d
 
 1. **Block-based model** — The UI is a tree of `Block` objects, not direct DOM manipulation. Blocks have `id`, `type`, `props`, `styles`, `classes`, `events`, `children`.
 2. **Bidirectional sync** — `blockToHtml` and `htmlToBlocks` keep the visual canvas and code editor in sync.
-3. **Zustand stores** — State is split across focused stores: `editorStore`, `projectStore`, `aiStore`, `appSettingsStore`, `tutorialStore`.
+3. **Zustand stores** — State is split across focused stores: `editorStore`, `projectStore`, `appSettingsStore`, `tutorialStore`.
 4. **Canvas isolation** — The live preview runs in an iframe (`src/preview/runtime.ts`). The renderer and iframe communicate via `postMessage`.
 5. **No direct DOM manipulation** in the renderer. All visual changes flow through the block model → `blockToHtml` → canvas iframe re-render.
 6. **IPC bridge** — `window.api` is the only way renderer code talks to the main process. It is typed in `src/preload/index.ts`.
@@ -149,7 +149,7 @@ Import results use encoded runtime URLs while retaining raw filesystem-relative 
 
 Regression prevention: `.github/workflows/regression.yml` runs the complete Node 22 suite and TypeScript checks on Windows/Linux for code changes on main and pull requests. Release packaging also runs the complete Windows desktop suite and the portable Linux `npm run test:e2e:release` checks, covering asset filename round trips, legacy missing-file repair/conversion, widget controls, application themes, code editing, canvas layouts, and selection. Keep checks sequential and use one worker on memory-limited machines.
 
-Monaco 0.54 word-highlighter cancellation is handled by a scoped build/development transform in `scripts/monacoCancellation.ts`. Real errors remain reported, and rapid page switching is covered by desktop tests. No extra runtime dependency or background service is added.
+Monaco 0.54 word-highlighter cancellation is handled by a scoped build/development transform in `scripts/monacoCancellation.ts`. Real errors remain reported, and rapid page switching is covered by desktop tests. Both Vite configurations use `scripts/monacoSanitizer.ts` to load the installed DOMPurify dependency in place of the copy embedded in Monaco.
 
 Imported font filenames use raw paths at native mutation boundaries and current-session URLs in the renderer. Save encodes new font paths once; font deletion decodes only the current session, and export reads the original scoped URL while writing safe, distinct output filenames. Regression coverage includes font import/save/reopen/export/delete alongside media filename cases.
 
