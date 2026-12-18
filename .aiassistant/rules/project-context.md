@@ -4,7 +4,7 @@ apply: always
 
 # Amagon Project Context
 
-Amagon is an offline, AI-powered visual HTML editor built with Electron, React, and TypeScript.
+Amagon is an offline visual HTML editor built with Electron, React, and TypeScript. An optional local MCP server shares the open project with an external client.
 
 For deeper context on architecture, data models, IPC channels, and conventions, see `GUIDELINES.md` at the repo root.
 
@@ -17,8 +17,7 @@ For deeper context on architecture, data models, IPC channels, and conventions, 
 ```text
 src/
 ├── main/                 # Electron main process
-│   ├── aiService.ts      # AI provider adapters + secure key storage
-│   ├── cliHelpers.ts     # CLI provider discovery and model probing
+│   ├── mcp/              # Loopback MCP server, IPC controls and offline preview capture
 │   ├── credentialCatalog.ts  # Credential definition registry for all providers
 │   └── publishCredentials.ts # Publish credential storage helpers
 ├── preload/              # Electron preload scripts
@@ -29,14 +28,14 @@ src/
 │   ├── providers/        # GitHub Pages, Cloudflare Pages, Neocities, AWS S3 adapters
 │   └── validators/       # Per-provider credential + file validators
 ├── renderer/             # React app
-│   ├── components/       # AiAssistant, Canvas, CodeEditor, Inspector, ThemeEditor,
+│   ├── components/       # Mcp, Canvas, CodeEditor, Inspector, ThemeEditor,
 │   │                        # FontManager (import fonts), GoogleFontBrowser (search & download),
 │   │                        # FontPickerField (per-block), TypographyFontPicker (theme-level),
 │   │                        # ThemeGallery/ThemeMiniPreview (live theme previews),
 │   │                        # PublishDialog, Tutorial (interactive onboarding overlay)
 │   ├── hooks/            # Custom React hooks
 │   ├── registry/         # Block definitions (63 types across 7 categories)
-│   ├── store/            # Zustand stores (EditorStore, ProjectStore, AiStore,
+│   ├── store/            # Zustand stores (EditorStore, ProjectStore,
 │   │                     # TutorialStore, AppSettingsStore, ToastStore)
 │   ├── themes/           # Theme packs, gallery registry, component tokens, preview blocks
 │   ├── templates/        # Page templates and section templates (reusable layouts)
@@ -48,15 +47,15 @@ src/
 ## Key Systems
 
 - **Publish-to-web** (`src/publish/`): Versioned `PublisherExtension` API with built-in GitHub Pages, Cloudflare Pages, Neocities, and AWS S3 providers. IPC namespace: `publish`. Credentials stored encrypted via `src/main/publishCredentials.ts`.
-- **Tutorial system** (`src/renderer/components/Tutorial/` + `src/renderer/store/tutorialStore.ts`): Spotlight-driven onboarding with branching paths (AI Assistance, Publish Workflow, Web Media Search). Steps auto-advance via `dispatchTutorialAction()`. UI elements are marked with `data-tutorial="<marker>"` attributes.
+- **Tutorial system** (`src/renderer/components/Tutorial/` + `src/renderer/store/tutorialStore.ts`): Spotlight-driven onboarding with branching paths (MCP Server, Publish Workflow, Web Media Search). Steps auto-advance via `dispatchTutorialAction()`. UI elements are marked with `data-tutorial="<marker>"` attributes.
 - **Credential catalog** (`src/main/credentialCatalog.ts`): Central registry of credential field definitions for all providers; drives the new credential edit modal in Settings.
 - **Font management system**: `FontAsset` model stored in `projectStore.fonts` with `source` field (`'system'`, `'imported'`, or `'google-fonts'`). `FontManager.tsx` handles file import AND Google Fonts browsing via `GoogleFontBrowser.tsx` (search, filter, download). `TypographyFontPicker.tsx` (theme-wide) and `FontPickerField.tsx` (per-block) provide visual button-trigger dropdowns with portal rendering. `themeToCSS()` generates `@font-face` rules; `exportEngine.ts` bundles font files automatically. **Export behavior**: Downloaded Google Fonts are self-hosted (no CDN); typed-only fonts use CDN links. IPC namespace: `fonts` (`listSystem`, `importFile`, `copySystemFont`, `deleteFont`, `listProject`, `downloadGoogleFont`). Static catalog at `src/renderer/data/google-fonts-catalog.json`. See section 13a of GUIDELINES.md for full details.
 - **Theme gallery & theme packs**: Browsable gallery of pre-built themes with categories, tags, and dark variants. `ThemePack` definitions in `src/renderer/themes/themePacks.ts`, gallery registry in `themeGalleryRegistry.ts`, live mini preview via `ThemeMiniPreview.tsx`. Themes include `ComponentTokens` for consistent button/card/heading/form styling. Applied through `ThemeEditor`.
 - **Page & section templates**: Reusable, theme-aware layout templates. `PageTemplate` and `SectionTemplate` types in `src/renderer/templates/templateTypes.ts` with categories (landing, portfolio, hero, pricing, testimonials, etc.). Built-in templates in `pageTemplates.ts` and `sectionTemplates.ts`. Inserted via sidebar template gallery UI.
 
-## AI provider compatibility
+## MCP integration
 
-AI-provider compatibility is covered by `src/main/openaiProvider.ts`, AI service/config/store tests, and the portable `ai-provider-connectivity.spec.ts` Settings workflow. OpenAI model discovery supports modern GPT families, excludes specialized endpoints, and preserves HTTP/network errors with credentials redacted. GPT 5+ and o-series generation use Responses; older GPT models keep Chat Completions. Credential rotation retains an explicitly selected model. Codex is a read-only completion provider launched with `--skip-git-repo-check`; do not require Git initialization or change user trust configuration. An empty Codex model uses the CLI's own configured default. Live test keys are entered through the app's Credentials UI.
+Read `docs/mcp.md` and `src/shared/editor/tools.ts` for the client contract. `src/renderer/editor/` builds changes from native widgets against a session revision. Keep read-only as the initial mode. Require local review before changing a document or opening file pickers. Keep copied tokens out of logs, traces, and project data. Preserve manual workflows without an MCP client. Cover changes in `src/main/mcp/server.test.ts`, `src/renderer/editor/session.test.ts`, and `tests/electron/mcp-server.spec.ts`.
 
 ## Hard Constraints
 
