@@ -1,7 +1,7 @@
 {
   "name": "hoarses-html-editor",
-  "version": "1.11.1",
-  "description": "Amagon — Offline Visual HTML Editor (Pingendo/Mobirise Alternative)",
+  "version": "2.0.0",
+  "description": "Amagon — Offline Visual HTML Editor with Local MCP Support",
   "homepage": "https://www.amagon.app/",
   "author": "Shin-Aska <Orillarichard@pm.me>",
   "license": "GPL-3.0-or-later",
@@ -19,7 +19,7 @@
     "test": "vitest run",
     "test:e2e:electron": "playwright test --config playwright.electron.config.ts",
     "test:e2e:ownership": "node --import tsx --test tests/electron/processOwnership.test.ts",
-    "test:e2e:release": "playwright test --config playwright.electron.config.ts amg-autosave.spec.ts project-assets.spec.ts widget-experience.spec.ts app-appearance-code.spec.ts canvas-code-layout.spec.ts canvas-code-selection.spec.ts theme-transition.spec.ts ai-provider-connectivity.spec.ts",
+    "test:e2e:release": "playwright test --config playwright.electron.config.ts amg-autosave.spec.ts project-assets.spec.ts widget-experience.spec.ts app-appearance-code.spec.ts canvas-code-layout.spec.ts canvas-code-selection.spec.ts theme-transition.spec.ts framework-assets.spec.ts unsaved-changes.spec.ts mcp-server.spec.ts tutorial.spec.ts",
     "test:e2e:browser": "playwright test --config playwright.browser.config.ts",
     "test:watch": "vitest",
     "generate:fonts": "npx tsx scripts/generate-google-fonts-catalog.ts",
@@ -36,8 +36,9 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@monaco-editor/react": "^4.7.0",
-    "@opencode-ai/sdk": "^1.19.5",
     "@zip.js/zip.js": "^2.24.0",
     "bootstrap": "^5.3.8",
     "bootstrap-icons": "^1.13.2",
@@ -47,6 +48,7 @@
     "lucide-react": "^1.70.0",
     "monaco-editor": "^0.54.0",
     "parse5": "^8.1.0",
+    "postcss": "^8.5.26",
     "prettier": "^3.9.10",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -56,6 +58,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
     "@playwright/test": "^1.65.0",
     "@testing-library/user-event": "^14.6.8",
     "@types/node": "^22.20.5",
@@ -68,14 +71,14 @@
     "jsdom": "^29.1.1",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "vitest": "^4.1.12"
   },
   "overrides": {
     "minimatch": "^11.0.5",
     "esbuild": "0.28.1",
     "monaco-editor": {
-      "dompurify": "^3.4.17"
+      "dompurify": "3.5.1"
     }
   },
   "build": {
