@@ -211,27 +211,24 @@ const api = {
         saveSettings: (settings: any) => ipcRenderer.invoke('app:saveSettings', settings)
     },
 
-    ai: {
-        chat: (data: {
-            messages: { role: string; content: string }[]
-            blockRegistry?: string
-            config?: any
-            themeContext?: { projectTheme?: unknown; uiTheme?: 'light' | 'dark' }
-        }) => ipcRenderer.invoke('ai:chat', data),
+    mcp: {
+        status: () => ipcRenderer.invoke('mcp:status'),
+        start: options => ipcRenderer.invoke('mcp:start', options),
+        stop: () => ipcRenderer.invoke('mcp:stop'),
+        copy: kind => ipcRenderer.invoke('mcp:copy', kind),
+        onStatus: callback => {
+            const listener = (_event: Electron.IpcRendererEvent, status: import('../shared/editor/tools').McpStatus) => callback(status)
+            ipcRenderer.on('mcp:status-changed', listener)
+            return () => { ipcRenderer.removeListener('mcp:status-changed', listener) }
+        },
+        onRequest: callback => {
+            const listener = (_event: Electron.IpcRendererEvent, call: import('../shared/editor/tools').EditorCall) => callback(call)
+            ipcRenderer.on('mcp:request', listener)
+            return () => { ipcRenderer.removeListener('mcp:request', listener) }
+        },
+        reply: (id, reply) => { void ipcRenderer.invoke('mcp:reply', id, reply) }
+    } satisfies import('../shared/editor/tools').McpBridge,
 
-        checkCliAvailability: () => ipcRenderer.invoke('ai:checkCliAvailability'),
-
-        getConfig: () => ipcRenderer.invoke('ai:getConfig'),
-
-        setConfig: (config: any) => ipcRenderer.invoke('ai:setConfig', config),
-
-        removeProvider: (provider: string) => ipcRenderer.invoke('ai:removeProvider', provider),
-
-        getModels: () => ipcRenderer.invoke('ai:getModels'),
-
-        fetchModelsForProvider: (data: { provider: string; apiKey: string; ollamaUrl?: string }) =>
-            ipcRenderer.invoke('ai:fetchModelsForProvider', data)
-    },
 
     fonts: {
         listSystem: () => ipcRenderer.invoke('fonts:listSystem'),
