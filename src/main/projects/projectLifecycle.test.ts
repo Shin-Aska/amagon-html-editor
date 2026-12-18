@@ -107,7 +107,26 @@ describe("project lifecycle", () => {
     expect(quits).toBe(1);
   });
 
-  it("abandons an unanswered lifecycle request without authorizing termination", () => {
+  it("honors one answer after a long pause when no newer close request exists", () => {
+    vi.useFakeTimers();
+    try {
+      const closeWindow = vi.fn();
+      const lifecycle = createLifecycleController({
+        createRequestId: () => "request-1", send: vi.fn(), closeWindow, quit: vi.fn(),
+      });
+      lifecycle.request("window-close");
+      vi.advanceTimersByTime(60_000);
+      expect(closeWindow).not.toHaveBeenCalled();
+      const reply = { requestId: "request-1", reason: "window-close", proceed: true } as const;
+      expect(lifecycle.finish(reply)).toBe(true);
+      expect(lifecycle.finish(reply)).toBe(false);
+      expect(closeWindow).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("allows a retry after the timeout and rejects the superseded response", () => {
     vi.useFakeTimers();
     try {
       const sent: string[] = [];
@@ -124,6 +143,9 @@ describe("project lifecycle", () => {
       expect(lifecycle.canQuit()).toBe(false);
       lifecycle.request("window-close");
       expect(sent).toEqual(["request-1", "request-2"]);
+      expect(lifecycle.finish({requestId: "request-1", reason: "window-close", proceed: true})).toBe(false);
+      expect(lifecycle.finish({requestId: "request-2", reason: "window-close", proceed: false})).toBe(true);
+      expect(lifecycle.canCloseWindow()).toBe(false);
     } finally {
       vi.useRealTimers();
     }
