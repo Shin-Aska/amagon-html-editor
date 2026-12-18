@@ -1,4 +1,4 @@
-import { expect, type Dialog, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import type {
   DurableProjectData,
   ProjectCloseRequest,
@@ -36,17 +36,15 @@ type SaveBridgeRequest = {
   readonly snapshot: DurableProjectData;
 };
 
-export const answerConfirmations = (page: Page, answers: readonly boolean[]): void => {
-  const queue = [...answers];
-  const answerDialog = async (dialog: Dialog): Promise<void> => {
-    const answer = queue.shift();
-    if (answer === undefined) throw new TypeError(`unexpected confirmation: ${dialog.message()}`);
-    if (queue.length === 0) page.off("dialog", answerDialog);
-    if (answer) await dialog.accept();
-    else await dialog.dismiss();
-  };
-  page.on("dialog", answerDialog);
-};
+export const unsavedChangesDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Save changes before closing?", exact: true });
+
+export async function answerUnsavedChanges(page: Page, choice: "Save" | "Discard" | "Cancel") {
+  const dialog = unsavedChangesDialog(page);
+  await expect(dialog).toHaveCount(1);
+  await expect(dialog.getByRole("button")).toHaveText(["Discard", "Cancel", "Save"]);
+  await dialog.getByRole("button", { name: choice, exact: true }).click();
+}
 
 export const settleEditor = async (harness: AmagonHarness): Promise<void> => {
   await expect(harness.page.locator("#html-editor-layout")).toBeVisible();
@@ -85,27 +83,25 @@ export const openProjectThroughUi = async (request: ProjectUiRequest): Promise<v
   await settleEditor(request.harness);
 };
 
+export async function requestProjectClose(harness: AmagonHarness): Promise<void> {
+  await harness.app.evaluate(({ BrowserWindow }, request) => {
+    const window = BrowserWindow.getAllWindows().find(
+      candidate => candidate.webContents.getURL() === request.pageUrl,
+    );
+    if (!window) throw new TypeError(`no Electron window found for ${request.pageUrl}`);
+    window.webContents.send(request.channel, "close-project");
+  }, { pageUrl: harness.page.url(), channel: MENU_ACTION_CHANNEL });
+}
+
 export const closeProjectThroughUi = async (harness: AmagonHarness): Promise<void> => {
   // The archive can be committed before its renderer acknowledgement finishes.
-  await expect(harness.page.getByRole('button', {name: 'Save project', exact: true})).toBeEnabled();
-  const discardDirtyProject = async (dialog: Dialog): Promise<void> => {
-    if (dialog.message() === "Save changes before closing?") await dialog.dismiss();
-    else if (dialog.message() === "Discard unsaved changes?") await dialog.accept();
-    else throw new TypeError(`unexpected close confirmation: ${dialog.message()}`);
-  };
-  harness.page.on("dialog", discardDirtyProject);
-  try {
-    await harness.app.evaluate(({ BrowserWindow }, request) => {
-      const window = BrowserWindow.getAllWindows().find(
-        (candidate) => candidate.webContents.getURL() === request.pageUrl,
-      );
-      if (window === undefined) throw new TypeError(`no Electron window found for ${request.pageUrl}`);
-      window.webContents.send(request.channel, "close-project");
-    }, { pageUrl: harness.page.url(), channel: MENU_ACTION_CHANNEL });
-    await expect(harness.page.getByRole("button", { name: /New Project/u })).toBeVisible({ timeout: projectUiStepTimeoutMs });
-  } finally {
-    harness.page.off("dialog", discardDirtyProject);
-  }
+  await expect(harness.page.getByRole("button", { name: "Save project", exact: true })).toBeEnabled();
+  await requestProjectClose(harness);
+  const welcome = harness.page.locator(".welcome-screen");
+  const prompt = unsavedChangesDialog(harness.page);
+  await expect(welcome.or(prompt)).toBeVisible({ timeout: projectUiStepTimeoutMs });
+  if (await prompt.isVisible()) await answerUnsavedChanges(harness.page, "Discard");
+  await expect(welcome).toBeVisible({ timeout: projectUiStepTimeoutMs });
 };
 
 export const openRecentThroughBridge = async (
