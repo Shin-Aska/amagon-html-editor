@@ -4,6 +4,7 @@ import {buildDefaultBlockProps, componentRegistry, type PropSchema} from '../../
 import SpacingEditor from './SpacingEditor'
 import {ActionEffectEditor, AnimationEditor, BackgroundEditor, BorderEditor, HoverEffectEditor, LayoutEditor, TypographyEditor} from './StyleEditors'
 import CssClassesEditor from './CssClassesEditor'
+import { SharedComponentNotice } from "./SharedComponentNotice"
 import BlockActions from './BlockActions'
 import EventActionsEditor from './EventActionsEditor'
 import UrlField from './UrlField'
@@ -585,6 +586,7 @@ function Inspector(): JSX.Element {
                 </div>
                 <span className="inspector-type-badge">{block.type}</span>
             </div>
+            <SharedComponentNotice selectedId={block.id}/>
             <div className="inspector-navigation">
                 <div role="tablist" aria-label="Widget settings" className="inspector-tabs">
                     {(['content', 'design', 'advanced'] as const).map(value => <button type="button" key={value}
