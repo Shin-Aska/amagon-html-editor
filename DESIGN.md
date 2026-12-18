@@ -132,7 +132,7 @@ All spacing derives from 4px.
 - The shared stylesheet owns local `--settings-*` type, frame/control geometry, divider, focus, selection-rail, and shadow tokens; routine spacing and corner radii reuse the application tokens. Custom CSS stacks its file list above its editor below 820px. Font dropdowns keep keyboard focus within the popup until a choice or Escape, then restore focus to their trigger.
 - Header identifies scope: “Theme Editor / Website theme · [project]” versus “App Settings / Applies across projects”. Sidebar scope is “Saved with this project” versus “This application”. Done closes the live editor; it does not claim the project was saved to disk.
 - Theme sections: Presets, Colors, Typography, Spacing, Borders, Custom CSS. Editing target remains distinct from Page preview. Group all existing colors into Brand, Page, and Feedback; retain Secondary, Success, Warning, and Danger even though the concept omits them. Keep Reset rather than introducing a nonfunctional Undo action.
-- App sections retain General, Credentials, AI Assistant, and Media Search, including credential deep links and immediate persistence. Density, app-wide reduced motion, text size, storage, and about controls in the concept are illustrative, not new functionality in this layout pass.
+- App sections include General, Credentials, MCP Server, and Media Search. Sharing applies to one open desktop project and starts only when requested.
 - Native buttons expose selected state; the dialog has an accessible name, initial focus, keyboard focus containment, and focus restoration. Existing nested dialogs and portalled font/color pickers remain operable. No content-size animation or decorative background from the concept board is used.
 
 ### Inspector Group
@@ -174,21 +174,13 @@ All spacing derives from 4px.
 - **Motion**: explicit transform, border, surface, and shadow transitions only; pressed feedback stays under 2% scale change.
 - **Layout**: the three equal-size rows form a compact 16px cascade from New Project through Settings, while the Beacon and Recent Projects surfaces remain precisely column-aligned. The primary action is visually dominant at rest; Settings uses a quiet contained surface so it remains recognizable as an action without competing with creation.
 
-### Missing Local AI Provider Notice
+### MCP project sharing
 
-- **Structure**: a compact notification anchored at the lower right with the provider name, a short explanation, and Keep and Remove actions. On a narrow welcome screen it enters the page flow above the launcher card so it cannot cover project actions. It appears only after the selected local provider fails an installation check.
-- **Tokens**: elevated background, default border, primary and secondary text, warning status, the control/field-label/panel-title type sizes, and the shared notification surface shadow. The card uses the 4px spacing grid and does not add a new palette.
-- **States**: available, saving choice with visible progress text, and action error. Keep suppresses later reminders; Remove updates the selected provider and the AI picker. App Settings → AI Assistant keeps a confirmation row and a way to reselect a removed provider.
-- **Accessibility**: status announcement, named native buttons, visible focus rings, and a persistent error message if saving fails. The notice does not trap focus or block editor work.
-- **Motion**: no decorative animation; a short opacity reveal is allowed unless reduced motion is requested.
-
-### Welcome AI Initialization Modal
-
-- **Structure**: a centered, non-dismissible dialog over the visible welcome launcher while AI configuration and the model catalog initialize. The welcome content is inert and global project/menu shortcuts are deferred until both loads settle; returning to the launcher after initialization does not show the dialog again.
-- **Tokens**: use the existing elevated surface, border, accent, primary text, spacing, radius, and welcome width tokens. Small copy uses primary text to meet light and dark theme contrast. `--welcome-initialization-title-size: 18px` gives the startup message a clear heading without adopting the launcher display scale.
-- **States**: loading shows “App is initializing (AI engine)…” and a short description of the provider and model load. The dialog closes once the preload settles, including recoverable provider errors; the existing provider notice handles a missing installation.
-- **Accessibility**: the dialog has a name and description, receives focus, and keeps the welcome controls outside the accessibility and keyboard interaction trees while open. Focus moves to New Project after initialization; the status text carries the meaning of the loader. No dismissal action interrupts initialization.
-- **Motion**: adapt beui.dev's loader dots to three staggered transform and opacity pulses using `--welcome-initialization-pulse-duration: 1400ms`. The card enters with the standard 200ms transition. Reduced motion freezes the dots and removes the entrance motion while retaining the status text.
+- The launcher is usable as soon as it renders. Opening a project leaves sharing off.
+- The MCP Server section names the project and explains which data clients can read. Read only is selected initially. The user chooses a port and starts sharing explicitly.
+- During sharing, show the mode, loopback endpoint, copy actions and a prominent Stop sharing button. Never display a token on the page. The status bar opens this section from the editor.
+- When a client proposes a change, show a compact request with Reject and Review changes. The user can keep editing. Opening the review presents an accessible modal with an inline, read-only Monaco diff. Escape rejects the proposal.
+- If the page or the project changes, a stale proposal cannot overwrite the new state. Closing or replacing the project stops sharing and dismisses pending requests.
 
 ## 6. Motion & Interaction
 
