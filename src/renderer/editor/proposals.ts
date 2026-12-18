@@ -1,0 +1,141 @@
+import type { EditorRequest } from "../../shared/editor/tools";
+import { projectCommands } from "../project/projectCommands";
+import { historyTarget, useEditorStore } from "../store/editorStore";
+import { useProjectStore } from "../store/projectStore";
+import { getThemeVariant, type ProjectTheme, type HistoryChange } from "../store/types";
+import { blockProposal } from "./blockProposals";
+import { checkCss, checkKey, checkText } from "./blockChanges";
+import { portableText } from "./readProject";
+
+export interface Proposal {
+  label: string;
+  summary?: string[];
+  confirmLabel?: string;
+  language: "json" | "css";
+  before: string;
+  after: string;
+  apply(): void | Promise<void>;
+  added?: string[];
+  componentId?: string;
+  pageIds?: string[];
+}
+
+const format = (value: unknown) => JSON.stringify(value, (_, v) => typeof v === "string" ? portableText(v) : v, 2);
+
+function styleProposal(change: HistoryChange): Proposal {
+  return { ...change, apply: () => {
+    if (change.current() !== change.before) throw new Error("Styles have changed.");
+    change.apply("redo");
+    useEditorStore.getState().recordHistoryChange(change);
+  } };
+}
+
+function themeProposal(args: Extract<EditorRequest, { name: "update_theme" }>["args"]) {
+  const mode = args.mode ?? "light";
+  const current = () => {
+    const { settings } = useProjectStore.getState();
+    return getThemeVariant(settings.theme, settings.themes, mode);
+  };
+  const before = current();
+  const next: ProjectTheme = { ...before };
+  for (const group of ["colors", "typography", "borders"] as const) {
+    const patch = args[group];
+    if (!patch) continue;
+    for (const [key, value] of Object.entries(patch)) {
+      checkKey(key);
+      if (!Object.prototype.hasOwnProperty.call(before[group], key)) throw new Error("Unknown theme token.");
+      checkCss(value);
+      if (/[;{}]/.test(value)) throw new Error("Invalid theme value.");
+    }
+    Object.assign(next, { [group]: { ...before[group], ...patch } });
+  }
+  const tokens = ({ colors, typography, borders }: ProjectTheme) => ({ colors, typography, borders });
+  return styleProposal({
+    label: `Update the ${mode} theme`, language: "json", before: format(tokens(before)), after: format(tokens(next)),
+    current: () => format(tokens(current())),
+    apply(direction) {
+      useProjectStore.getState().updateProjectTheme(tokens(direction === "undo" ? before : next), mode);
+    },
+  });
+}
+
+function cssProposal({ css: after, fileId }: Extract<EditorRequest, { name: "update_css" }>["args"]): Proposal {
+  const file = () => useProjectStore.getState().settings.theme.customCssFiles?.find(f => f.id === fileId);
+  const current = () => fileId ? file()?.css : useEditorStore.getState().customCss;
+  const before = current();
+  if (before === undefined) throw new Error("Unknown stylesheet. Use get_theme.");
+  checkCss(after);
+  return styleProposal({
+    label: "Update " + (file()?.name ?? "styles.css"), language: "css", before, after, current,
+    apply(direction) {
+      const css = direction === "undo" ? before : after;
+      if (fileId) useProjectStore.getState().updateCssFile(fileId, { css });
+      else useEditorStore.getState().setCustomCss(css);
+    },
+  });
+}
+
+export function buildProposal(
+  request: EditorRequest, sessionId: string, assets: ReadonlySet<string>, openExport: () => void,
+): Proposal {
+  const editor = useEditorStore.getState();
+  const project = useProjectStore.getState();
+  const page = project.getCurrentPage();
+  if (!page) throw new Error("No page is open.");
+  switch (request.name) {
+    case "add_block": case "move_block": case "remove_block": case "update_block": case "edit_blocks":
+    case "create_component": case "insert_component": case "detach_component":
+      return blockProposal(request, sessionId, assets);
+    case "create_page": {
+      const { title, slug } = request.args;
+      checkText(title);
+      return {
+        label: "Create and open a new page", confirmLabel: "Create page", language: "json", before: "", after: format({ title, slug }),
+        apply() { project.addPage(title, slug); editor.markDirty(); },
+      };
+    }
+    case "update_theme": return themeProposal(request.args);
+    case "update_css": return cssProposal(request.args);
+    case "undo": case "redo": {
+      const undo = request.name === "undo";
+      const target = historyTarget(editor, request.name);
+      if (!target) throw new Error("Nothing to " + request.name + ".");
+      const { index: destination, change, blocks } = target;
+      return {
+        label: (undo ? "Undo" : "Redo") + (change ? " · " + change.label : " page edit"),
+        language: change?.language ?? "json",
+        pageIds: change?.pageIds,
+        before: change ? (undo ? change.after : change.before) : format(editor.blocks),
+        after: change ? (undo ? change.before : change.after) : format(blocks),
+        apply() {
+          editor[request.name]();
+          if (useEditorStore.getState().historyIndex !== destination) throw new Error("History changed.");
+        },
+      };
+    }
+    case "import_asset": {
+      const { kind } = request.args;
+      return {
+        label: `Choose ${kind} to import`, confirmLabel: "Choose files", language: "json", before: "",
+        after: format({ action: "Open the file picker", kind, project: project.settings.name }),
+        async apply() {
+          if (kind === "fonts") {
+            const fonts = await projectCommands.importFonts();
+            if (!fonts.ok) throw new Error("Font import did not complete.");
+            if (fonts.value.length) useProjectStore.getState().addFonts([...fonts.value]);
+            return;
+          }
+          const result = await (kind === "images" ? projectCommands.selectImages() : projectCommands.selectVideos());
+          if (!result.ok) throw new Error(result.canceled ? "Import canceled." : "Import failed.");
+        },
+      };
+    }
+    case "export_project":
+      return {
+        label: "Open the export dialog", confirmLabel: "Open export", language: "json", before: "",
+        after: format({ project: project.settings.name, action: "You choose the export options and destination." }),
+        apply: openExport,
+      };
+    default: throw new Error("Unsupported edit.");
+  }
+}
