@@ -1,119 +1,117 @@
-.welcome-tour-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.55);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 10004;
-    backdrop-filter: blur(3px);
-    padding: 16px;
+.welcome-tour-dialog {
+    margin: auto;
+    width: min(440px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: 26px;
+    border-radius: 14px;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-secondary);
+    color: var(--color-text-primary);
+    box-shadow: 0 24px 56px rgb(0 0 0 / 32%);
 }
 
-.welcome-tour-dialog {
-    width: min(420px, 100%);
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
-    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
-    padding: 20px;
-    position: relative;
+.welcome-tour-dialog::backdrop {
+    background: rgb(0 0 0 / 65%);
+}
+
+.welcome-tour-dialog button {
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+}
+
+.welcome-tour-dialog button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+
+.welcome-tour-dialog button:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text-primary);
 }
 
 .welcome-tour-close {
     position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 28px;
-    height: 28px;
-    border: none;
-    border-radius: 6px;
-    background: transparent;
+    right: 14px;
+    top: 14px;
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+}
+
+.welcome-tour-dialog h2 {
+    margin: 0 22px 6px 0;
+    font-size: 1.25rem;
+    line-height: 1.35;
+}
+
+.welcome-tour-dialog p,
+.welcome-tour-options button {
     color: var(--color-text-secondary);
-    display: inline-flex;
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.welcome-tour-options {
+    display: grid;
+    gap: 12px;
+    margin: 22px 0 18px;
+}
+
+.welcome-tour-options button {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
     align-items: center;
-    justify-content: center;
-    cursor: pointer;
-}
-
-.welcome-tour-close:hover {
-    background: var(--color-bg-hover);
-    color: var(--color-text-primary);
-}
-
-.welcome-tour-header {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 18px;
-}
-
-.welcome-tour-icon {
-    width: 40px;
-    height: 40px;
+    gap: 14px;
+    padding: 16px;
+    text-align: left;
+    background: var(--color-bg-primary);
+    border: 1px solid var(--color-border);
     border-radius: 10px;
-    background: rgba(30, 102, 245, 0.14);
-    border: 1px solid rgba(30, 102, 245, 0.25);
-    color: var(--color-accent);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
 }
 
-.welcome-tour-header h2 {
-    margin: 0;
-    font-size: 1.2rem;
+.welcome-tour-options button:hover {
+    border-color: var(--color-accent);
+}
+
+.welcome-tour-options strong {
+    display: block;
+    margin-bottom: 2px;
     color: var(--color-text-primary);
+    font-size: 0.98rem;
 }
 
-.welcome-tour-header p {
-    margin: 0;
-    color: var(--color-text-secondary);
+.welcome-tour-options svg {
+    color: var(--color-accent);
+}
+
+.welcome-tour-options button > svg:last-child {
+    width: 17px;
 }
 
 .welcome-tour-actions {
     display: flex;
-    flex-direction: column;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
 }
 
-.welcome-tour-btn {
-    width: 100%;
-    min-height: 38px;
-    border-radius: 8px;
-    border: 1px solid transparent;
-    font-size: 0.9rem;
+.welcome-tour-actions button {
+    font-size: 0.85rem;
+    padding: 7px 10px;
+}
+
+.welcome-tour-actions button:last-child {
+    border-color: var(--color-border);
+    color: var(--color-text-primary);
     font-weight: 600;
-    cursor: pointer;
-    transition: all 0.18s ease;
 }
 
-.welcome-tour-btn-primary {
-    background: var(--color-accent);
-    color: #fff;
-}
-
-.welcome-tour-btn-primary:hover {
-    filter: brightness(0.94);
-}
-
-.welcome-tour-btn-secondary {
-    background: var(--color-bg-primary);
-    border-color: var(--color-border);
-    color: var(--color-text-primary);
-}
-
-.welcome-tour-btn-secondary:hover {
-    background: var(--color-bg-hover);
-}
-
-.welcome-tour-btn-ghost {
-    background: transparent;
-    color: var(--color-text-secondary);
-    border-color: var(--color-border);
-}
-
-.welcome-tour-btn-ghost:hover {
-    background: var(--color-bg-hover);
-    color: var(--color-text-primary);
+@media (max-width: 420px) {
+    .welcome-tour-dialog { padding: 20px 16px; }
+    .welcome-tour-options button { padding: 12px; gap: 10px; }
 }
