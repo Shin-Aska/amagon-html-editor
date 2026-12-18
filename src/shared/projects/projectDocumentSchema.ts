@@ -108,6 +108,9 @@ const BlockSchema: z.ZodType<ParsedBlock> = z.lazy(() => z.object({
     content: z.string().optional(),
     children: z.array(BlockSchema).readonly(),
     locked: z.boolean().optional(),
+    sharedComponent: z.object({
+        id: z.string().min(1).max(256), name: z.string().trim().min(1).max(100),
+    }).strict().readonly().optional(),
 }).passthrough().readonly())
 
 const PageSchema = z.object({
