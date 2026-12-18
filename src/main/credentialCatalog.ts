@@ -1,14 +1,6 @@
 import type {CredentialField, PublishCredentials} from '../publish'
 import {getAllPublishers} from '../publish'
-import {
-    type AiProvider,
-    clearApiKeyForProvider as clearAiApiKeyForProvider,
-    loadAllProviderCredentials as loadAllAiProviderCredentials,
-    loadApiKeyForProvider as loadAiApiKeyForProvider,
-    maskApiKey,
-    MASKED_KEY_PREFIX,
-    saveApiKeyForProvider as saveAiApiKeyForProvider
-} from './aiService'
+import {maskApiKey, MASKED_KEY_PREFIX} from './cryptoHelpers'
 import {
     clearApiKeyForProvider as clearMediaApiKeyForProvider,
     loadAllProviderCredentials as loadAllMediaProviderCredentials,
@@ -23,7 +15,7 @@ import {
     savePublishCredentials
 } from './publishCredentials'
 
-export type CredentialCategory = 'ai' | 'multimedia' | 'publisher'
+export type CredentialCategory = 'multimedia' | 'publisher'
 
 export interface CredentialDefinition {
     id: string
@@ -50,18 +42,6 @@ export interface CredentialRecord {
     hasKey: boolean
 }
 
-const AI_PROVIDER_LABELS: Record<AiProvider, string> = {
-    openai: 'OpenAI',
-    anthropic: 'Anthropic',
-    google: 'Google Gemini',
-    ollama: 'Ollama',
-    mistral: 'Mistral',
-    'codex-cli': 'Codex CLI',
-    'github-cli': 'GitHub Copilot CLI',
-    'junie-cli': 'Junie CLI',
-    opencode: 'OpenCode'
-};
-
 const MEDIA_PROVIDER_LABELS: Record<MediaSearchProvider, string> = {
     unsplash: 'Unsplash',
     pexels: 'Pexels',
@@ -76,7 +56,7 @@ function createDefinition(
     fields: CredentialField[]
 ): CredentialDefinition {
     const categoryLabel =
-        category === 'ai' ? 'AI' : category === 'multimedia' ? 'Multimedia' : 'Publisher';
+        category === 'multimedia' ? 'Multimedia' : 'Publisher';
 
     return {
         id: `${category}:${providerId}`,
@@ -90,33 +70,6 @@ function createDefinition(
 }
 
 export function getCredentialDefinitions(): CredentialDefinition[] {
-    const aiDefinitions: CredentialDefinition[] = (
-        Object.entries(AI_PROVIDER_LABELS) as [AiProvider, string][]
-    ).map(([providerId, label]) => {
-        const isCliProvider = providerId.endsWith('-cli');
-        return createDefinition(
-            'ai',
-            providerId,
-            label,
-            isCliProvider
-                ? `Authenticated via the ${label}. No API key needed.`
-                : `Credential for ${label} in the AI Assistant.`,
-            isCliProvider
-                ? []
-                : [
-                    {
-                        key: 'apiKey',
-                        label: providerId === 'ollama' ? 'API Key (Optional)' : 'API Key',
-                        placeholder:
-                            providerId === 'ollama'
-                                ? 'Leave blank if your Ollama server is open'
-                                : 'Enter API key',
-                        sensitive: true
-                    }
-                ]
-        )
-    });
-
     const mediaDefinitions: CredentialDefinition[] = (
         Object.entries(MEDIA_PROVIDER_LABELS) as [MediaSearchProvider, string][]
     ).map(([providerId, label]) =>
@@ -146,7 +99,7 @@ export function getCredentialDefinitions(): CredentialDefinition[] {
         )
     );
 
-    return [...aiDefinitions, ...mediaDefinitions, ...publisherDefinitions]
+    return [...mediaDefinitions, ...publisherDefinitions]
 }
 
 export function getCredentialDefinitionById(id: string): CredentialDefinition | undefined {
@@ -160,7 +113,6 @@ function pickMaskedKey(fields: CredentialField[], values: PublishCredentials): s
 
 export async function listCredentialRecords(): Promise<CredentialRecord[]> {
     const definitions = getCredentialDefinitions();
-    const aiCredentials = await loadAllAiProviderCredentials();
     const mediaCredentials = await loadAllMediaProviderCredentials();
     const publishProviders = await listConfiguredProviders();
     const publishRecords = await Promise.all(
@@ -186,23 +138,6 @@ export async function listCredentialRecords(): Promise<CredentialRecord[]> {
         })
     );
 
-    const aiRecords: CredentialRecord[] = aiCredentials
-        .map((credential): CredentialRecord | null => {
-            const definition = definitions.find((item) => item.id === `ai:${credential.provider}`);
-            if (!definition) return null;
-            const isCliProvider = credential.provider.endsWith('-cli');
-            const values: PublishCredentials = {apiKey: credential.maskedKey};
-            return {
-                ...definition,
-                source: definition.category,
-                provider: definition.label,
-                values,
-                maskedKey: credential.maskedKey,
-                hasKey: isCliProvider ? true : credential.hasKey
-            } satisfies CredentialRecord
-        })
-        .filter((record): record is CredentialRecord => record !== null);
-
     const mediaRecords: CredentialRecord[] = mediaCredentials
         .map((credential): CredentialRecord | null => {
             const definition = definitions.find((item) => item.id === `multimedia:${credential.provider}`);
@@ -219,7 +154,7 @@ export async function listCredentialRecords(): Promise<CredentialRecord[]> {
         })
         .filter((record): record is CredentialRecord => record !== null);
 
-    return [...aiRecords, ...mediaRecords, ...publishRecords.filter((record): record is CredentialRecord => record !== null)]
+    return [...mediaRecords, ...publishRecords.filter((record): record is CredentialRecord => record !== null)]
 }
 
 export async function getCredentialValues(id: string): Promise<PublishCredentials> {
@@ -267,17 +202,6 @@ export async function saveCredentialRecord(id: string, values: PublishCredential
         throw new Error(`Unknown credential: ${id}`)
     }
 
-    if (definition.category === 'ai') {
-        if (definition.providerId.endsWith('-cli')) {
-            return // No-op for CLI providers
-        }
-        const nextApiKey = typeof values.apiKey === 'string' ? values.apiKey : '';
-        const existing = {apiKey: await loadAiApiKeyForProvider(definition.providerId as AiProvider)};
-        const merged = mergeSensitiveFields(definition.fields, existing, {apiKey: nextApiKey});
-        await saveAiApiKeyForProvider(definition.providerId as AiProvider, merged.apiKey ?? '');
-        return
-    }
-
     if (definition.category === 'multimedia') {
         const nextApiKey = typeof values.apiKey === 'string' ? values.apiKey : '';
         const existing = {apiKey: await loadMediaApiKeyForProvider(definition.providerId as MediaSearchProvider)};
@@ -295,14 +219,6 @@ export async function deleteCredentialRecord(id: string): Promise<void> {
     const definition = getCredentialDefinitionById(id);
     if (!definition) {
         throw new Error(`Unknown credential: ${id}`)
-    }
-
-    if (definition.category === 'ai') {
-        if (definition.providerId.endsWith('-cli')) {
-            return // No-op for CLI providers
-        }
-        await clearAiApiKeyForProvider(definition.providerId as AiProvider);
-        return
     }
 
     if (definition.category === 'multimedia') {
