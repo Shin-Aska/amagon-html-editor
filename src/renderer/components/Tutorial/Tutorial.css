@@ -90,10 +90,19 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     border-top: none;
 }
 
+.tutorial-info-box,
+.tutorial-arrow {
+    --tutorial-bg: var(--color-bg-secondary);
+    --tutorial-fg: var(--color-text-primary);
+    --tutorial-border: var(--color-border);
+    --tutorial-body: var(--color-text-secondary);
+}
+
 .tutorial-info-box {
     position: fixed;
     width: min(320px, calc(100vw - 24px));
-    min-height: 140px;
+    min-height: min(140px, calc(100dvh - 24px));
+    max-height: calc(100dvh - 24px);
     border-radius: 12px;
     border: 1px solid var(--tutorial-border, #d9dee6);
     background: var(--tutorial-bg, #ffffff);
@@ -103,9 +112,15 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     padding: 16px;
     pointer-events: auto;
     animation: tutorial-infobox-enter 200ms ease;
-    overflow: hidden;
+    overflow: auto;
+    overscroll-behavior: contain;
     will-change: opacity, transform;
     transition: left 300ms ease, top 300ms ease, opacity 200ms ease, transform 200ms ease, box-shadow 200ms ease;
+}
+
+.tutorial-info-box :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
 }
 
 .tutorial-info-box:focus {
@@ -164,6 +179,7 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    flex-wrap: wrap;
     margin-bottom: 14px;
 }
 
@@ -174,6 +190,7 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 
 .tutorial-progress-dots {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
 }
@@ -200,6 +217,7 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 
 .tutorial-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
 }
@@ -294,7 +312,7 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 .tutorial-btn-primary {
     margin-left: auto;
     background: var(--color-accent, #3b82f6);
-    color: #ffffff;
+    color: var(--color-bg-primary, #ffffff);
 }
 
 .tutorial-btn-primary:hover:not(:disabled) {
@@ -322,49 +340,30 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     color: var(--tutorial-fg, #111827);
 }
 
-.dark .tutorial-info-box {
-    --tutorial-bg: #1d2330;
-    --tutorial-fg: #e7ecf7;
-    --tutorial-border: #313b4d;
-    --tutorial-body: #b8c1d4;
-    box-shadow: 0 24px 52px rgba(0, 0, 0, 0.48);
+.tutorial-info-box[data-choices] {
+    width: min(460px, calc(100vw - 24px));
+    padding: clamp(16px, 4vw, 24px);
 }
 
-.dark .tutorial-arrow {
-    --tutorial-bg: #1d2330;
-    --tutorial-border: #313b4d;
-}
-
-.dark .tutorial-btn-secondary,
-.dark .tutorial-btn-ghost {
-    background: rgba(148, 163, 184, 0.08);
-    border-color: rgba(148, 163, 184, 0.22);
-    color: var(--tutorial-fg, #e7ecf7);
-}
-
-.dark .tutorial-btn-secondary:hover:not(:disabled),
-.dark .tutorial-btn-ghost:hover:not(:disabled) {
-    background: rgba(148, 163, 184, 0.16);
-    color: var(--tutorial-fg, #e7ecf7);
-}
-
-.dark .tutorial-progress-dot {
-    border-color: rgba(226, 232, 240, 0.25);
+.tutorial-info-box[data-choices] .tutorial-title {
+    font-size: 1.25rem;
+    padding: 0;
 }
 
 .tutorial-choices {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    margin: 14px 0;
+    margin: 18px 0 0;
 }
 
 .tutorial-choice-card {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    padding: 12px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 14px;
+    row-gap: 4px;
+    align-items: center;
+    padding: 14px;
     border: 1px solid var(--color-border, #c5ccda);
     border-radius: 8px;
     background: var(--color-bg-primary, #f8fafc);
@@ -375,10 +374,8 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 }
 
 .tutorial-choice-card:hover {
-    border-color: var(--color-accent, #3b82f6);
-    background: color-mix(in srgb, var(--color-accent, #3b82f6) 8%, #ffffff);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
+    border-color: var(--color-accent);
+    background: var(--color-bg-hover);
 }
 
 .tutorial-choice-card:focus-visible {
@@ -387,6 +384,8 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 }
 
 .tutorial-choice-icon {
+    grid-row: span 2;
+    color: var(--color-accent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -405,19 +404,10 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 }
 
 .tutorial-choice-description {
-    font-size: 0.8rem;
+    grid-column: 2;
+    font-size: 0.85rem;
     color: var(--color-text-secondary, #5f6979);
     line-height: 1.4;
-}
-
-.dark .tutorial-choice-card {
-    background: rgba(148, 163, 184, 0.08);
-    border-color: rgba(148, 163, 184, 0.22);
-}
-
-.dark .tutorial-choice-card:hover {
-    border-color: var(--color-accent, #3b82f6);
-    background: rgba(59, 130, 246, 0.15);
 }
 
 .tutorial-choice-decline {
@@ -435,14 +425,6 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 
 .tutorial-choice-decline:hover {
     color: var(--tutorial-fg, #111827);
-}
-
-.dark .tutorial-choice-decline {
-    color: rgba(226, 232, 240, 0.6);
-}
-
-.dark .tutorial-choice-decline:hover {
-    color: var(--tutorial-fg, #e7ecf7);
 }
 
 @media (max-width: 720px) {
@@ -497,5 +479,13 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     100% {
         opacity: 0;
         transform: translateY(60px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tutorial-overlay, .tutorial-info-box, .tutorial-spotlight-cutout,
+    .tutorial-btn, .tutorial-arrow, .tutorial-confetti-dot, .tutorial-choice-card {
+        animation: none;
+        transition: none;
     }
 }
