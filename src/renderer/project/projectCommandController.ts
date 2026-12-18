@@ -31,6 +31,7 @@ export const createProjectCommands = (dependencies: ProjectCommandDependencies):
   let state: ProjectCommandState = { session: null, busy: null, progress: null, dirty: false, message: null };
   const sessionRuntime: ProjectCommandSessionRuntime = { coordinator: null, installing: false, latestSaveSession: null, availableAssetPaths: [] };
   let mutating = false;
+  let choosing = false;
   let preparingConversion = false;
   let ownedOperation: ProjectOperation | null = null;
   let runSave: (kind: CoordinatorSaveKind) => Promise<ProjectCommandResult>;
@@ -81,73 +82,98 @@ export const createProjectCommands = (dependencies: ProjectCommandDependencies):
   );
   const installSession = (session: ProjectSession): Promise<ProjectCommandResult> => sessionInstaller.install(session);
 
-  const activate = async (
-    operation: ProjectOperation,
-    request: (transition: ProjectTransitionRequest) => ReturnType<ProjectCommandDependencies["project"]["load"]>,
-  ): Promise<ProjectCommandResult> => {
+  type Destination =
+    | { operation: "close"; choice?: DirtyTransitionChoice }
+    | {
+        operation: "new" | "open" | "open-recent";
+        request: (transition: ProjectTransitionRequest) => ReturnType<ProjectCommandDependencies["project"]["load"]>;
+      };
+
+  // A close, quit, or project switch owns the transition until the user
+  // decides and the operation finishes. No second prompt or autosave can race it.
+  const transition = async (destination: Destination): Promise<ProjectCommandResult> => {
+    const { operation } = destination;
+    const dismissed = { ok: false, canceled: true, message: canceledMessage() } as const;
+    if (choosing) return dismissed;
     if (preparingConversion) return fail({tone: "info", title: "Finish saving this project first", detail: "Complete or cancel the conversion dialog.", locations: []});
     if (state.busy !== null || mutating) return fromError({ code: "BUSY", operation: state.busy ?? operation });
-    let selectedChoice: DirtyTransitionChoice | undefined;
-    if (state.session?.kind === "legacy-json" && state.dirty && dependencies.prepareLegacyConversion && dependencies.chooseDirtyTransition) {
-      const choice = dependencies.chooseDirtyTransition();
-      selectedChoice = choice;
-      if (choice === "cancel") return cancel();
-      if (choice === "save") {
-        const saved = await runSave("save");
-        if (!saved.ok) return saved;
-      }
-      // The saved project may now have a new session; it is already clean.
-      if (choice === "save") selectedChoice = "discard";
-    }
-    if (state.busy !== null) return fromError({ code: "BUSY", operation: state.busy });
-    let transition: ProjectTransitionRequest;
-    if (state.session === null || sessionRuntime.coordinator === null) {
-      transition = {
-        expectedSessionId: null,
-        rendererGeneration: parseRendererGeneration(0),
-        workspaceGeneration: parseWorkspaceGeneration(0),
-        snapshot: null,
-        dirtyChoice: "discard",
-      };
-    } else {
-      const dirtyChoice = selectedChoice ?? (state.dirty ? dependencies.chooseDirtyTransition?.() ?? "cancel" : "discard");
-      if (dirtyChoice === "save") {
-        const built = createSnapshot("save");
-        if (!built.ok) return fail({
-          tone: "error",
-          title: "Project contains non-portable references",
-          detail: "Fix the listed locations before continuing.",
-          locations: built.offenders.map((item) => item.location),
-        });
-        const snapshot = state.session.kind === "legacy-json"
-          ? LegacyProjectDocumentSchema.parse(built.project)
-          : ProjectDocumentV1Schema.parse(built.project);
-        transition = {
-          expectedSessionId: state.session.sessionId,
-          rendererGeneration: sessionRuntime.coordinator.state.rendererGeneration,
-          workspaceGeneration: sessionRuntime.coordinator.state.workspaceGeneration,
-          snapshot,
-          dirtyChoice,
-        };
-      } else {
-        transition = {
-          expectedSessionId: state.session.sessionId,
-          rendererGeneration: sessionRuntime.coordinator.state.rendererGeneration,
-          workspaceGeneration: sessionRuntime.coordinator.state.workspaceGeneration,
-          snapshot: null,
-          dirtyChoice,
-        };
-      }
-    }
+    if (operation === "close" && !state.session) return { ok: true, value: undefined };
+
     ownedOperation = operation;
     publish({ busy: operation, message: null });
     try {
-      const result = await request(transition);
+      const invalidPage = state.session ? dependencies.flushAndFindInvalidDraft?.() : undefined;
+      let choice = destination.operation === "close" ? destination.choice : undefined;
+      if (choice === undefined && (state.dirty || invalidPage !== undefined)) {
+        choosing = true;
+        choice = await (dependencies.chooseDirtyTransition?.(invalidPage) ?? "cancel");
+        choosing = false;
+      }
+      if (choice === "cancel") return dismissed;
+      if (choice === "save" && invalidPage !== undefined) {
+        return fail({ tone: "error", title: "HTML draft has errors", detail: `Fix the HTML on “${invalidPage}” before saving.`, locations: [] });
+      }
+      if (choice === "save" && state.session?.kind === "legacy-json" && dependencies.prepareLegacyConversion) {
+        // Conversion takes over the operation and can install a new, clean session.
+        ownedOperation = null;
+        publish({ busy: null });
+        const saved = await runSave("save");
+        if (!saved.ok) return saved;
+        ownedOperation = operation;
+        publish({ busy: operation, message: null });
+        choice = "discard";
+      }
+
+      let request: ProjectTransitionRequest;
+      if (state.session && sessionRuntime.coordinator) {
+        const current = {
+          expectedSessionId: state.session.sessionId,
+          rendererGeneration: sessionRuntime.coordinator.state.rendererGeneration,
+          workspaceGeneration: sessionRuntime.coordinator.state.workspaceGeneration,
+        };
+        if (choice === "save") {
+          const built = createSnapshot("save");
+          if (!built.ok) return fail({
+            tone: "error",
+            title: "Project contains non-portable references",
+            detail: "Fix the listed locations before continuing.",
+            locations: built.offenders.map((item) => item.location),
+          });
+          const snapshot = state.session.kind === "legacy-json"
+            ? LegacyProjectDocumentSchema.parse(built.project)
+            : ProjectDocumentV1Schema.parse(built.project);
+          request = { ...current, snapshot, dirtyChoice: "save" };
+        } else {
+          request = { ...current, snapshot: null, dirtyChoice: "discard" };
+        }
+      } else {
+        request = {
+          expectedSessionId: null,
+          rendererGeneration: parseRendererGeneration(0),
+          workspaceGeneration: parseWorkspaceGeneration(0),
+          snapshot: null,
+          dirtyChoice: "discard",
+        };
+      }
+      if (destination.operation !== "close") {
+        const result = await destination.request(request);
+        if (!result.success) return result.canceled ? cancel() : fromError(result.error);
+        return await installSession(result.session);
+      }
+      if (request.expectedSessionId === null) return { ok: true, value: undefined };
+      const result = await dependencies.project.close(request);
       if (!result.success) return result.canceled ? cancel() : fromError(result.error);
-      return await installSession(result.session);
+      sessionRuntime.installing = true;
+      dependencies.closeProject();
+      dependencies.markSaved();
+      sessionRuntime.coordinator = null;
+      publish({ session: null, dirty: false, message: null });
+      return { ok: true, value: undefined };
     } catch (error) {
       return unexpected(error);
     } finally {
+      choosing = false;
+      sessionRuntime.installing = false;
       ownedOperation = null;
       publish({ busy: null });
       deferredAutosave.flush();
@@ -156,6 +182,7 @@ export const createProjectCommands = (dependencies: ProjectCommandDependencies):
 
   runSave = async (kind: CoordinatorSaveKind): Promise<ProjectCommandResult> => {
     if (sessionRuntime.coordinator === null || state.session === null) return fail({ tone: "error", title: "No project is open", detail: "Open or create a project first.", locations: [] });
+    if (choosing && kind === 'autosave') return { ok: true, value: undefined };
     if (kind === 'autosave' && !preparingConversion && (mutating || state.busy === 'save')) return deferredAutosave.defer(state.session.sessionId);
     if (state.busy !== null) return fromError({ code: "BUSY", operation: state.busy });
     if (preparingConversion) {
@@ -235,59 +262,6 @@ export const createProjectCommands = (dependencies: ProjectCommandDependencies):
     }
   };
 
-  const close = async (choice?: DirtyTransitionChoice): Promise<ProjectCommandResult> => {
-    if (sessionRuntime.coordinator === null || state.session === null) return { ok: true, value: undefined };
-    if (preparingConversion) return fail({tone: "info", title: "Finish saving this project first", detail: "Complete or cancel the conversion dialog.", locations: []});
-    if (state.busy !== null || mutating) return fail({ tone: "info", title: "Project operation in progress", detail: "Wait for the current operation before closing.", locations: [] });
-    const dirtyChoice = choice ?? (state.dirty ? dependencies.chooseDirtyTransition?.() ?? "cancel" : "discard");
-    if (dirtyChoice === "save" && state.session.kind === "legacy-json" && dependencies.prepareLegacyConversion) {
-      const saved = await runSave("save");
-      if (!saved.ok) return saved;
-      return close("discard");
-    }
-    ownedOperation = 'close';
-    publish({ busy: "close", message: null });
-    try {
-      let request: Parameters<ProjectCommandDependencies["project"]["close"]>[0];
-      if (dirtyChoice === "save") {
-        const built = createSnapshot("save");
-        if (!built.ok) return fail({ tone: "error", title: "Project contains non-portable references", detail: "Fix the listed locations before closing.", locations: built.offenders.map((item) => item.location) });
-        const snapshot = state.session.kind === "legacy-json" ? LegacyProjectDocumentSchema.parse(built.project) : ProjectDocumentV1Schema.parse(built.project);
-        request = {
-          expectedSessionId: state.session.sessionId,
-          rendererGeneration: sessionRuntime.coordinator.state.rendererGeneration,
-          workspaceGeneration: sessionRuntime.coordinator.state.workspaceGeneration,
-          snapshot,
-          dirtyChoice,
-        };
-      } else {
-        request = {
-          expectedSessionId: state.session.sessionId,
-          rendererGeneration: sessionRuntime.coordinator.state.rendererGeneration,
-          workspaceGeneration: sessionRuntime.coordinator.state.workspaceGeneration,
-          snapshot: null,
-          dirtyChoice,
-        };
-      }
-      const result = await dependencies.project.close(request);
-      if (!result.success) return result.canceled ? cancel() : fromError(result.error);
-      sessionRuntime.installing = true;
-      dependencies.closeProject();
-      dependencies.markSaved();
-      sessionRuntime.installing = false;
-      sessionRuntime.coordinator = null;
-      publish({ session: null, dirty: false, message: null });
-      return { ok: true, value: undefined };
-    } catch (error) {
-      sessionRuntime.installing = false;
-      return unexpected(error);
-    } finally {
-      ownedOperation = null;
-      publish({ busy: null });
-      deferredAutosave.flush();
-    }
-  };
-
   const unsubscribeEdits = dependencies.subscribeRendererEdits(() => {
     if (sessionRuntime.installing || sessionRuntime.coordinator === null) return;
     sessionRuntime.coordinator.recordRendererEdit(parseRendererGeneration(sessionRuntime.coordinator.state.rendererGeneration + 1));
@@ -302,11 +276,13 @@ export const createProjectCommands = (dependencies: ProjectCommandDependencies):
   return {
     ...createAssetMaintenanceCommands({dependencies, getSession: () => state.session, getGenerations: () => sessionRuntime.coordinator?.state, runMutation}),
     get state() { return state; },
+    get workspaceGeneration() { return sessionRuntime.coordinator?.state.workspaceGeneration ?? null; },
     subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
-    openProject: () => activate("open", dependencies.project.load),
-    openRecent: (recentId) => activate("open-recent", (transition) => dependencies.project.openRecent({ ...transition, recentId })),
-    newProject: (request) => activate("new", (transition) => dependencies.project.new({ ...transition, ...request })),
-    save: () => runSave("save"), saveAs: () => runSave("save-as"), autosave: () => runSave("autosave"), close,
+    openProject: () => transition({ operation: "open", request: dependencies.project.load }),
+    openRecent: (recentId) => transition({ operation: "open-recent", request: (input) => dependencies.project.openRecent({ ...input, recentId }) }),
+    newProject: (request) => transition({ operation: "new", request: (input) => dependencies.project.new({ ...input, ...request }) }),
+    save: () => runSave("save"), saveAs: () => runSave("save-as"), autosave: () => runSave("autosave"),
+    close: (choice) => transition({ operation: "close", choice }),
     getRecent: dependencies.project.getRecent, removeRecent: dependencies.project.removeRecent,
     inspectConversion: async () => {
       sessionRuntime.availableAssetPaths = await dependencies.assets.listPaths(state.session?.sessionId);
