@@ -6,9 +6,7 @@ import { fileURLToPath } from "url";
 import { execFile } from "child_process";
 import { randomUUID } from "crypto";
 import { getFonts } from "font-list";
-import { buildSystemPrompt, chat as aiChat, fetchAvailableModels, fetchModelsForProvider, loadApiKeyForProvider, loadConfig as aiLoadConfig, maskApiKey, MASKED_KEY_PREFIX, PROVIDER_MODELS, removeProvider as aiRemoveProvider, saveConfig as aiSaveConfig } from "./aiService";
-import { CLI_BINARY_NAMES, detectCli, detectCliProvider } from "./cliHelpers";
-import { isEncryptionSecure } from "./cryptoHelpers";
+import { isEncryptionSecure, maskApiKey } from "./cryptoHelpers";
 import { buildAppMenu } from "./menu";
 import "../publish/providers/index";
 import { getAllPublishers, getPublisher } from "../publish";
@@ -39,7 +37,7 @@ import { registerAssetReadIpc } from "./registerAssetReadIpc";
 import { registerSettingsIpc } from "./registerSettingsIpc";
 import { registerCredentialIpc } from "./registerCredentialIpc";
 import { registerPublishIpc } from "./registerPublishIpc";
-import { registerAiIpc } from "./registerAiIpc";
+import { registerMcpIpc } from "./mcp/registerMcpIpc";
 import { registerProjectRuntime } from "./registerProjectRuntime";
 
 const { app, ipcMain, protocol, dialog, shell, net, Menu } = electron;
@@ -52,6 +50,7 @@ const BrowserWindowCtor = electron.BrowserWindow;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+let stopMcp: (() => void) | undefined;
 let currentProjectDir: string | null = null;
 const projectSessions = new ProjectSessionRegistry();
 const projectTransfers = createProjectTransferRegistry();
@@ -79,7 +78,7 @@ const windowController = createMainWindowController({
   platform: process.platform,
   createRequestId: randomUUID,
   quit: () => app.quit(),
-  stopAutosave: () => autosave.stop(),
+  stopAutosave: () => { autosave.stop(); stopMcp?.(); },
   createWindow: (options) => new BrowserWindowCtor(options),
   onClosed: (window, listener) => window.on("closed", listener),
   onClose: (window, listener) => window.on("close", listener),
@@ -188,25 +187,7 @@ function registerIpcHandlers(): void {
     maskApiKey,
   });
 
-  registerAiIpc({
-    handle: (channel, handler) => ipcMain.handle(channel, handler),
-    getMainWindow: windowController.getMainWindow,
-    buildSystemPrompt,
-    chat: aiChat,
-    cliBinaryNames: CLI_BINARY_NAMES,
-    detectCliProvider,
-    detectOpenCodeExecutable: () => detectCli("opencode"),
-    createOpenCodeClient: async () => (await import("@opencode-ai/sdk")).createOpencodeClient({ baseUrl: "http://127.0.0.1:4096" }),
-    loadConfig: aiLoadConfig,
-    saveConfig: aiSaveConfig,
-    removeProvider: aiRemoveProvider,
-    maskApiKey,
-    maskedKeyPrefix: MASKED_KEY_PREFIX,
-    fetchAvailableModels,
-    staticModels: PROVIDER_MODELS,
-    loadApiKeyForProvider,
-    fetchModelsForProvider,
-  });
+  stopMcp = registerMcpIpc(windowController.getMainWindow, projectSessions, __dirname);
 
   projectService = registerProjectRuntime({
     userDataPath: app.getPath("userData"),
@@ -250,7 +231,7 @@ if (hasSingleInstanceLock) app.whenReady().then(async () => {
     isPackaged: app.isPackaged,
     appPath: app.getAppPath(),
     moduleDirectory: __dirname,
-    handle: (scheme, handler) => protocol.handle(scheme, handler),
+    protocol,
     exists: existsSync,
     readFile: fs.readFile,
     sessions: projectSessions,
