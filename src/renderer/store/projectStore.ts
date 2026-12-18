@@ -1,6 +1,7 @@
 import {flushCodeEdits, resetCodeSession} from '../utils/codeEditingSession';
 import { create } from "zustand";
 import type {
+  Block,
   CssFile,
   FontAsset,
   FrameworkChoice,
@@ -25,7 +26,10 @@ import {
   generateBlockId,
 } from "./types";
 import { createPageHeaderBlock } from "../../shared/welcomeBlocks";
-import { setOnExitTabEditModeCallback, useEditorStore } from "./editorStore";
+import { setLinkedEditPlanner, setOnExitTabEditModeCallback, useEditorStore } from "./editorStore";
+import { linkedRoots, planLinkedEdits } from "../editor/sharedComponents";
+import { pageHistory } from "../editor/pageHistory";
+import { useToastStore } from "./toastStore";
 
 // ─── Project State ───────────────────────────────────────────────────────────
 
@@ -1206,6 +1210,37 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       }));
     },
   };
+});
+
+export const pageAccess = {
+  pages: () => useProjectStore.getState().pages,
+  replace(replacements: ReadonlyMap<string, Block[]>) {
+    useProjectStore.setState(state => ({
+      pages: state.pages.map(page => replacements.has(page.id)
+        ? { ...page, blocks: replacements.get(page.id)! }
+        : page),
+    }));
+  },
+};
+
+// Edits made with the normal inspector and canvas follow the same links even
+// when sharing is off. Navigation and explicit reviewed transactions bypass this hook.
+setLinkedEditPlanner((previous, blocks) => {
+  const store = useProjectStore.getState();
+  const current = store.getCurrentPage();
+  if (!store.isProjectLoaded || !current || !linkedRoots(previous).length) return { blocks };
+  const source = { ...current, blocks: previous };
+  const pages = store.pages.map(p => p.id === current.id ? source : p);
+  try {
+    const edits = planLinkedEdits(pages, source, blocks);
+    const change = edits.length > 1
+      ? pageHistory(`Update shared component on ${edits.length} pages`, edits, source.id, pageAccess)
+      : undefined;
+    return { blocks: edits[0].blocks, change };
+  } catch (error) {
+    useToastStore.getState().showToast(error instanceof Error ? error.message : "Unable to update the shared component.", "error");
+    return null;
+  }
 });
 
 // When the user exits tab edit mode in the editor, immediately flush the merged
