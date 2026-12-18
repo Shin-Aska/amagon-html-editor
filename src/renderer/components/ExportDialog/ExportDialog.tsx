@@ -3,7 +3,7 @@ import {useEffect, useMemo, useState} from 'react'
 import {getApi} from '../../utils/api'
 import {exportProject} from '../../utils/exportEngine'
 import {useProjectStore} from '../../store/projectStore'
-import {useEditorStore} from '../../store/editorStore'
+import {projectDataForExport} from '../../project/projectDataForExport'
 import './ExportDialog.css'
 
 interface ExportDialogProps {
@@ -18,12 +18,9 @@ export default function ExportDialog({onClose}: ExportDialogProps): JSX.Element 
 
     const getProjectData = useProjectStore((s) => s.getProjectData);
     const currentPageId = useProjectStore((s) => s.currentPageId);
-    const updatePage = useProjectStore((s) => s.updatePage);
     const projectName = useProjectStore((s) => s.settings.name);
     const projectFramework = useProjectStore((s) => s.settings.framework);
 
-    const editorBlocks = useEditorStore((s) => s.blocks);
-    const customCss = useEditorStore((s) => s.customCss);
 
     const [mode, setMode] = useState<ExportMode>('multi');
     const [minify, setMinify] = useState(false);
@@ -76,14 +73,13 @@ export default function ExportDialog({onClose}: ExportDialogProps): JSX.Element 
 
         setExporting(true);
         try {
-            updatePage(currentPageId, {blocks: editorBlocks});
-            const projectData = getProjectData();
+            const projectData = projectDataForExport();
 
             const isSingle = mode === 'single';
 
             const files = await exportProject(projectData, {
                 projectSessionId,
-                customCss,
+                customCss: projectData.customCss,
                 includeJs,
                 minify,
                 onlyPageId: isSingle ? currentPageId : undefined,
