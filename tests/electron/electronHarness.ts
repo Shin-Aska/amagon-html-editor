@@ -143,7 +143,7 @@ export const launchAmagon = async (tempRoot: string): Promise<AmagonHarness> => 
   const launchToken = randomUUID();
   await mkdir(profilePath, { recursive: true });
   const environment = { ...process.env, NODE_ENV: "test" };
-  delete environment.ELECTRON_RENDERER_URL;
+  Reflect.deleteProperty(environment, "ELECTRON_RENDERER_URL");
   let app: ElectronApplication | null = null;
   try {
     app = await electron.launch({
@@ -156,8 +156,8 @@ export const launchAmagon = async (tempRoot: string): Promise<AmagonHarness> => 
       env: environment,
       timeout: electronStepTimeoutMs,
     });
-    const process = app.process();
-    if (process.pid === undefined) throw new TypeError("launched Electron application has no process id");
+    const electronProcess = app.process();
+    if (electronProcess.pid === undefined) throw new TypeError("launched Electron application has no process id");
     const mainProcessId = await app.evaluate(() => process.pid);
     if (!Number.isSafeInteger(mainProcessId) || mainProcessId <= 0) throw new TypeError("launched Electron main process has no process id");
     const processTree = await captureProcessTree(mainProcessId, profilePath, launchToken);
@@ -167,11 +167,10 @@ export const launchAmagon = async (tempRoot: string): Promise<AmagonHarness> => 
     const pageErrors: string[] = [];
     page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
     await waitForRendererReady(page, pageErrors);
-    return { app, page, profilePath, process, mainProcessId, launchToken, processTree, pageErrors };
+    return { app, page, profilePath, process: electronProcess, mainProcessId, launchToken, processTree, pageErrors };
   } catch (error) {
     let cleanupError: unknown;
     if (app !== null) {
-      const process = app.process();
       const mainProcessId = await app.evaluate(() => process.pid);
       const processTree = await captureProcessTree(mainProcessId, profilePath, launchToken);
       try {
