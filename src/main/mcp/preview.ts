@@ -61,6 +61,7 @@ export async function withPreviewWindow<T>(
   const timeout = setTimeout(destroy, interactive ? 25000 : 12000);
   signal.addEventListener("abort", destroy, { once: true });
   try {
+    win.setContentSize(width, height);
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", event => event.preventDefault());
     win.webContents.on("will-frame-navigate", event => event.preventDefault());
