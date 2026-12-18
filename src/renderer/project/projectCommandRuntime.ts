@@ -1,5 +1,7 @@
 import {requestAssetCleanup, requestLegacyConversion} from "./legacyConversionPrompt";
-import {flushCodeEdits} from '../utils/codeEditingSession';
+import {flushCodeEdits, hasInvalidHtmlDraft} from '../utils/codeEditingSession';
+import {subscribeRendererEdits} from "./rendererEdits";
+import {requestUnsavedChanges} from './unsavedChangesPrompt';
 import { LegacyProjectDocumentSchema, parseLegacyProjectDocument } from "../../shared/projects/projectDocumentSchema";
 import type { AssetInfo, FontMutationBridge, MutationResult, ProjectBridge, ProjectSession, SessionRequest } from "../../shared/projects/projectIpcContract";
 import { parseProjectSessionId, parseRendererGeneration, parseWorkspaceGeneration } from "../../shared/projects/projectIpcContract";
@@ -210,15 +212,7 @@ export const createRuntimeProjectCommands = (): ProjectCommands => {
     },
     markSaved: () => useEditorStore.getState().markSaved(),
     markDirty: () => useEditorStore.getState().markDirty(),
-    subscribeRendererEdits: (listener) => {
-      const editor = useEditorStore.subscribe((next, previous) => {
-        if (next.blocks !== previous.blocks || next.customCss !== previous.customCss) listener();
-      });
-      const project = useProjectStore.subscribe((next, previous) => {
-        if (next.settings !== previous.settings || next.pages !== previous.pages || next.folders !== previous.folders || next.userBlocks !== previous.userBlocks || next.customPresets !== previous.customPresets || next.fonts !== previous.fonts || next.themePacks !== previous.themePacks || next.sectionTemplates !== previous.sectionTemplates || next.pageTemplates !== previous.pageTemplates || next.appliedThemePackId !== previous.appliedThemePackId || next.boundPublisherId !== previous.boundPublisherId || next.lastPublishedUrl !== previous.lastPublishedUrl || next.lastPublishedAt !== previous.lastPublishedAt) listener();
-      });
-      return () => { editor(); project(); };
-    },
+    subscribeRendererEdits,
     notify: (message) => {
       const toast = useToastStore.getState();
       toast.showToast(
@@ -231,13 +225,24 @@ export const createRuntimeProjectCommands = (): ProjectCommands => {
       );
     },
     ...(electron ? {prepareLegacyConversion: requestLegacyConversion, prepareAssetCleanup: requestAssetCleanup, maintenance: electron.assets, setFonts: (fonts: FontAsset[]) => useProjectStore.getState().setFonts(fonts)} : {}),
-    chooseDirtyTransition: () => window.confirm("Save changes before closing?") ? "save" : window.confirm("Discard unsaved changes?") ? "discard" : "cancel",
+    flushAndFindInvalidDraft: () => {
+      flushCodeEdits();
+      return useProjectStore.getState().pages.find(page => hasInvalidHtmlDraft(page.id))?.title;
+    },
+    chooseDirtyTransition: invalidPage => requestUnsavedChanges(useProjectStore.getState().settings.name, invalidPage),
   });
+  // If Electron retries a slow close, reuse the original decision and only
+  // acknowledge the latest request. Never open another save dialog.
+  let replyToClose: ((proceed: boolean) => Promise<boolean>) | undefined;
   electron?.project.onLifecycleCloseRequest((request) => {
-    void commands.close().then((result) => electron.project.finishLifecycleClose({
-      ...request,
-      proceed: result.ok,
-    }));
+    const alreadyClosing = replyToClose !== undefined;
+    replyToClose = proceed => electron.project.finishLifecycleClose({ ...request, proceed });
+    if (alreadyClosing) return;
+    void commands.close().then(result => {
+      const finish = replyToClose;
+      replyToClose = undefined;
+      return finish?.(result.ok);
+    });
   });
   return commands;
 };
