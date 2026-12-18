@@ -8,11 +8,11 @@ Amagon is an offline desktop HTML editor for building block-based pages visually
 
 [amagon.app](https://amagon.app)
 
-![App Preview](docs/images/app.jpg)
+![Amagon 2 project launcher](docs/images/welcome-2.png)
 
 ## Features
 
-- **AI assistant**: Generate blocks from plain-language prompts, work with multiple providers, and review AI edits in a Monaco diff before applying them.
+- **Local MCP server** — Connect a trusted client to test navigation and forms, edit any page by ID, and keep shared sections in sync across pages. Review document changes in the editor.
 - **Visual editing**: Build pages with drag and drop, inline text editing, reusable blocks, and responsive preview modes.
 - **Code integration**: Switch to Monaco at any time and keep the visual canvas and HTML in sync in both directions.
 - **Theme system**: Edit colors, typography, spacing, borders, and custom CSS from one place, backed by CSS variables.
@@ -44,23 +44,25 @@ New to the codebase? Start with [docs/getting-started-contributing.md](docs/gett
 
 Amagon targets standard Windows 10/11 and mainstream Linux distributions. See [docs/post-install.md](docs/post-install.md) for known compatibility issues and fixes (ReviOS, Ubuntu 24.04+ sandbox crash, etc.).
 
-## AI Setup
+## Take the Amagon 2.0 tour
 
-Common setups:
+Open a project and choose **Explore the editor** to learn the canvas, inspector, responsive previews, saving and export. On desktop, choose **What’s new in 2.0** to practice an FAQ test, an edit on another page and a shared footer on a sample site. The sample works offline and leaves your project and sharing settings untouched.
 
-| Provider | Setup |
-|----------|-------|
-| **OpenAI** | Enter your API key in the AI settings panel |
-| **Anthropic** | Enter your API key in the AI settings panel |
-| **Google (Gemini)** | Enter your API key in the AI settings panel |
-| **Ollama** (local) | Install [Ollama](https://ollama.com/), pull a model, and it auto-connects at `localhost:11434` |
-| **Codex CLI** | Install [Codex](https://github.com/openai/codex) and authenticate it locally |
+Replay either tour from **Global Settings → General**. The [illustrated tutorial](docs/tutorial.md) walks through each exercise.
 
-Other supported providers include Mistral and several CLI-based tools (GitHub Copilot CLI, Junie CLI, and OpenCode).
+## Connect an MCP client
 
-Open the AI panel from the sidebar, click the settings icon, choose a provider, and add credentials if needed. Ollama and the CLI providers use your local setup, and Amagon discovers available models automatically.
+The desktop editor works offline on its own. For assistance from a client such as Codex, open a project and go to **Global Settings → MCP Server**.
 
-For OpenAI, save the key under **Settings → Credentials**, then use **AI Assistant → Refresh Models List**. The list includes modern GPT models and excludes image, audio, and other specialized endpoints. Refresh failures show the provider's error with API keys redacted. Modern GPT and reasoning models use Responses; older models retain Chat Completions compatibility. Updating a key preserves an available selected model; unavailable saved models are replaced by an available default. Codex runs as a read-only completion provider and also works when Amagon starts outside a Git repository; no Git setup is required for your HTML project.
+1. Choose **Read only** to inspect pages and run offline browser checks, or **Review edits** to allow proposals.
+2. Select **Start sharing**. Copy the Codex or JSON configuration into your local client and reconnect it.
+3. Ask the client to inspect the project. In review mode, Amagon shows a diff before applying a proposed change. Save your project as usual.
+
+Try asking your client to “Test the mobile navigation and tell me where the page overflows.” In review mode, try “Link the footer across the site, then update its text on every page in one review.” The [MCP guide](docs/mcp.md#share-a-footer-across-pages) includes examples and browser test limits.
+
+Sharing is off by default. The endpoint listens on `127.0.0.1`. Stopping sharing or closing the project revokes the token. Copy a fresh configuration each time you start sharing. A connected client can read unsaved content and may send it to its model provider.
+
+Version 2 replaces in-app chat, model setup, and generation shortcuts with [the MCP integration](docs/mcp.md). Manual HTML, CSS, JavaScript, and visual editing remain available without a client.
 
 ## Keyboard Shortcuts
 
@@ -88,7 +90,7 @@ For OpenAI, save the key under **Settings → Credentials**, then use **AI Assis
 ```text
 src/
 ├── main/                 # Electron main process
-│   ├── aiService.ts      # AI provider adapters + secure key storage
+│   ├── mcp/              # Local transport, project access and offline browser tests
 │   ├── credentialCatalog.ts  # Credential definition registry
 │   └── publishCredentials.ts # Publish credential storage
 ├── preload/              # Electron preload scripts
@@ -100,7 +102,7 @@ src/
 │   └── validators/       # Per-provider validators
 ├── renderer/             # React app
 │   ├── components/       # React components
-│   │   ├── AiAssistant/  # AI chat panel + settings
+│   │   ├── Mcp/          # Sharing controls and change review
 │   │   ├── Canvas/       # Visual canvas
 │   │   ├── CodeEditor/   # Monaco code editor
 │   │   ├── ThemeEditor/  # Theme editing UI
@@ -128,17 +130,14 @@ src/
 ### State Management
 - **EditorStore**: Current page blocks, selection, history (undo/redo), clipboard
 - **ProjectStore**: Project settings, pages, user blocks, file paths, theme
-- **AiStore**: Chat messages, AI configuration, model lists, provider state
+- **MCP session** — Holds the active revision and pending review in memory while a project is shared.
 
 ### Canvas Rendering
 The canvas runs in an isolated iframe. Blocks are rendered to HTML, sent with `postMessage`, and user interactions are relayed back.
 
-### AI Pipeline
-1. User sends a message from the AI chat panel
-2. The renderer forwards the prompt, with block registry and theme context, to the main process via IPC
-3. The main process builds a system prompt and dispatches it to the selected provider adapter
-4. The response is parsed for JSON blocks or plain text and returned to the renderer
-5. Generated blocks can be previewed inline and inserted into the canvas with one click
+### MCP requests
+
+The main process authenticates each request and checks its input against the [tool schemas](src/shared/editor/tools.ts). The [editor commands](src/renderer/editor/) read the live project or prepare a proposed change. Applying a proposal rechecks the project revision and uses the same stores as manual editing. The client can check the outcome with `get_change_status`.
 
 ## Export
 
@@ -176,7 +175,7 @@ Bundled framework fonts and icons use the CORS-enabled `app-framework` protocol,
 
 Release builds run the full regression suite and desktop workflow checks before packaging. Use `npm test -- --maxWorkers=1` and `npm run test:e2e:release` to run these checks locally after building the app.
 
-Monaco 0.54 word-highlighter cancellation is handled by a scoped build/development transform in `scripts/monacoCancellation.ts`. Real errors remain reported, and rapid page switching is covered by desktop tests. No extra runtime dependency or background service is added.
+Monaco 0.54 word-highlighter cancellation is handled by a scoped build/development transform in `scripts/monacoCancellation.ts`. Real errors remain reported, and rapid page switching is covered by desktop tests. Both Vite configurations use `scripts/monacoSanitizer.ts` to load the installed DOMPurify dependency in place of the copy embedded in Monaco.
 
 Imported font filenames use raw paths at native mutation boundaries and current-session URLs in the renderer. Save encodes new font paths once; font deletion decodes only the current session, and export reads the original scoped URL while writing safe, distinct output filenames. Regression coverage includes font import/save/reopen/export/delete alongside media filename cases.
 
