@@ -14,7 +14,6 @@ export interface AppSettings {
     showTabChildSelectionWarning: boolean
     tutorialEnabled: boolean
     tutorialCompleted: boolean
-    enableDangerousFeatures: boolean
     showRestartTutorialButton: boolean
     libraryPreviewMode: 'live' | 'classic'
     libraryPreviewCacheSlots: number
@@ -33,7 +32,6 @@ interface AppSettingsActions {
     setShowTabChildSelectionWarning: (show: boolean) => void
     setTutorialEnabled: (enabled: boolean) => void
     setTutorialCompleted: (completed: boolean) => void
-    setEnableDangerousFeatures: (enabled: boolean) => void
     setShowRestartTutorialButton: (show: boolean) => void
     setMotionPreviewMode: (mode: MotionPreviewMode) => void
 }
@@ -49,7 +47,6 @@ const DEFAULT_SETTINGS: AppSettings = {
     showTabChildSelectionWarning: true,
     tutorialEnabled: true,
     tutorialCompleted: false,
-    enableDangerousFeatures: false,
     showRestartTutorialButton: true,
     libraryPreviewMode: 'live',
     libraryPreviewCacheSlots: 64,
@@ -102,7 +99,6 @@ export const useAppSettingsStore = create<AppSettingsStore>((set, get) => ({
             showTabChildSelectionWarning: patch.showTabChildSelectionWarning ?? current.showTabChildSelectionWarning,
             tutorialEnabled: patch.tutorialEnabled ?? current.tutorialEnabled,
             tutorialCompleted: patch.tutorialCompleted ?? current.tutorialCompleted,
-            enableDangerousFeatures: patch.enableDangerousFeatures ?? current.enableDangerousFeatures,
             showRestartTutorialButton: patch.showRestartTutorialButton ?? current.showRestartTutorialButton,
             libraryPreviewMode: patch.libraryPreviewMode ?? current.libraryPreviewMode,
             libraryPreviewCacheSlots: normalizePreviewCacheSlots(patch.libraryPreviewCacheSlots ?? current.libraryPreviewCacheSlots),
@@ -145,11 +141,6 @@ export const useAppSettingsStore = create<AppSettingsStore>((set, get) => ({
     setTutorialCompleted: (completed: boolean) => {
         set({tutorialCompleted: completed});
         get().saveSettings({tutorialCompleted: completed})
-    },
-
-    setEnableDangerousFeatures: (enabled: boolean) => {
-        set({enableDangerousFeatures: enabled});
-        get().saveSettings({enableDangerousFeatures: enabled})
     },
 
     setShowRestartTutorialButton: (show: boolean) => {
