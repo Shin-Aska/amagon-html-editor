@@ -1,14 +1,16 @@
 import {createElement} from 'react'
-import {Bot, Image, Rocket} from 'lucide-react'
+import {Cable, Image, Rocket} from 'lucide-react'
 import type {TutorialStep} from '../../store/tutorialStore'
 import {useEditorStore} from '../../store/editorStore'
 import {OPEN_KEYBOARD_SHORTCUTS_EVENT} from '../../constants/tutorialEvents'
-import {aiAssistanceSteps} from './branches/aiAssistanceTutorial'
+import {mcpSteps} from './branches/mcpTutorial'
 import {publishSteps} from './branches/publishTutorial'
 import {webMediaSearchSteps} from './branches/webMediaSearchTutorial'
 
 const ensureStandardLayout = () => {
-    useEditorStore.getState().setEditorLayout('standard')
+    if (useEditorStore.getState().editorLayout !== 'standard') {
+        useEditorStore.setState({editorLayout: 'standard'})
+    }
 };
 
 const clickTarget = (selector: string) => {
@@ -59,8 +61,8 @@ export const tutorialSteps: TutorialStep[] = [
     {
         id: 'welcome',
         target: null,
-        title: 'Welcome to Amagon!',
-        body: "Let's take a quick tour of the editor. It takes about 2 minutes. You can skip at any time.",
+        title: 'Welcome to Amagon 2.0',
+        body: "Explore the canvas, edit a page and see how to save and export. Hands-on steps are optional. Press <kbd>Esc</kbd> to leave the tour.",
         placement: 'bottom',
         arrowDirection: 'none',
         action: {type: 'none'},
@@ -72,8 +74,8 @@ export const tutorialSteps: TutorialStep[] = [
     {
         id: 'canvas-intro',
         target: '[data-tutorial="canvas"]',
-        title: 'The Canvas',
-        body: "This is the canvas — the main editing area where your page comes to life. You'll drag widgets here, select blocks, and see your design in real time.",
+        title: 'Your canvas',
+        body: "This is the page you’re editing. Drag widgets here, select blocks and see your changes as you work.",
         placement: 'left',
         arrowDirection: 'left',
         action: {type: 'none'},
@@ -96,7 +98,7 @@ export const tutorialSteps: TutorialStep[] = [
         id: 'page-context-menu',
         target: '[data-tutorial="page-list-item"]',
         title: 'Page options',
-        body: 'You can right-click any page to see options like Page Properties, Move to Folder, and more. Try it after the tutorial!',
+        body: 'Right-click a page to edit its title and URL slug in Page Properties, or move it to a folder.',
         placement: 'right',
         arrowDirection: 'right',
         action: {type: 'none'},
@@ -116,10 +118,11 @@ export const tutorialSteps: TutorialStep[] = [
     },
     {
         id: 'drag-widget',
-        target: '[data-tutorial="widget-grid"]',
-        additionalTargets: ['[data-tutorial="canvas"]'],
+        target: '[data-tutorial="canvas"]',
+        additionalTargets: ['[data-tutorial="widget-grid"]'],
         title: 'Drag a widget to the canvas',
-        body: "Grab any widget from the list and drag it onto the highlighted canvas area. If the widget appears on the page, you're good to go!",
+        body: "Drag a widget onto the canvas to add it to this page. This edits your project. Use <strong>Skip step</strong> to continue without adding anything.",
+        optionalAction: true,
         placement: 'right',
         arrowDirection: 'right',
         action: {type: 'drag-to-canvas'},
@@ -133,9 +136,10 @@ export const tutorialSteps: TutorialStep[] = [
         id: 'canvas-select',
         target: '[data-tutorial="canvas"]',
         title: 'Select a block',
-        body: 'Click any block on the canvas to select it. The block will be highlighted with a blue outline.',
-        placement: 'top',
-        arrowDirection: 'top',
+        body: 'Select a block on the canvas to see its settings. If the page is empty, skip this step.',
+        optionalAction: true,
+        placement: 'right',
+        arrowDirection: 'right',
         action: {type: 'select-block'},
         autoAdvance: true,
         onEnter: () => {
@@ -147,7 +151,7 @@ export const tutorialSteps: TutorialStep[] = [
         id: 'inspector',
         target: '[data-tutorial="inspector"]',
         title: 'Edit properties',
-        body: 'The Inspector shows all properties for the selected block. You can change text, colors, spacing, and more. Click Next to continue.',
+        body: 'Select a block to edit text, colors and spacing. New widgets are selected for you. For a shared component, check how many pages will update or choose <strong>Detach</strong> to edit just this copy.',
         placement: 'left',
         arrowDirection: 'left',
         action: {type: 'none'},
@@ -166,10 +170,32 @@ export const tutorialSteps: TutorialStep[] = [
         onEnter: () => openSidebarTab('[data-tutorial="sidebar-tab-layers"]')
     },
     {
+        id: 'toolbar-code',
+        target: '[data-tutorial="toolbar-code"]',
+        title: 'Edit the source',
+        body: 'Open the code editor to work on HTML and CSS alongside the canvas. Use Event Actions in the inspector for JavaScript.',
+        placement: 'bottom',
+        arrowDirection: 'bottom',
+        action: {type: 'none'},
+        autoAdvance: false,
+        onEnter: ensureToolbarMenuOpen
+    },
+    {
+        id: 'toolbar-save',
+        target: '[data-tutorial="toolbar-save"]',
+        title: 'Save your project',
+        body: 'Save with <kbd>Ctrl+S</kbd>. When you close with unsaved changes, choose <strong>Save</strong> to keep them, <strong>Discard</strong> to close without them, or <strong>Cancel</strong> to keep working.',
+        placement: 'bottom',
+        arrowDirection: 'bottom',
+        action: {type: 'none'},
+        autoAdvance: false,
+        onEnter: ensureToolbarMenuOpen
+    },
+    {
         id: 'toolbar-export',
         target: '[data-tutorial="toolbar-export"]',
         title: 'Export your site',
-        body: 'When your project is ready, use Export to package the current site for deployment or further editing.',
+        body: 'Export generates the website files you can open in a browser. Keep your saved project for future edits.',
         placement: 'bottom',
         arrowDirection: 'bottom',
         action: {type: 'none'},
@@ -180,7 +206,7 @@ export const tutorialSteps: TutorialStep[] = [
         id: 'toolbar-viewport',
         target: '[data-tutorial="toolbar-viewport"]',
         title: 'Responsive preview',
-        body: 'Switch between Desktop, Tablet, and Mobile views to see how your page looks at each breakpoint. Click Next to continue.',
+        body: 'Switch between Desktop, Tablet, and Mobile to check line breaks, spacing and navigation on different screen sizes.',
         placement: 'bottom',
         arrowDirection: 'bottom',
         action: {type: 'none'},
@@ -191,7 +217,7 @@ export const tutorialSteps: TutorialStep[] = [
         id: 'toolbar-motion-preview',
         target: '[data-tutorial="toolbar-motion-preview"]',
         title: 'Motion preview',
-        body: 'Choose System, Full, or Reduced to preview motion in the editor. This only changes the canvas preview; exported sites still respect each visitor\'s reduced-motion preference.',
+        body: "Choose System, Full, or Reduced to preview motion on the canvas. Your exported sites still respect each visitor’s reduced-motion preference.",
         placement: 'bottom',
         arrowDirection: 'bottom',
         action: {type: 'none'},
@@ -202,7 +228,7 @@ export const tutorialSteps: TutorialStep[] = [
         id: 'toolbar-undo-redo',
         target: '[data-tutorial="toolbar-undo-redo"]',
         title: 'Undo and Redo',
-        body: 'Made a mistake? Use <kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd> or these buttons to step through your history.',
+        body: 'Use <kbd>Ctrl+Z</kbd> to undo or <kbd>Ctrl+Y</kbd> to redo. One undo can reverse a shared edit across several pages.',
         placement: 'bottom',
         arrowDirection: 'bottom',
         action: {type: 'none'},
@@ -213,7 +239,7 @@ export const tutorialSteps: TutorialStep[] = [
         id: 'toolbar-layout',
         target: '[data-tutorial="toolbar-layout"]',
         title: 'Layout modes',
-        body: 'Toggle the sidebar and inspector panels, or enter focus mode. Choose the layout that fits your workflow.',
+        body: 'Hide the sidebar, inspector or both to give the canvas more room. Choose Standard to bring both panels back.',
         placement: 'bottom',
         arrowDirection: 'bottom',
         action: {type: 'none'},
@@ -235,7 +261,7 @@ export const tutorialSteps: TutorialStep[] = [
         id: 'keyboard-shortcuts',
         target: '[data-tutorial="help-menu-btn"]',
         title: 'Keyboard shortcuts',
-        body: "Click <strong>Help &rarr; Keyboard Shortcuts</strong> to view all shortcuts. <a href='#' data-action='open-shortcuts'>Open Keyboard Shortcuts</a>",
+        body: "The Help button opens the list of keyboard shortcuts. <a href='#' data-action='open-shortcuts'>Open Keyboard Shortcuts</a>",
         placement: 'bottom',
         arrowDirection: 'bottom',
         action: {type: 'none'},
@@ -251,8 +277,8 @@ export const tutorialSteps: TutorialStep[] = [
     {
         id: 'branch-choice',
         target: null,
-        title: "You're all set with the basics!",
-        body: 'Amagon offers more. Want to dive deeper into one of these features?',
+        title: 'Choose your next tour',
+        body: 'Try the new MCP features on a sample site, or explore another part of Amagon.',
         placement: 'bottom',
         arrowDirection: 'none',
         action: {type: 'none'},
@@ -261,11 +287,11 @@ export const tutorialSteps: TutorialStep[] = [
         hidePrimaryAction: true,
         choices: [
             {
-                id: 'ai-assistance',
-                label: 'AI Assistance',
-                description: 'Learn to use AI providers for chat, code generation, and styling',
-                icon: createElement(Bot, {size: 24}),
-                steps: aiAssistanceSteps
+                id: 'mcp-server',
+                label: 'What’s new in 2.0',
+                description: 'Practice MCP browser tests, page edits and shared components on Loopform',
+                icon: createElement(Cable, {size: 24}),
+                steps: mcpSteps
             },
             {
                 id: 'web-media-search',
@@ -277,7 +303,7 @@ export const tutorialSteps: TutorialStep[] = [
             {
                 id: 'publish',
                 label: 'Publish Your Site',
-                description: 'Deploy to GitHub Pages, Cloudflare, or Neocities',
+                description: 'See the publishing workflow without deploying your site',
                 icon: createElement(Rocket, {size: 24}),
                 steps: publishSteps
             }
@@ -289,9 +315,15 @@ export const completionStep: TutorialStep = {
     id: 'completion',
     target: null,
     title: 'Tutorial complete!',
-    body: "You've finished the tutorial. You can restart any tutorial from Settings → General.",
+    body: "You can restart the editor tour from Global Settings → General. Open a project in the desktop app to explore MCP sharing.",
     placement: 'bottom',
     arrowDirection: 'none',
     action: {type: 'none'},
     autoAdvance: false
 };
+
+// The browser build has no desktop sharing, publishing or provider credentials.
+// Resolve at launch so preloading this module cannot expose an unavailable tour.
+export function getTutorialSteps(desktop = Boolean(window.api?.mcp)): TutorialStep[] {
+    return desktop ? tutorialSteps : [...tutorialSteps.slice(0, -1), completionStep]
+}
