@@ -43,8 +43,7 @@ export default function AboutAmagon({isOpen, onClose}: AboutAmagonProps): JSX.El
                     </div>
 
                     <p className="about-description">
-                        An offline, AI-powered visual HTML editor — a Pingendo/Mobirise/Bootstrap Studio alternative for
-                        Linux.
+                        Build and export websites offline. Connect a local MCP client to inspect your project and propose edits.
                     </p>
 
                     <p className="about-description">
