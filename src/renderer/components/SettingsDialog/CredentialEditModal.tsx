@@ -1,7 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {X} from 'lucide-react'
 import {getApi} from '../../utils/api'
-import {dispatchAiAvailabilityChanged} from '../../hooks/useAiAvailability'
 import './CredentialEditModal.css'
 
 interface Props {
@@ -14,7 +13,6 @@ interface Props {
 }
 
 const CATEGORY_OPTIONS: Array<{ value: CredentialCategory; label: string }> = [
-    {value: 'ai', label: 'AI'},
     {value: 'multimedia', label: 'Multimedia'},
     {value: 'publisher', label: 'Publisher'}
 ];
@@ -28,7 +26,7 @@ export default function CredentialEditModal({
                                                 onSaved
                                             }: Props): JSX.Element | null {
     const overlayRef = useRef<HTMLDivElement>(null);
-    const [selectedCategory, setSelectedCategory] = useState<CredentialCategory>('ai');
+    const [selectedCategory, setSelectedCategory] = useState<CredentialCategory>('multimedia');
     const [selectedDefinitionId, setSelectedDefinitionId] = useState('');
     const [values, setValues] = useState<Record<string, string>>({});
     const [hints, setHints] = useState<Record<string, string>>({});
@@ -68,8 +66,8 @@ export default function CredentialEditModal({
                 setHints(nextHints)
             })
         } else {
-            const fallback = definitions.find((d) => d.category === 'ai') ?? definitions[0];
-            setSelectedCategory('ai');
+            const fallback = definitions.find((d) => d.category === 'multimedia') ?? definitions[0];
+            setSelectedCategory('multimedia');
             setSelectedDefinitionId(fallback?.id ?? '');
             setValues({});
             setHints({})
@@ -110,7 +108,6 @@ export default function CredentialEditModal({
             return
         }
 
-        dispatchAiAvailabilityChanged();
         onSaved();
         onClose()
     };
