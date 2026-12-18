@@ -2,7 +2,7 @@ import {useProjectCommandState} from "../../project/projectCommands"
 import {useEffect, useState} from 'react'
 import {getApi} from '../../utils/api'
 import {useProjectStore} from '../../store/projectStore'
-import {useEditorStore} from '../../store/editorStore'
+import {projectDataForExport} from '../../project/projectDataForExport'
 import {exportProject} from '../../utils/exportEngine'
 import type {ExportedFile, PublishProgress, PublishResult, ValidationResult} from '../../../publish'
 import './PublishDialog.css'
@@ -41,14 +41,9 @@ export default function PublishDialog({open, onClose}: PublishDialogProps): JSX.
     const [bindToProject, setBindToProject] = useState(false);
     const [saveCredentialToApp, setSaveCredentialToApp] = useState(false);
 
-    const getProjectData = useProjectStore((s) => s.getProjectData);
-    const updatePage = useProjectStore((s) => s.updatePage);
-    const currentPageId = useProjectStore((s) => s.currentPageId);
     const boundPublisherId = useProjectStore((s) => s.boundPublisherId);
     const setPublisherBinding = useProjectStore((s) => s.setPublisherBinding);
     const setPublishResultInStore = useProjectStore((s) => s.setPublishResult);
-    const editorBlocks = useEditorStore((s) => s.blocks);
-    const customCss = useEditorStore((s) => s.customCss);
 
     useEffect(() => {
         if (!open) return;
@@ -113,14 +108,10 @@ export default function PublishDialog({open, onClose}: PublishDialogProps): JSX.
     };
 
     const buildExportedFiles = async (): Promise<ExportedFile[]> => {
-        if (currentPageId) {
-            updatePage(currentPageId, {blocks: editorBlocks})
-        }
-
-        const projectData = getProjectData();
+        const projectData = projectDataForExport();
         const files = await exportProject(projectData, {
                 projectSessionId,
-            customCss,
+            customCss: projectData.customCss,
             inlineCss: false,
             inlineAssets: false,
             minify: false
