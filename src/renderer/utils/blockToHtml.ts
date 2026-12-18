@@ -1641,7 +1641,7 @@ function resolveFrameworkClasses(block: Block, framework: FrameworkChoice, optio
         return dedupeClasses(mapped.filter((cls) => cls !== 'max-w-6xl').concat(['w-full']))
     }
 
-    // Catch AI-generated or custom rows that might not have block.type === 'row'
+    // Catch custom rows that might not have block.type === 'row'
     // but act as rows (flex-wrap and -mx-2 for negative margins)
     if (mapped.includes('flex-wrap') && mapped.includes('-mx-2') && !mapped.includes('w-full')) {
         mapped.unshift('w-full')
