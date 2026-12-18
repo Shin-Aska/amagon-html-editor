@@ -3,6 +3,10 @@ import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import type { Block, Page } from "../../store/types";
 import { commitPageCodeBlocks } from "../codePageCommit";
+import { pageToHtml } from "../blockToHtml";
+import { htmlToBlocks } from "../htmlToBlocks";
+import { setInvalidHtmlDraft } from "../codeEditingSession";
+import { decorateWidgetHtml } from "../../components/CodeEditor/editorSupport";
 const heading = (id: string, text: string): Block => ({
   id,
   type: "heading",
@@ -68,6 +72,39 @@ describe("page code commits", () => {
       { id: "footer", props: { text: "Keep the footer" } },
     ]);
   });
+  it.each(["home", "about"])("propagates a real HTML round trip on %s without exposing link metadata", (source) => {
+    const sharedComponent = { id: "hours", name: "Hours" };
+    const linked = (id: string) => ({ ...heading(id, "Saturdays"), sharedComponent });
+    const pages = [page("home", [linked("first")]), page("about", [linked("second")])];
+    useProjectStore.setState({ pages, isProjectLoaded: true });
+    const editor = useEditorStore.getState();
+    editor.loadPageBlocks(pages[0].blocks);
+    editor.selectBlock("first");
+    const markup = pageToHtml(pages.find(p => p.id === source)!.blocks, {
+      framework: "bootstrap-5", includeEditorMetadata: true, decorateBlock: decorateWidgetHtml,
+    });
+    expect(markup).not.toContain("sharedComponent");
+    const parsed = htmlToBlocks(markup.replace("Saturdays", "Sundays"));
+    expect(parsed.diagnostics.filter(d => d.severity === "error")).toEqual([]);
+    commitPageCodeBlocks(source, parsed.blocks);
+    const titles = () => useProjectStore.getState().pages.map(p => p.blocks[0].props.text);
+    expect(titles()).toEqual(["Sundays", "Sundays"]);
+    expect(useEditorStore.getState().selectedBlockId).toBe("first");
+    expect(editor.getBlockById("first")?.sharedComponent).toEqual(sharedComponent);
+    expect(useProjectStore.getState().pages[1].blocks[0]).toMatchObject({ id: "second", sharedComponent });
+    editor.undo();
+    expect(titles()).toEqual(["Saturdays", "Saturdays"]);
+    editor.redo();
+    expect(titles()).toEqual(["Sundays", "Sundays"]);
+    setInvalidHtmlDraft("about", true);
+    try {
+      expect(() => commitPageCodeBlocks("home", [heading("first", "Mondays")])).toThrow(/draft/);
+      expect(titles()).toEqual(["Sundays", "Sundays"]);
+    } finally {
+      setInvalidHtmlDraft("about", false);
+    }
+  });
+
   it("targets an inactive page without replacing the active editor", () => {
     commitPageCodeBlocks("about", [heading("about-title", "Updated About")]);
     expect(useProjectStore.getState().pages[1].blocks[0].props.text).toBe(
