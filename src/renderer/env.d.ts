@@ -24,7 +24,7 @@ import type {LifecycleRequest, LifecycleResult} from '../main/projects/projectLi
 import type {MenuAction} from '../shared/menuContract'
 
 declare global {
-    type CredentialCategory = 'ai' | 'multimedia' | 'publisher'
+    type CredentialCategory = 'multimedia' | 'publisher'
 
     interface CredentialDefinitionInfo {
         id: string
@@ -103,27 +103,6 @@ declare global {
             deleteCredential: (id: string) => Promise<any>
             getSettings: () => Promise<any>
             saveSettings: (settings: any) => Promise<any>
-        }
-        ai: {
-            chat: (data: {
-                messages: { role: string; content: string }[]
-                blockRegistry?: string
-                config?: any
-                themeContext?: { projectTheme?: unknown; uiTheme?: 'light' | 'dark' }
-            }) => Promise<any>
-            checkCliAvailability: () => Promise<{
-                success: boolean
-                availability?: Record<
-                    'codex-cli' | 'github-cli' | 'junie-cli' | 'opencode',
-                    { available: boolean; path?: string; version?: string; serviceRunning?: boolean }
-                >
-                error?: string
-            }>
-            getConfig: () => Promise<any>
-            setConfig: (config: any) => Promise<any>
-            removeProvider: (provider: 'openai' | 'anthropic' | 'google' | 'ollama' | 'mistral' | 'codex-cli' | 'github-cli' | 'junie-cli' | 'opencode') => Promise<any>
-            getModels: () => Promise<any>
-            fetchModelsForProvider: (data: { provider: string; apiKey: string; ollamaUrl?: string }) => Promise<any>
         }
         fonts: FontMutationBridge<FontAsset> & {
             listSystem: () => Promise<any>
