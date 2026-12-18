@@ -17,7 +17,7 @@ export async function launchPortableEditor(
   const profilePath = path.join(root, "profile");
   const launchToken = randomUUID();
   const env = { ...process.env, NODE_ENV: "test" };
-  delete env.ELECTRON_RENDERER_URL;
+  Reflect.deleteProperty(env, "ELECTRON_RENDERER_URL");
   const app = await _electron.launch({
     ...(executablePath ? {executablePath} : {}),
     args: [
@@ -57,7 +57,7 @@ export async function stopPortableEditor(
   if (process.platform === "win32" && harness.processTree.length > 0) return stopAmagon(harness);
   const child = harness.process;
   const exited = new Promise<void>((resolve) => {
-    if (child.exitCode !== null) resolve();
+    if (child.exitCode !== null || child.signalCode !== null) resolve();
     else child.once("exit", () => resolve());
   });
   try {
@@ -73,10 +73,13 @@ export async function stopPortableEditor(
       new Promise<void>((_, reject) => {
         timeout = setTimeout(() => {
           child.kill("SIGTERM");
-          reject(new Error("Widget test Electron process did not exit"));
-        }, 10_000);
+          reject(new Error("Electron process did not exit within 15 seconds"));
+        }, 15_000);
       }),
     ]);
+    if (child.exitCode !== 0 || child.signalCode !== null) {
+      throw new Error("Unexpected Electron exit (" + (child.signalCode ?? child.exitCode) + ")");
+    }
   } finally {
     if (timeout) clearTimeout(timeout);
   }
