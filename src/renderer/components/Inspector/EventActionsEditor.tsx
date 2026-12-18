@@ -1,13 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
-import Editor, {type OnMount} from '@monaco-editor/react'
-import {Sparkles} from 'lucide-react'
+import Editor from '../CodeEditor/LocalEditor'
 import {useEditorStore} from '../../store/editorStore'
-import {AI_API_KEY_REQUIRED_MESSAGE, useAiAvailability} from '../../hooks/useAiAvailability'
-import {openGlobalSettings} from '../../utils/settingsNavigation'
 import './EventActionsEditor.css'
-import type * as MonacoType from 'monaco-editor'
-import AiCodeAssistModal, {type AiCodeProposal, type AiCodeSelection} from './AiCodeAssistModal'
-import AiProposalReviewPanel from '../AiAssistant/AiProposalReviewPanel'
 
 const AVAILABLE_EVENTS = [
     {value: 'onclick', label: 'On Click'},
@@ -102,98 +96,16 @@ interface EventActionsEditorProps {
     events: Record<string, string>
 }
 
-interface PendingAiReview {
-    proposal: AiCodeProposal
-    sourceCode: string
-    previewCode: string
-    selectionSnapshot: AiCodeSelection | null
-}
-
-function normalizeProposalToFullCode(currentCode: string, proposal: AiCodeProposal): string {
-    const nextCode = proposal.code.trim();
-    if (!nextCode) return currentCode;
-    if (nextCode.includes('(function') && nextCode.includes('.call(this, event)')) return nextCode;
-    return `(function(event) {\n  ${nextCode.replace(/\n/g, '\n  ')}\n}).call(this, event)`
-}
-
-function insertSnippetAtAnchor(currentCode: string, proposal: AiCodeProposal): string {
-    const snippet = proposal.code.trim();
-    if (!snippet) return currentCode;
-
-    const appendWithSpacing = (base: string, addition: string): string => {
-        if (!base.trim()) return addition;
-        const separator = base.endsWith('\n') ? '' : '\n';
-        return `${base}${separator}${addition}`
-    };
-
-    if (proposal.anchor === 'inside_function_start') {
-        const match = currentCode.match(/\(function\(event\)\s*\{\n?/);
-        if (match && typeof match.index === 'number') {
-            const insertAt = match.index + match[0].length;
-            return `${currentCode.slice(0, insertAt)}\n  ${snippet.replace(/\n/g, '\n  ')}${currentCode.slice(insertAt)}`
-        }
-    }
-
-    if (proposal.anchor === 'inside_function_end') {
-        const closingIndex = currentCode.lastIndexOf('}).call(this, event)');
-        if (closingIndex >= 0) {
-            const beforeClosing = currentCode.slice(0, closingIndex).replace(/\s*$/, '');
-            const afterClosing = currentCode.slice(closingIndex);
-            return `${beforeClosing}\n  ${snippet.replace(/\n/g, '\n  ')}\n${afterClosing}`
-        }
-    }
-
-    if (proposal.matchText) {
-        const lines = currentCode.split('\n');
-        const lineIndex = lines.findIndex((line) => line.includes(proposal.matchText!));
-        if (lineIndex >= 0) {
-            const insertIndex = proposal.anchor === 'before_line_containing' ? lineIndex : lineIndex + 1;
-            lines.splice(insertIndex, 0, ...snippet.split('\n'));
-            return lines.join('\n')
-        }
-    }
-
-    return appendWithSpacing(currentCode, snippet)
-}
-
-function applyProposalToCode(
-    currentCode: string,
-    proposal: AiCodeProposal,
-    selectionSnapshot: AiCodeSelection | null
-): string {
-    if (proposal.mode === 'replace_all') {
-        return normalizeProposalToFullCode(currentCode, proposal)
-    }
-
-    if (proposal.mode === 'replace_selection' && selectionSnapshot?.text.trim()) {
-        const target = selectionSnapshot.text;
-        const index = currentCode.indexOf(target);
-        if (index >= 0) {
-            return `${currentCode.slice(0, index)}${proposal.code}${currentCode.slice(index + target.length)}`
-        }
-    }
-
-    return insertSnippetAtAnchor(currentCode, proposal)
-}
-
 export default function EventActionsEditor({blockId, events}: EventActionsEditorProps): JSX.Element {
     const updateBlock = useEditorStore((s) => s.updateBlock);
     const setIsTypingCode = useEditorStore((s) => s.setIsTypingCode);
-    const getBlockById = useEditorStore((s) => s.getBlockById);
-    const {hasConfiguredAiProvider} = useAiAvailability();
     const [editingEvent, setEditingEvent] = useState<string | null>(null);
     const [editorCode, setEditorCode] = useState('');
     const [showAddDropdown, setShowAddDropdown] = useState(false);
-    const [showAiAssist, setShowAiAssist] = useState(false);
-    const [aiRequestText, setAiRequestText] = useState('');
-    const [selection, setSelection] = useState<AiCodeSelection | null>(null);
-    const [pendingAiReview, setPendingAiReview] = useState<PendingAiReview | null>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
-    const editorRef = useRef<MonacoType.editor.IStandaloneCodeEditor | null>(null);
 
     const currentEvents = events || {};
     const eventEntries = Object.entries(currentEvents).filter(([, v]) => v !== undefined);
-    const block = getBlockById(blockId);
 
     // Close dropdown when clicking outside
     useEffect(() => {
@@ -216,9 +128,6 @@ export default function EventActionsEditor({blockId, events}: EventActionsEditor
         // Open editor for new event — only persist when user clicks Save
         setEditingEvent(eventName);
         setEditorCode(template);
-        setAiRequestText('');
-        setSelection(null);
-        setPendingAiReview(null)
     }, []);
 
     const handleRemoveEvent = useCallback((eventName: string) => {
@@ -230,9 +139,6 @@ export default function EventActionsEditor({blockId, events}: EventActionsEditor
     const handleEditEvent = useCallback((eventName: string) => {
         setEditingEvent(eventName);
         setEditorCode(currentEvents[eventName] || '');
-        setAiRequestText('');
-        setSelection(null);
-        setPendingAiReview(null)
     }, [currentEvents]);
 
     const handleSaveCode = useCallback(() => {
@@ -241,23 +147,16 @@ export default function EventActionsEditor({blockId, events}: EventActionsEditor
         updateBlock(blockId, {events: newEvents});
         setEditingEvent(null);
         setEditorCode('');
-        setAiRequestText('');
-        setPendingAiReview(null)
     }, [blockId, editingEvent, editorCode, currentEvents, updateBlock]);
 
     const handleSaveAndClose = useCallback(() => {
         handleSaveCode();
-        setShowAiAssist(false);
         setIsTypingCode(false)
     }, [handleSaveCode, setIsTypingCode]);
 
     const handleCancelEdit = useCallback(() => {
-        setShowAiAssist(false);
         setEditingEvent(null);
         setEditorCode('');
-        setAiRequestText('');
-        setSelection(null);
-        setPendingAiReview(null);
         setIsTypingCode(false)
     }, [setIsTypingCode]);
 
@@ -284,81 +183,6 @@ export default function EventActionsEditor({blockId, events}: EventActionsEditor
         const found = AVAILABLE_EVENTS.find((e) => e.value === eventName);
         return found ? found.label : eventName
     };
-
-    const handleEditorMount: OnMount = (editor) => {
-        editorRef.current = editor;
-        const updateSelectionState = () => {
-            const model = editor.getModel();
-            const currentSelection = editor.getSelection();
-            if (!model || !currentSelection) {
-                setSelection(null);
-                return
-            }
-
-            const text = model.getValueInRange(currentSelection);
-            if (!text.trim()) {
-                setSelection(null);
-                return
-            }
-
-            setSelection({
-                text,
-                startLineNumber: currentSelection.startLineNumber,
-                endLineNumber: currentSelection.endLineNumber
-            })
-        };
-
-        // Focus the editor when it mounts
-        editor.focus();
-
-        // Listen for blur/focus to update isTypingCode
-        const disposableBlur = editor.onDidBlurEditorWidget(() => {
-            // We keep isTypingCode true while the modal is open
-            // even if the editor loses focus, to prevent accidental block operations
-        });
-
-        const disposableFocus = editor.onDidFocusEditorWidget(() => {
-            setIsTypingCode(true)
-        });
-
-        const disposableSelection = editor.onDidChangeCursorSelection(() => {
-            updateSelectionState()
-        });
-
-        return () => {
-            disposableBlur.dispose();
-            disposableFocus.dispose();
-            disposableSelection.dispose()
-        }
-    };
-
-    const handleProposalGenerated = useCallback(
-        (proposal: AiCodeProposal) => {
-            const selectionSnapshot = selection ? {...selection} : null;
-            const sourceCode = editorCode;
-            const previewCode = applyProposalToCode(sourceCode, proposal, selectionSnapshot);
-            setPendingAiReview({
-                proposal,
-                sourceCode,
-                previewCode,
-                selectionSnapshot
-            });
-            setShowAiAssist(false)
-        },
-        [editorCode, selection]
-    );
-
-    const handleApplyAiReview = useCallback(() => {
-        if (!pendingAiReview) return;
-        setEditorCode(pendingAiReview.previewCode);
-        setPendingAiReview(null);
-        setSelection(null)
-    }, [pendingAiReview]);
-
-    const handleDiscardAiReview = useCallback(() => {
-        setPendingAiReview(null);
-        setShowAiAssist(true)
-    }, []);
 
     return (
         <div className="event-actions-editor" data-tutorial="event-actions-editor">
@@ -430,90 +254,27 @@ export default function EventActionsEditor({blockId, events}: EventActionsEditor
                                 </div>
                             </div>
                             <div className="event-editor-body">
-                                <AiCodeAssistModal
-                                    isOpen={showAiAssist}
-                                    eventName={editingEvent}
-                                    block={block}
-                                    currentCode={editorCode}
-                                    selection={selection}
-                                    requestText={aiRequestText}
-                                    onRequestTextChange={setAiRequestText}
-                                    onProposalGenerated={handleProposalGenerated}
-                                    onClose={() => setShowAiAssist(false)}
-                                />
-                                <div
-                                    className={`event-editor-code-surface ${pendingAiReview ? 'has-review-panel' : ''}`}>
-                                    {pendingAiReview ? (
-                                        <AiProposalReviewPanel
-                                            explanation={pendingAiReview.proposal.explanation}
-                                            original={pendingAiReview.sourceCode}
-                                            modified={pendingAiReview.previewCode}
-                                            language="javascript"
-                                            height="300px"
-                                            onDiscard={handleDiscardAiReview}
-                                            onApply={handleApplyAiReview}
-                                        />
-                                    ) : (
-                                        <Editor
-                                            height="300px"
-                                            defaultLanguage="javascript"
-                                            value={editorCode}
-                                            onChange={(value) => {
-                                                setEditorCode(value || '');
-                                                if (pendingAiReview) setPendingAiReview(null)
-                                            }}
-                                            theme="vs-dark"
-                                            onMount={handleEditorMount}
-                                            options={{
-                                                minimap: {enabled: false},
-                                                fontSize: 13,
-                                                lineNumbers: 'on',
-                                                scrollBeyondLastLine: false,
-                                                wordWrap: 'on',
-                                                tabSize: 2,
-                                                automaticLayout: true,
-                                                padding: {top: 8}
-                                            }}
-                                        />
-                                    )}
+                                <div className="event-editor-code-surface">
+                                    <Editor
+                                        height="300px"
+                                        defaultLanguage="javascript"
+                                        value={editorCode}
+                                        onChange={value => setEditorCode(value || '')}
+                                        onMount={editor => editor.focus()}
+                                        options={{
+                                            minimap: {enabled: false},
+                                            fontSize: 13,
+                                            lineNumbers: 'on',
+                                            scrollBeyondLastLine: false,
+                                            wordWrap: 'on',
+                                            tabSize: 2,
+                                            automaticLayout: true,
+                                            padding: {top: 8}
+                                        }}
+                                    />
                                 </div>
                             </div>
                             <div className="event-editor-footer">
-                                <button
-                                    className="event-editor-btn ai"
-                                    data-tutorial="event-ai-assist-btn"
-                                    onClick={() => {
-                                        if (!hasConfiguredAiProvider) return;
-                                        setShowAiAssist((prev) => !prev)
-                                    }}
-                                    type="button"
-                                    disabled={!hasConfiguredAiProvider || !!pendingAiReview}
-                                    title={
-                                        pendingAiReview
-                                            ? 'Apply or discard the current proposal first'
-                                            : !hasConfiguredAiProvider
-                                                ? AI_API_KEY_REQUIRED_MESSAGE
-                                                : undefined
-                                    }
-                                >
-                                    {showAiAssist ? (
-                                        'Hide AI Assist'
-                                    ) : (
-                                        <>
-                                            <Sparkles size={14} strokeWidth={2.4}/>
-                                            <span>AI Code Assist</span>
-                                        </>
-                                    )}
-                                </button>
-                                {!hasConfiguredAiProvider && (
-                                    <button
-                                        className="event-editor-inline-link"
-                                        type="button"
-                                        onClick={() => openGlobalSettings({tab: 'keys'})}
-                                    >
-                                        {AI_API_KEY_REQUIRED_MESSAGE}
-                                    </button>
-                                )}
                                 <button className="event-editor-btn cancel" onClick={handleCancelEdit}>
                                     Cancel
                                 </button>
