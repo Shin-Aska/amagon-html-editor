@@ -1,574 +1,83 @@
-# Tutorial System — Design Specification
+# Amagon 2.0 tutorial design
 
-> **Phase 1 output.** This document is the authoritative design for the onboarding tutorial feature. Phases 2–4
-> implement from this spec.
+For user-facing instructions, see the [illustrated tutorial](../../../../docs/tutorial.md). This document describes the shipped flow and the contracts for adding lessons.
 
----
+## Entry points
 
-## 1. Overview
+| Entry | Editor tour | Loopform practice | Records completion |
+| --- | --- | --- | --- |
+| Welcome after a project opens | Explore the editor | What’s new in 2.0 | Yes |
+| Global Settings → General | Restart Tutorial | What’s new in 2.0 | No |
+| Global Settings → MCP Server | — | Take the MCP tour | No |
+| Status bar | Restart tutorial | Available at the topic picker | No |
 
-The tutorial is a sequential, interactive overlay that walks new users through the editor's key UI areas. It uses a
-spotlight mask to focus attention, a directional arrow to connect the spotlight to an info box, and a floating info box
-for step content and navigation.
+The editor tour requires a project. The six practice lessons also work from Settings on the desktop welcome screen. The browser has no MCP bridge. It shows the editor lessons and finishes without offering desktop topics.
 
-**Scope:** Pages tab, Widgets tab (drag to canvas), Canvas block selection, Inspector, Layers tab, Toolbar
-viewport/undo-redo/layout/zoom, keyboard shortcuts hint. **Excluded:** AI tab, publishing.
+[App.tsx](../../App.tsx) evaluates the welcome dialog once after a project and app settings are ready. A project close ends the tour. The next open evaluates the preference again. [WelcomeTourDialog](WelcomeTourDialog.tsx) uses a native modal dialog and focuses the first choice.
 
----
+- **Skip for now**, the close button, a backdrop click and Escape leave the saved preference alone.
+- **Don’t show again** sets `tutorialEnabled` to false and `tutorialCompleted` to true in a single settings update.
+- Finishing a first-run tour sets `tutorialCompleted`. Replays pass `{ rememberCompletion: false }`.
+- **Show Tutorial on Startup** is checked when enabled and incomplete. Turning it back on clears completion. **Show Restart Tutorial Button** affects only the status bar.
 
-## 2. Component Tree
+## Editor sequence
 
-```
-App.tsx
-└── TutorialOverlay          (rendered when tutorialStore.isActive === true)
-    ├── SpotlightMask        (SVG full-screen overlay with cutout)
-    ├── TutorialArrow        (CSS/SVG arrow pointing from info box to target)
-    └── TutorialInfoBox      (floating card: title, body, nav, progress)
+[`getTutorialSteps()`](tutorialSteps.ts) resolves desktop capabilities at launch. Each row below follows the sequence in the store. Markers refer to `data-tutorial` attributes.
 
-WelcomeTourDialog            (rendered once on first project load when !completed && enabled)
-```
+| Steps | Purpose | Markers |
+| --- | --- | --- |
+| 1–2 | Introduction and canvas | `canvas` |
+| 3–4 | Pages and context menu | `sidebar-tab-pages`, `page-list-item` |
+| 5–7 | Widgets, optional drag and optional selection | `sidebar-tab-widgets`, `widget-grid`, `canvas` |
+| 8–9 | Inspector and layers | `inspector`, `sidebar-tab-layers` |
+| 10–12 | Source editing, saving and exporting | `toolbar-code`, `toolbar-save`, `toolbar-export` |
+| 13–14 | Responsive preview and editor motion | `toolbar-viewport`, `toolbar-motion-preview` |
+| 15–17 | Undo, redo, layout and zoom | `toolbar-undo-redo`, `toolbar-layout`, `toolbar-zoom` |
+| 18 | Keyboard shortcuts | `help-menu-btn` |
+| 19 | Desktop topic picker or browser finish | Centered |
 
-Supporting files:
+The editor tour uses the standard layout temporarily. Restoring the initial layout on exit leaves an explicit switch away from standard intact. The practice tour alone never requests a layout change.
 
-```
-src/renderer/components/Tutorial/
-  DESIGN.md                  ← this file
-  TutorialOverlay.tsx
-  SpotlightMask.tsx
-  TutorialArrow.tsx
-  TutorialInfoBox.tsx
-  WelcomeTourDialog.tsx
-  tutorialSteps.ts
-  Tutorial.css
+## Desktop topics
 
-src/renderer/store/
-  tutorialStore.ts
-```
+### What’s new in 2.0
 
----
+[`mcpSteps`](branches/mcpTutorial.ts) is shared by the direct shortcut and the topic picker. Each lesson has a null target and a React example. [McpExamples](branches/McpExamples.tsx) keeps interaction state within the lesson. Leaving an example discards that state.
 
-## 3. TypeScript Interfaces
+| Lesson | What the example teaches |
+| --- | --- |
+| `mcp-intro` | The client owns chat and model settings. Amagon owns the document. |
+| `mcp-access` | Read only and Review edits, unsaved content, connecting a client and keeping the token private |
+| `mcp-browser` | A mobile FAQ check and the offline limits of `test_page` |
+| `mcp-review` | `list_pages` and `pageId`, rejecting or applying a proposed change, and undo |
+| `mcp-components` | Synchronized footer copies across three pages and detaching Visit |
+| `mcp-stop` | Stopping sharing, reconnecting and saving edits |
 
-### 3.1 `TutorialStep`
+Keep these examples independent of real document values, credentials, network requests and clipboard writes. The final **Open MCP settings** button appears only when a project is loaded. It completes the tour and opens Settings. The user controls sharing there.
 
-```typescript
-export type TutorialPlacement = 'top' | 'bottom' | 'left' | 'right'
+### Publishing and media
 
-export type TutorialActionType =
-    | 'click'            // user must click the target element
-    | 'drag-to-canvas'   // user must drag a widget onto the canvas
-    | 'select-block'     // user must click a block in the canvas (editorStore.selectedBlockId changes)
-    | 'change-viewport'  // user must click a viewport mode button
-    | 'edit-property'    // user must change any inspector field
-    | 'none'             // no user action required; Next button advances
+[Publishing](branches/publishTutorial.ts) and [media search](branches/webMediaSearchTutorial.ts) use the editor’s actual dialogs. Choosing a provider is optional. No lesson requires credentials, validation or publishing. Opening **Web Search** listens for the specific tab. External queries, imports and a carousel drop can all be skipped. When the carousel field is absent, the overlay moves to completion.
 
-export interface TutorialAction {
-    type: TutorialActionType
-    /** Optional: the specific value to detect (e.g. viewport mode 'tablet') */
-    targetValue?: string
-}
+## Navigation and rendering
 
-export interface TutorialStep {
-    /** Unique identifier used for logging and action detection */
-    id: string
+- [`tutorialStore`](../../store/tutorialStore.ts) holds the active steps and index. Starting another tour cleans up the previous one. Changing steps runs exit and entry hooks and replaces the action listener. Dropping a block into an existing container counts as a drag.
+- `loadBranchSteps` inserts the chosen steps after the picker. A branch counts from one. Back to the picker removes those inserted steps, so the user can choose another topic. A previously satisfied action must not force a forward transition during Back.
+- Use `optionalAction` to allow **Skip step**. Set `autoAdvance` for actions whose successful completion should move forward. Reserve real changes for direct user interaction.
+- [TutorialOverlay](TutorialOverlay.tsx) locates targets, accounts for iframe offsets and updates the cutout on scroll and resize. A new tab or dialog gets 700 ms to mount. Navigation cancels the pending skip. Untargeted lessons center with CSS and need no geometry polling.
+- [SpotlightMask](SpotlightMask.tsx) draws cutouts. Interaction guards cover the surrounding area. During a tour relevant modals sit above guards, with the arrow and lesson above the modals. Keep this order in [Tutorial.css](Tutorial.css).
+- [TutorialInfoBox](TutorialInfoBox.tsx) renders trusted static lesson text and React examples. Never interpolate project or external data into the HTML body. For a required button action, focus goes to the highlighted button. The topic picker focuses its first choice.
+- Arrow keys navigate lessons outside editable controls. Right cannot choose a topic. Escape leaves the tour. Keep editor shortcuts out of the sample. On small screens only the example content scrolls while navigation stays visible. Honor reduced motion and the app palette.
 
-    /**
-     * CSS selector for the element to spotlight.
-     * Prefer data-tutorial="<step-id>" attributes for stability.
-     * Fallback to class/role selectors if the element is dynamic.
-     * Use null for steps with no specific target (e.g. welcome/completion).
-     */
-    target: string | null
+## Verification
 
-    /** Short headline shown in the info box */
-    title: string
+Run the focused store, content and keyboard tests, then exercise the two builds.
 
-    /** Body copy (supports simple HTML: <b>, <code>, <br>) */
-    body: string
-
-    /**
-     * Where the info box appears relative to the target element.
-     * The overlay auto-flips if placement would overflow the viewport.
-     */
-    placement: TutorialPlacement
-
-    /**
-     * Extra space (px) between the target's bounding rect and the spotlight cutout.
-     * Default: 8
-     */
-    spotlightPadding?: number
-
-    /**
-     * Direction the arrow points FROM the info box TOWARD the target.
-     * Usually the same as placement (e.g. placement='right' → arrow points left toward target).
-     */
-    arrowDirection: TutorialPlacement | 'none'
-
-    /** What the user must do to advance to the next step. */
-    action: TutorialAction
-
-    /**
-     * If true, the step advances automatically when the action is detected.
-     * If false (default), the detected action is confirmed by clicking Next.
-     */
-    autoAdvance: boolean
-
-    /**
-     * Called when this step becomes active.
-     * Use to set up required UI state (e.g. switch sidebar tab, open a panel).
-     * Receives the Zustand set function so it can dispatch store actions.
-     */
-    onEnter?: () => void
-
-    /**
-     * Called when this step is about to be left (Next/Back/Skip).
-     * Use to clean up any temporary UI state.
-     */
-    onExit?: () => void
-}
+```sh
+npx vitest run --maxWorkers=1 src/renderer/store/__tests__/tutorialStore.test.ts src/renderer/components/Tutorial/__tests__ src/renderer/hooks/__tests__/useKeyboardShortcuts.test.tsx
+npm run build
+npx playwright test --config playwright.electron.config.ts tests/electron/tutorial.spec.ts
+npm run test:e2e:browser -- tests/browser/local-editor.spec.ts
 ```
 
-### 3.2 `TutorialOverlay` props
-
-```typescript
-export interface TutorialOverlayProps {
-    /** Injected for testability; defaults to document.querySelector */
-    queryElement?: (selector: string) => Element | null
-}
-```
-
-The component reads all state from `useTutorialStore` — no step data passed as props.
-
-### 3.3 `SpotlightMask` props
-
-```typescript
-export interface SpotlightMaskProps {
-    /** Bounding rect of the spotlighted element, or null for full-screen dim (welcome/completion) */
-    targetRect: DOMRect | null
-    /** Extra padding around the target rect */
-    padding?: number
-    /** Border radius of the spotlight cutout (px). Default: 6 */
-    borderRadius?: number
-    /** Overlay fill opacity. Default: 0.65 */
-    overlayOpacity?: number
-}
-```
-
-### 3.4 `TutorialArrow` props
-
-```typescript
-export interface TutorialArrowProps {
-    /** Direction the arrow points (from info box toward the target) */
-    direction: TutorialPlacement | 'none'
-}
-```
-
-### 3.5 `TutorialInfoBox` props
-
-```typescript
-export interface TutorialInfoBoxProps {
-    step: TutorialStep
-    currentIndex: number
-    totalSteps: number
-    onNext: () => void
-    onBack: () => void
-    onSkip: () => void
-    /** Absolute position computed by TutorialOverlay */
-    style: React.CSSProperties
-}
-```
-
----
-
-## 4. `useTutorialStore` Zustand Store
-
-### 4.1 State shape
-
-```typescript
-interface TutorialState {
-    isActive: boolean
-    currentStepIndex: number
-    steps: TutorialStep[]
-    /** Mirror of appSettingsStore.tutorialCompleted */
-    hasCompletedTutorial: boolean
-    /** Mirror of appSettingsStore.tutorialEnabled */
-    isTutorialEnabled: boolean
-}
-```
-
-### 4.2 Actions
-
-```typescript
-interface TutorialActions {
-    /** Load steps array and begin at step 0. Also calls steps[0].onEnter() */
-    startTutorial: (steps: TutorialStep[]) => void
-
-    /** Advance to the next step (calls onExit on current, onEnter on next) */
-    nextStep: () => void
-
-    /** Go back one step (calls onExit on current, onEnter on previous) */
-    prevStep: () => void
-
-    /** Immediately close the tutorial without completing (marks nothing in settings) */
-    skipTutorial: () => void
-
-    /**
-     * Called when the final step's action is confirmed.
-     * Sets isActive=false, hasCompletedTutorial=true,
-     * and persists via appSettingsStore.saveSettings({ tutorialCompleted: true }).
-     */
-    completeTutorial: () => void
-
-    /** Sync isTutorialEnabled from appSettingsStore on load */
-    setTutorialEnabled: (enabled: boolean) => void
-
-    /** Sync hasCompletedTutorial from appSettingsStore on load */
-    setTutorialCompleted: (completed: boolean) => void
-}
-```
-
-### 4.3 Implementation notes
-
-- Use `create<TutorialStore>()` following the pattern in `editorStore.ts` and `appSettingsStore.ts`.
-- `startTutorial` is called with the pre-built `tutorialSteps` array from `tutorialSteps.ts`.
-- `nextStep` / `prevStep` call `steps[currentStepIndex].onExit?.()` then `steps[newIndex].onEnter?.()`.
-- When `currentStepIndex` reaches `steps.length - 1` and `nextStep()` is called, delegate to `completeTutorial()`.
-
----
-
-## 5. App Settings Integration
-
-### 5.1 Changes to `AppSettings` in `appSettingsStore.ts`
-
-Add to the `AppSettings` interface:
-
-```typescript
-tutorialEnabled: boolean   // default: true
-tutorialCompleted: boolean // default: false
-```
-
-Add to `DEFAULT_SETTINGS`:
-
-```typescript
-tutorialEnabled: true,
-    tutorialCompleted
-:
-false,
-```
-
-Add dedicated actions (following the existing `setTheme` pattern):
-
-```typescript
-setTutorialEnabled: (enabled: boolean) => void
-    setTutorialCompleted
-:
-(completed: boolean) => void
-```
-
-Both actions call `saveSettings({ tutorialEnabled })` / `saveSettings({ tutorialCompleted })` internally and sync state
-to `tutorialStore` via `useTutorialStore.getState().setTutorialEnabled(...)`.
-
-### 5.2 Settings UI — General Tab
-
-In `SettingsDialog` → General tab, add below the existing layout controls:
-
-```
-┌──────────────────────────────────────────────────────────┐
-│ Tutorial                                                 │
-│  ☑ Show tutorial on startup                             │
-│  [Restart Tutorial]   ← button, calls resetTutorial()   │
-└──────────────────────────────────────────────────────────┘
-```
-
-`resetTutorial()` sets `tutorialCompleted = false` (persisted) so the welcome dialog reappears on next project load.
-
----
-
-## 6. First-Time Detection Flow
-
-```
-App.tsx mounts
-  └── useEffect watching isProjectLoaded (from projectStore)
-        └── when isProjectLoaded transitions false → true:
-              load appSettings if not yet loaded
-              if tutorialEnabled && !tutorialCompleted:
-                render <WelcomeTourDialog />
-```
-
-### `WelcomeTourDialog` options
-
-| Button    | Label                 | Action                                                                                                       |
-|-----------|-----------------------|--------------------------------------------------------------------------------------------------------------|
-| Primary   | "Yes, show me around" | `tutorialStore.startTutorial(tutorialSteps)` → closes dialog                                                 |
-| Secondary | "Skip for now"        | Closes dialog; does NOT set tutorialCompleted (dialog appears again next launch)                             |
-| Tertiary  | "Don't show again"    | `appSettingsStore.setTutorialCompleted(true)` + `appSettingsStore.setTutorialEnabled(false)` → closes dialog |
-
-Dialog is a standard modal (same visual style as existing modals). It is **not** the tutorial overlay — it renders
-before the overlay is active.
-
----
-
-## 7. Tutorial Step Sequence (17 Core Steps)
-
-| #  | ID                       | Title                   | Target selector                                  | Placement | Action           | Auto-advance |
-|----|--------------------------|-------------------------|--------------------------------------------------|-----------|------------------|--------------|
-| 1  | `welcome`                | Welcome to Amagon!      | `null`                                           | `bottom`  | `none`           | false        |
-| 2  | `canvas-intro`           | The Canvas              | `[data-tutorial="canvas"]`                       | `left`    | `none`           | false        |
-| 3  | `sidebar-pages`          | Pages                   | `[data-tutorial="sidebar-tab-pages"]`            | `right`   | `none`           | false        |
-| 4  | `page-context-menu`      | Page options            | `[data-tutorial="page-list-item"]`               | `right`   | `none`           | false        |
-| 5  | `sidebar-widgets`        | Widgets                 | `[data-tutorial="sidebar-tab-widgets"]`          | `right`   | `none`           | false        |
-| 6  | `drag-widget`            | Drag a widget           | `[data-tutorial="widget-grid"]`                  | `right`   | `drag-to-canvas` | true         |
-| 7  | `canvas-select`          | Select a block          | `[data-tutorial="canvas"]`                       | `top`     | `select-block`   | true         |
-| 8  | `inspector`              | Edit properties         | `[data-tutorial="inspector"]`                    | `left`    | `none`           | false        |
-| 9  | `sidebar-layers`         | Layers panel            | `[data-tutorial="sidebar-tab-layers"]`           | `right`   | `none`           | false        |
-| 10 | `toolbar-export`         | Export your site        | `[data-tutorial="toolbar-export"]`               | `bottom`  | `none`           | false        |
-| 11 | `toolbar-viewport`       | Responsive preview      | `[data-tutorial="toolbar-viewport"]`             | `bottom`  | `none`           | false        |
-| 12 | `toolbar-motion-preview` | Motion preview          | `[data-tutorial="toolbar-motion-preview"]`       | `bottom`  | `none`           | false        |
-| 13 | `toolbar-undo-redo`      | Undo and Redo           | `[data-tutorial="toolbar-undo-redo"]`            | `bottom`  | `none`           | false        |
-| 14 | `toolbar-layout`         | Layout modes            | `[data-tutorial="toolbar-layout"]`               | `bottom`  | `none`           | false        |
-| 15 | `toolbar-zoom`           | Zoom controls           | `[data-tutorial="toolbar-zoom"]`                 | `bottom`  | `none`           | false        |
-| 16 | `keyboard-shortcuts`     | Keyboard shortcuts      | `[data-tutorial="help-menu-btn"]`                | `bottom`  | `none`           | false        |
-| 17 | `branch-choice`          | Explore advanced topics | `null`                                           | `bottom`  | `none`           | false        |
-
-All toolbar steps call `ensureToolbarMenuOpen()` so their targets remain visible when the compact toolbar is active at
-screen widths up to 840px.
-
-### Toolbar additions
-
-- **Export your site** introduces the Export command without opening the dialog or interrupting the tour.
-- **Motion preview** explains System, Full, and Reduced editor preview modes and explicitly states that exported sites
-  continue to respect each visitor's reduced-motion preference.
-- After the core flow, the branch choice can load an advanced tutorial. The shared completion step follows the selected
-  branch or the user's decision to explore independently.
-
----
-
-## 8. Visual Design Specification
-
-### 8.1 Spotlight overlay — CSS approach
-
-Use an **SVG full-screen overlay** with a `<clipPath>` containing a rounded-rect cutout. The SVG fills
-`position: fixed; inset: 0; z-index: 10000; pointer-events: all`.
-
-```
-<svg width="100vw" height="100vh">
-  <defs>
-    <clipPath id="tutorial-spotlight-clip" clipPathUnits="userSpaceOnUse">
-      <!-- Full screen rect -->
-      <rect x="0" y="0" width="100%" height="100%" />
-      <!-- Spotlight cutout (subtracted via even-odd fill rule) -->
-      <rect x={x} y={y} width={w} height={h} rx="6" ry="6" />
-    </clipPath>
-  </defs>
-  <rect
-    x="0" y="0" width="100%" height="100%"
-    fill="rgba(0,0,0,0.65)"
-    clipPath="url(#tutorial-spotlight-clip)"
-    fillRule="evenodd"
-  />
-</svg>
-```
-
-The cutout rect dimensions come from `target.getBoundingClientRect()` plus `spotlightPadding` (default 8px) on all
-sides.
-
-**Why SVG over CSS clip-path:** SVG `clipPath` with `evenodd` fill rule is the most reliable cross-browser approach for
-a rectangular "hole" in an overlay. CSS `clip-path: path()` is supported but less readable. The SVG approach also allows
-smooth CSS transitions on the `x/y/width/height` attributes via CSS animation.
-
-**Transition:** CSS `transition: x 300ms ease, y 300ms ease, width 300ms ease, height 300ms ease` on the cutout
-`<rect>`. This animates the spotlight sliding from one target to another.
-
-**Pointer events:** The SVG overlay has `pointer-events: all` to block clicks on non-spotlighted areas. The target
-element itself must receive clicks — achieved by absolutely positioning a transparent passthrough `<div>` matching the
-spotlight rect with `pointer-events: all; z-index: 10001`.
-
-### 8.2 Info box
-
-The info box is a `position: fixed` card (`z-index: 10003`). Position is calculated by `TutorialOverlay` using the
-target element's `getBoundingClientRect()` plus `placement`:
-
-| Placement | Info box anchor                                                   | Arrow        |
-|-----------|-------------------------------------------------------------------|--------------|
-| `right`   | `left: targetRect.right + arrowOffset + gap`                      | Points left  |
-| `left`    | `right: window.innerWidth - targetRect.left + arrowOffset + gap`  | Points right |
-| `bottom`  | `top: targetRect.bottom + arrowOffset + gap`                      | Points up    |
-| `top`     | `bottom: window.innerHeight - targetRect.top + arrowOffset + gap` | Points down  |
-
-`gap` = 16px. `arrowOffset` = 12px (half arrow height/width).
-
-**Viewport overflow correction:** After calculating position, clamp `left` to
-`[12, window.innerWidth - infoBoxWidth - 12]` and `top` to `[12, window.innerHeight - infoBoxHeight - 12]`.
-
-**Info box dimensions:** `width: 320px; min-height: 140px`.
-
-Info box structure:
-
-```
-┌──────────────────────────────────────────────┐
-│  Step title (h3)                             │
-│  Body text (p)                               │
-│                                              │
-│  ● ● ● ○ ○ ○ ○   [Back] [Next →] [Skip]    │
-│  progress dots   navigation buttons          │
-└──────────────────────────────────────────────┘
-```
-
-Progress indicator: row of small dots (6px circle), filled for completed steps, outlined for future, solid accent color
-for current.
-
-### 8.3 Arrow
-
-A 12×12px CSS triangle (border trick) or an SVG arrowhead rendered next to the info box edge facing the target. Class
-`.tutorial-arrow-left`, `.tutorial-arrow-right`, `.tutorial-arrow-top`, `.tutorial-arrow-bottom`. Arrow color matches
-info box background.
-
-### 8.4 Z-index strategy
-
-Existing high z-indices in the codebase (verified by audit):
-
-- `ContextMenu.css`, `PageModal.css`, `DragOverlayManager.css` → **9999**
-- `AiProposalReviewPanel.css` → 20000 (AI only, not active during tutorial)
-- `AboutAmagon.css` → 100000 (dialog, not active during tutorial)
-
-The tutorial overlay must sit **above** context menus and drag overlays:
-
-| Layer                                 | Z-index |
-|---------------------------------------|---------|
-| Normal app UI                         | 1–1100  |
-| ContextMenu / PageModal / DragOverlay | 9999    |
-| SVG spotlight overlay                 | 10000   |
-| Tutorial spotlight passthrough div    | 10001   |
-| Tutorial arrow                        | 10002   |
-| Tutorial info box                     | 10003   |
-| WelcomeTourDialog                     | 10004   |
-
-### 8.5 Animations
-
-| Event                         | Animation                                                                                                                                             |
-|-------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Overlay appears               | `tutorial-overlay-enter`: fade-in `opacity 0→1` over 250ms                                                                                            |
-| Overlay exits                 | `tutorial-overlay-exit`: fade-out `opacity 1→0` over 200ms                                                                                            |
-| Spotlight moves to new target | CSS transition `x/y/width/height 300ms ease` on SVG rect                                                                                              |
-| Info box step change          | `tutorial-infobox-enter`: `opacity 0→1 + translateY(8px→0)` over 200ms                                                                                |
-| Completion confetti           | `tutorial-confetti-fall`: keyframe translating 6–8 small colored dots from `top:-10px` to `top:60px` with varying delays (0–0.8s), 1.5s ease-in, once |
-
-### 8.6 Dark mode
-
-The tutorial overlay and info box use CSS variables so they respond to the `.dark` class on `document.body`:
-
-```text
-.tutorial-info-box {
-  background: var(--tutorial-bg, #ffffff);
-  color: var(--tutorial-fg, #111827);
-  border: 1px solid var(--tutorial-border, #e5e7eb);
-}
-
-.dark .tutorial-info-box {
-  --tutorial-bg: #1e1e2e;
-  --tutorial-fg: #e2e8f0;
-  --tutorial-border: #374151;
-}
-```
-
-The SVG overlay fill (`rgba(0,0,0,0.65)`) works in both themes.
-
----
-
-## 9. `data-tutorial` Attribute Map
-
-Attributes to add in Phase 4. Listed here for reference during implementation of earlier phases.
-
-| Selector                                | Placed on                                   | Phase that adds it |
-|-----------------------------------------|---------------------------------------------|--------------------|
-| `[data-tutorial="sidebar-tab-pages"]`   | Pages tab div in `Sidebar.tsx`              | 4                  |
-| `[data-tutorial="sidebar-tab-widgets"]` | Widgets tab div                             | 4                  |
-| `[data-tutorial="sidebar-tab-layers"]`  | Layers tab div                              | 4                  |
-| `[data-tutorial="widget-grid"]`         | Widget grid container div                   | 4                  |
-| `[data-tutorial="canvas"]`              | Canvas root container in `Canvas.tsx`       | 4                  |
-| `[data-tutorial="inspector"]`           | Inspector root container in `Inspector.tsx` | 4                  |
-| `[data-tutorial="toolbar-export"]`      | Export button in `Toolbar.tsx`              | Current            |
-| `[data-tutorial="toolbar-viewport"]`    | Viewport button group in `Toolbar.tsx`      | 4                  |
-| `[data-tutorial="toolbar-motion-preview"]` | Motion preview button group              | Current            |
-| `[data-tutorial="toolbar-undo-redo"]`   | Undo/Redo button group                      | 4                  |
-| `[data-tutorial="toolbar-layout"]`      | Layout mode button group                    | 4                  |
-| `[data-tutorial="toolbar-zoom"]`        | Zoom control group                          | 4                  |
-
----
-
-## 10. Action Detection Design
-
-Action detection runs as a Zustand subscription inside `tutorialStore`. When a step with a non-`none` action becomes
-active, `startTutorial`/`nextStep` sets up the relevant subscription; `onExit` tears it down.
-
-| Action type       | Detection mechanism                                                                                                          |
-|-------------------|------------------------------------------------------------------------------------------------------------------------------|
-| `drag-to-canvas`  | Subscribe to `editorStore.blocks` length; advance when `blocks.length` increases                                             |
-| `select-block`    | Subscribe to `editorStore.selectedBlockId`; advance when it becomes non-null                                                 |
-| `change-viewport` | Subscribe to `editorStore.viewportMode`; advance when it changes from `'desktop'`                                            |
-| `edit-property`   | Subscribe to `editorStore.blocks` deep identity; advance on any block prop change (use a shallow hash or generation counter) |
-| `click`           | Add a one-time click listener to the target element during `onEnter`, remove in `onExit`                                     |
-| `none`            | No subscription; Next button always available                                                                                |
-
-Implementation: use `editorStore.subscribe(selector, callback)` (Zustand selector subscriptions) rather than `useEffect`
-to keep detection logic out of React render cycle.
-
----
-
-## 11. Integration in `App.tsx`
-
-Two additions:
-
-```tsx
-// 1. First-time detection
-const isProjectLoaded = useProjectStore((s) => s.isProjectLoaded)
-const tutorialEnabled = useAppSettingsStore((s) => s.tutorialEnabled)
-const tutorialCompleted = useAppSettingsStore((s) => s.tutorialCompleted)
-const [showWelcomeTour, setShowWelcomeTour] = useState(false)
-
-useEffect(() => {
-    if (isProjectLoaded && tutorialEnabled && !tutorialCompleted) {
-        setShowWelcomeTour(true)
-    }
-}, [isProjectLoaded])
-
-// 2. Overlay rendering
-const isTutorialActive = useTutorialStore((s) => s.isActive)
-
-// In JSX:
-{
-    showWelcomeTour && <WelcomeTourDialog onClose={() => setShowWelcomeTour(false)}/>
-}
-{
-    isTutorialActive && <TutorialOverlay/>
-}
-```
-
-`WelcomeTourDialog` closes itself by calling `onClose`. The dialog's "Yes" button also calls
-`tutorialStore.startTutorial(tutorialSteps)`, which sets `isActive = true` and renders `TutorialOverlay`.
-
----
-
-## 12. Responsive & Edge-Case Considerations
-
-| Scenario                       | Handling                                                                                                    |
-|--------------------------------|-------------------------------------------------------------------------------------------------------------|
-| Target element not in DOM      | Skip step automatically (log warning); call `nextStep()`                                                    |
-| Target scrolled out of view    | Call `target.scrollIntoView({ behavior: 'smooth', block: 'center' })` in `onEnter`                          |
-| Window resize                  | `TutorialOverlay` listens to `window.resize` and recalculates `getBoundingClientRect()`                     |
-| Sidebar toggle during tutorial | Subscribe to `editorStore.editorLayout` changes; recalculate positions                                      |
-| Canvas is an iframe            | Spotlight only around the iframe's `getBoundingClientRect()` — do not attempt to pierce the iframe boundary |
-| Info box overflow              | Clamp position (Section 8.2); auto-flip `placement` if clamped position would obscure the target            |
-| Step on completion             | No spotlight; info box centered at `50vw / 50vh`                                                            |
-
----
-
-## 13. Validation Checklist
-
-- [ ] All interfaces compile with `npx tsc --noEmit`
-- [ ] Target selectors in step table match elements present in the current codebase (verified by grep)
-- [ ] No AI tab or publishing references in step sequence
-- [ ] `data-tutorial` attribute map covers all current step targets
-- [ ] Action detection covers all 5 interactive step types
-- [ ] CSS z-index strategy doesn't conflict with existing modal z-indices
-- [ ] Dark mode CSS variables cover all tutorial surfaces
+The [desktop tests](../../../../tests/electron/tutorial.spec.ts) use temporary projects and disable tracing around active sharing. Keep screenshots free of session credentials. The [browser tests](../../../../tests/browser/local-editor.spec.ts) follow the same core lessons via [the shared walkthrough](../../../../tests/tutorialUi.ts). Verify practice with and without a project, keyboard navigation, narrow windows, both themes, startup preferences, branch switching and the unchanged saved file and live session.
