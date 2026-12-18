@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { readArchivePaths } from "./archiveAssertions";
 import { capture, launchAmagon, stopAmagon, type AmagonHarness } from "./electronHarness";
-import { answerConfirmations, createProjectThroughUi, importMediaThroughUi } from "./projectUi";
+import { answerUnsavedChanges, createProjectThroughUi, importMediaThroughUi } from "./projectUi";
 
 const dirtyProject = async (root: string, label: string): Promise<{ harness: AmagonHarness; target: string; assetName: string }> => {
   const target = path.join(root, `${label}.amg`);
@@ -43,9 +43,8 @@ test.describe.serial("native dirty lifecycle", () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "amagon-e2e-close-cancel-"));
     const { harness } = await dirtyProject(root, "Close Cancel");
     try {
-      // When: both Save and Discard confirmations are declined.
-      answerConfirmations(harness.page, [false, false]);
       await requestWindowClose(harness);
+      await answerUnsavedChanges(harness.page, "Cancel");
 
       // Then: the lifecycle controller cancels the native close.
       await expect(harness.page.locator("#html-editor-layout")).toBeVisible();
@@ -61,9 +60,8 @@ test.describe.serial("native dirty lifecycle", () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "amagon-e2e-close-save-"));
     const { harness, target, assetName } = await dirtyProject(root, "Close Save");
     try {
-      // When: the Save confirmation is accepted.
-      answerConfirmations(harness.page, [true]);
       await requestWindowClose(harness);
+      await answerUnsavedChanges(harness.page, "Save");
 
       // Then: the archive is committed before the BrowserWindow closes.
       await expect.poll(() => harness.app.windows().length).toBe(0);
@@ -79,9 +77,8 @@ test.describe.serial("native dirty lifecycle", () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "amagon-e2e-close-discard-"));
     const { harness, target, assetName } = await dirtyProject(root, "Close Discard");
     try {
-      // When: Save is declined and Discard is accepted on BrowserWindow.close().
-      answerConfirmations(harness.page, [false, true]);
       await requestWindowClose(harness);
+      await answerUnsavedChanges(harness.page, "Discard");
 
       // Then: the window closes and the unsaved asset was not packed.
       await expect.poll(() => harness.app.windows().length).toBe(0);
@@ -100,9 +97,8 @@ test.describe.serial("native dirty lifecycle", () => {
       await rm(target, { force: true });
       await mkdir(target);
 
-      // When: Save is selected from the actual window close prompt.
-      answerConfirmations(harness.page, [true]);
       await requestWindowClose(harness);
+      await answerUnsavedChanges(harness.page, "Save");
 
       // Then: failed persistence vetoes close and leaves the prior editor visible.
       await expect(harness.page.locator("#html-editor-layout")).toBeVisible();
@@ -123,9 +119,8 @@ test.describe.serial("native dirty lifecycle", () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "amagon-e2e-quit-cancel-"));
     const { harness } = await dirtyProject(root, "Quit Cancel");
     try {
-      // When: the user declines both Save and Discard.
-      answerConfirmations(harness.page, [false, false]);
       await requestQuit(harness);
+      await answerUnsavedChanges(harness.page, "Cancel");
 
       // Then: before-quit is vetoed and the editor remains responsive.
       await expect(harness.page.locator("#html-editor-layout")).toBeVisible();
@@ -141,9 +136,8 @@ test.describe.serial("native dirty lifecycle", () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "amagon-e2e-quit-save-"));
     const { harness, target, assetName } = await dirtyProject(root, "Quit Save");
     try {
-      // When: Save is accepted on app.quit().
-      answerConfirmations(harness.page, [true]);
       await requestQuit(harness);
+      await answerUnsavedChanges(harness.page, "Save");
 
       // Then: the archive is committed before Electron exits.
       await expect.poll(() => harness.app.windows().length).toBe(0);
@@ -159,9 +153,8 @@ test.describe.serial("native dirty lifecycle", () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "amagon-e2e-quit-discard-"));
     const { harness, target, assetName } = await dirtyProject(root, "Quit Discard");
     try {
-      // When: Save is declined and Discard is accepted on app.quit().
-      answerConfirmations(harness.page, [false, true]);
       await requestQuit(harness);
+      await answerUnsavedChanges(harness.page, "Discard");
 
       // Then: Electron exits and the unsaved asset was not packed.
       await expect.poll(() => harness.app.windows().length).toBe(0);
