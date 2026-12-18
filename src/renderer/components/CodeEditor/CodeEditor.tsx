@@ -1,32 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import Editor, { loader, type OnMount } from "@monaco-editor/react";
+import Editor, { type OnMount } from "@monaco-editor/react";
 import type * as Monaco from "monaco-editor";
-import * as localMonaco from "monaco-editor/esm/vs/editor/editor.api";
-import "monaco-editor/esm/vs/editor/editor.all";
-import "monaco-editor/esm/vs/basic-languages/html/html.contribution";
-import "monaco-editor/esm/vs/basic-languages/css/css.contribution";
-import "monaco-editor/esm/vs/language/html/monaco.contribution";
-import "monaco-editor/esm/vs/language/css/monaco.contribution";
+import { applyMonacoTheme } from "./localMonaco";
 import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
+import { useToastStore } from "../../store/toastStore";
 import { useAppSettingsStore } from "../../store/appSettingsStore";
 import { pageToHtml } from "../../utils/blockToHtml";
 import { htmlToBlocks } from "../../utils/htmlToBlocks";
 import {
   codeSessionGeneration,
   registerCodeFlush,
+  setInvalidHtmlDraft,
 } from "../../utils/codeEditingSession";
 import {
   CANVAS_SELECTION_EVENT,
   revealCanvasBlock,
 } from "../../utils/canvasNavigation";
 import { commitPageCodeBlocks } from "../../utils/codePageCommit";
-import { APP_CSS_TOKENS } from "../../themes/appThemes";
-import type { AppPalette } from "../../themes/appThemes";
 import type { Block, Page } from "../../store/types";
 import {
   blockIdAtOffset,
-  monacoAppTheme,
   pageFilename,
   projectClasses,
   projectThemeVariableNames,
@@ -34,23 +28,7 @@ import {
   decorateWidgetHtml,
   type WidgetHtmlRange,
 } from "./editorSupport";
-import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
-import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
-import cssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
-import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 import "./CodeEditor.css";
-
-(globalThis as unknown as { MonacoEnvironment?: unknown }).MonacoEnvironment = {
-  getWorker(_moduleId: string, label: string) {
-    if (["html", "handlebars", "razor"].includes(label))
-      return new htmlWorker();
-    if (["css", "scss", "less"].includes(label)) return new cssWorker();
-    if (["typescript", "javascript"].includes(label)) return new tsWorker();
-    return new editorWorker();
-  },
-};
-// Load installed Monaco locally, only when this lazy panel opens. No CDN fetch.
-loader.config({ monaco: localMonaco });
 
 interface DocumentEntry {
   key: string;
@@ -244,13 +222,22 @@ export default function CodeEditor(): JSX.Element {
           })),
         );
       entry.invalid = result.diagnostics.some((d) => d.severity === "error");
+      setInvalidHtmlDraft(entry.pageId, entry.invalid);
       if (!entry.invalid) {
         const doc = new DOMParser().parseFromString(text, "text/html");
         const nextCss =
           doc.querySelector("style#html-editor-custom-css")?.textContent ?? "";
-        entry.source = htmlFor(target, result.blocks, nextCss);
-        commitPageCodeBlocks(entry.pageId, result.blocks);
-        if (editor.customCss !== nextCss) editor.setCustomCss(nextCss);
+        try {
+          const source = htmlFor(target, result.blocks, nextCss);
+          commitPageCodeBlocks(entry.pageId, result.blocks);
+          entry.source = source;
+          if (editor.customCss !== nextCss) editor.setCustomCss(nextCss);
+        } catch (error) {
+          // Keep the user's code as a draft if another linked page cannot be updated.
+          entry.invalid = true;
+          setInvalidHtmlDraft(entry.pageId, true);
+          useToastStore.getState().showToast(error instanceof Error ? error.message : "Unable to update this page.", "error");
+        }
       }
     } else if (entry.tab === "css") {
       entry.source = text;
@@ -383,20 +370,7 @@ export default function CodeEditor(): JSX.Element {
   function applyTheme(): void {
     const monaco = monacoRef.current;
     if (!monaco) return;
-    const style = getComputedStyle(document.body),
-      p = {} as AppPalette;
-    for (const key of Object.keys(APP_CSS_TOKENS) as (keyof AppPalette)[])
-      p[key] =
-        style.getPropertyValue(`--color-${APP_CSS_TOKENS[key]}`).trim() ||
-        "#808080";
-    monaco.editor.defineTheme(
-      "amagon-app",
-      monacoAppTheme(
-        document.body.classList.contains("dark") ? "dark" : "light",
-        p,
-      ),
-    );
-    monaco.editor.setTheme("amagon-app");
+    applyMonacoTheme(monaco);
   }
   const onMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
