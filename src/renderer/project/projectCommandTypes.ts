@@ -12,6 +12,7 @@ import type {
   ProjectProgress,
   ProjectSession,
   RecentProjectId,
+  WorkspaceGeneration,
 } from "../../shared/projects/projectIpcContract";
 import type { FontAsset, ProjectData } from "../store/types";
 import type {AssetMaintenanceBridge, AssetUsageReview, AssetCleanupResult, AssetCleanupUndoResult, BatchRepairResult} from '../../shared/projects/assetMaintenanceContract';
@@ -63,11 +64,13 @@ export type ProjectCommandDependencies = {
   readonly prepareAssetCleanup?: (session: ProjectSession) => Promise<boolean>;
   readonly maintenance?: AssetMaintenanceBridge;
   readonly setFonts?: (fonts: FontAsset[]) => void;
-  readonly chooseDirtyTransition?: () => DirtyTransitionChoice;
+  readonly flushAndFindInvalidDraft?: () => string | undefined;
+  readonly chooseDirtyTransition?: (invalidPage?: string) => DirtyTransitionChoice | Promise<DirtyTransitionChoice>;
 };
 
 export interface ProjectCommands {
   readonly state: ProjectCommandState;
+  readonly workspaceGeneration: WorkspaceGeneration | null;
   readonly subscribe: (listener: () => void) => () => void;
   readonly openProject: () => Promise<ProjectCommandResult>;
   readonly openRecent: (recentId: RecentProjectId) => Promise<ProjectCommandResult>;
