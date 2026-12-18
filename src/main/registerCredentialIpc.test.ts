@@ -37,9 +37,9 @@ describe("credential catalog IPC registration", () => {
   it("rejects foreign, child-frame, missing-frame, and missing-window requests before credential sinks", async () => {
     const sink = vi.fn();
     const argumentsByChannel = new Map<string, unknown>([
-      ["app:getCredentialValues", "ai:openai"],
-      ["app:saveCredential", { id: "ai:openai", values: { apiKey: "secret" } }],
-      ["app:deleteCredential", "ai:openai"],
+      ["app:getCredentialValues", "multimedia:pexels"],
+      ["app:saveCredential", { id: "multimedia:pexels", values: { apiKey: "secret" } }],
+      ["app:deleteCredential", "multimedia:pexels"],
     ]);
     for (const [event, getMainWindow] of [
       [ipc.foreignEvent, () => ipc.mainWindow],
@@ -85,12 +85,12 @@ describe("credential catalog IPC registration", () => {
       secure: true,
     });
     await expect(invoke(current.handlers, "app:getCredentialDefinitions")).resolves.toEqual({ success: true, definitions: [] });
-    await expect(invoke(current.handlers, "app:getCredentialValues", "ai:openai")).resolves.toEqual({ success: true, values: { apiKey: "masked" } });
-    expect(getValues).toHaveBeenCalledWith("ai:openai");
-    await expect(invoke(current.handlers, "app:saveCredential", { id: "ai:openai", values: { apiKey: "secret" } })).resolves.toEqual({ success: true });
-    expect(current.saveCredential).toHaveBeenCalledWith("ai:openai", { apiKey: "secret" });
-    await expect(invoke(current.handlers, "app:deleteCredential", "ai:openai")).resolves.toEqual({ success: true });
-    expect(current.deleteCredential).toHaveBeenCalledWith("ai:openai");
+    await expect(invoke(current.handlers, "app:getCredentialValues", "multimedia:pexels")).resolves.toEqual({ success: true, values: { apiKey: "masked" } });
+    expect(getValues).toHaveBeenCalledWith("multimedia:pexels");
+    await expect(invoke(current.handlers, "app:saveCredential", { id: "multimedia:pexels", values: { apiKey: "secret" } })).resolves.toEqual({ success: true });
+    expect(current.saveCredential).toHaveBeenCalledWith("multimedia:pexels", { apiKey: "secret" });
+    await expect(invoke(current.handlers, "app:deleteCredential", "multimedia:pexels")).resolves.toEqual({ success: true });
+    expect(current.deleteCredential).toHaveBeenCalledWith("multimedia:pexels");
   });
 
   it("list failure preserves the error-only default", async () => {
@@ -117,7 +117,7 @@ describe("credential catalog IPC registration", () => {
       saveCredential: vi.fn(async () => { throw new Error("save failed"); }),
       deleteCredential: vi.fn(async () => { throw new Error("delete failed"); }),
     });
-    await expect(invoke(current.handlers, "app:saveCredential", { id: "ai:openai", values: {} })).resolves.toEqual({ success: false, error: "save failed" });
-    await expect(invoke(current.handlers, "app:deleteCredential", "ai:openai")).resolves.toEqual({ success: false, error: "delete failed" });
+    await expect(invoke(current.handlers, "app:saveCredential", { id: "multimedia:pexels", values: {} })).resolves.toEqual({ success: false, error: "save failed" });
+    await expect(invoke(current.handlers, "app:deleteCredential", "multimedia:pexels")).resolves.toEqual({ success: false, error: "delete failed" });
   });
 });
