@@ -1,10 +1,11 @@
+import {McpIndicator} from '../Mcp/McpConnection'
 import {useMemo} from 'react'
 import {HelpCircle} from 'lucide-react'
 import {useEditorStore} from '../../store/editorStore'
 import {useAppSettingsStore} from '../../store/appSettingsStore'
 import {useProjectStore} from '../../store/projectStore'
 import {useTutorialStore} from '../../store/tutorialStore'
-import {tutorialSteps} from '../Tutorial/tutorialSteps'
+import {getTutorialSteps} from '../Tutorial/tutorialSteps'
 import type {Block, FrameworkChoice} from '../../store/types'
 import './StatusBar.css'
 
@@ -27,8 +28,6 @@ export default function StatusBar(): JSX.Element {
     const blocks = useEditorStore((s) => s.blocks);
     const isDirty = useEditorStore((s) => s.isDirty);
     const startTutorial = useTutorialStore((s) => s.startTutorial);
-    const setTutorialEnabled = useAppSettingsStore((s) => s.setTutorialEnabled);
-    const setTutorialCompleted = useAppSettingsStore((s) => s.setTutorialCompleted);
     const showRestartTutorialButton = useAppSettingsStore((s) => s.showRestartTutorialButton);
 
     const currentPageId = useProjectStore((s) => s.currentPageId);
@@ -45,9 +44,7 @@ export default function StatusBar(): JSX.Element {
     const fwMeta = FRAMEWORK_META[framework] ?? FRAMEWORK_META['vanilla'];
 
     const handleRestartTutorial = () => {
-        setTutorialEnabled(true);
-        setTutorialCompleted(false);
-        startTutorial(tutorialSteps)
+        startTutorial(getTutorialSteps(), { rememberCompletion: false })
     };
 
     return (
@@ -86,6 +83,7 @@ export default function StatusBar(): JSX.Element {
                     <span>{zoom}%</span>
                 </div>
 
+                <McpIndicator/>
                 {showRestartTutorialButton && (
                     <button
                         type="button"
