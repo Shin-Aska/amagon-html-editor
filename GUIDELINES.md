@@ -8,7 +8,7 @@
 
 ## 1. What Is This?
 
-**Amagon HTML Editor** is an offline, AI-powered visual HTML editor for drag-and-drop page building, inline editing, Monaco code editing, and static-site export.
+**Amagon HTML Editor** is an offline visual HTML editor for drag-and-drop page building, inline editing, Monaco code editing, and static-site export. Its optional desktop MCP server shares the open project with a local client.
 
 - **Repo:** `github.com/Shin-Aska/amagon-html-editor`
 - **License:** GPL v3.0
@@ -40,8 +40,7 @@
 src/
 ├── main/                   # Electron main process (Node.js)
 │   ├── index.ts            # Entry point, IPC handlers, file I/O
-│   ├── aiService.ts        # Multi-provider AI adapter
-│   ├── cliHelpers.ts       # CLI provider discovery and model probing
+│   ├── mcp/                # Streamable HTTP transport, authenticated IPC and offline browser tests
 │   ├── cryptoHelpers.ts    # API key encryption (safeStorage / AES-256-GCM)
 │   ├── credentialCatalog.ts # Credential definition registry for all providers
 │   ├── publishCredentials.ts # Publish credential storage helpers
@@ -71,7 +70,7 @@ src/
 │   ├── canvasRuntime.ts    # Canvas initialisation
 │   │
 │   ├── components/         # ~30 top-level components
-│   │   ├── AiAssistant/    # AI chat panel + AiProposalReviewPanel (diff editor for AI proposals)
+│   │   ├── Mcp/            # Sharing controls, pending request and Monaco diff
 │   │   ├── Canvas/         # Iframe wrapper for visual editing
 │   │   ├── CodeEditor/     # Monaco editor wrapper
 │   │   ├── Inspector/      # Property/style panel (~20 sub-components)
@@ -102,7 +101,7 @@ src/
 │   │   │   ├── WelcomeTourDialog.tsx # Initial welcome / tutorial launch dialog
 │   │   │   ├── tutorialSteps.ts      # Core step definitions
 │   │   │   └── branches/            # Branching tutorial paths
-│   │   │       ├── aiAssistanceTutorial.ts
+│   │   │       ├── mcpTutorial.ts
 │   │   │       ├── publishTutorial.ts
 │   │   │       └── webMediaSearchTutorial.ts
 │   │   └── …others (WelcomeScreen, AboutAmagon, PageModal, etc.)
@@ -114,7 +113,6 @@ src/
 │   ├── store/              # Zustand stores
 │   │   ├── editorStore.ts  # Blocks, selection, history, clipboard
 │   │   ├── projectStore.ts # Project settings, pages, themes, user blocks
-│   │   ├── aiStore.ts      # AI chat state and config
 │   │   ├── appSettingsStore.ts # UI preferences (theme, layout, tutorial state)
 │   │   ├── tutorialStore.ts    # Interactive tutorial step state and action listener
 │   │   ├── toastStore.ts   # Notification state
@@ -149,7 +147,7 @@ src/
 
 ```mermaid
 flowchart TB
-  main["MAIN PROCESS (Node.js)<br/>File I/O, IPC handlers, AI service,<br/>encryption, media search, native menu, auto-save"]
+  main["MAIN PROCESS (Node.js)<br/>File I/O, IPC handlers, local MCP server,<br/>encryption, media search, native menu, auto-save"]
   renderer["RENDERER PROCESS (React + Vite)<br/>Zustand stores -> Components -> Monaco / Canvas iframe"]
   canvas["CANVAS IFRAME (preview/runtime.ts)<br/>Isolated DOM, block rendering, click/hover/drag relay"]
 
@@ -158,7 +156,7 @@ flowchart TB
 ```
 
 **Key patterns:**
-- **IPC bridge** — `preload/index.ts` exposes typed `window.api` namespaces: `project`, `assets`, `autosave`, `menu`, `app`, `ai`, `mediaSearch`, `fonts`.
+- **IPC bridge** — `preload/index.ts` exposes typed `window.api` namespaces: `project`, `assets`, `autosave`, `menu`, `app`, `mcp`, `mediaSearch`, `fonts`.
 - **Block model** — The UI uses `Block` objects instead of direct DOM mutation.
 - **Sync layer** — `blockToHtml` and `htmlToBlocks` keep the canvas and code editor aligned.
 - **Canvas isolation** — Live preview runs in an iframe and uses `postMessage`.
@@ -269,32 +267,23 @@ Component tokens are per-theme design parameters that control shadows, button st
 |-------|------|---------------|
 | `editorStore` | `store/editorStore.ts` | Current page blocks, selection, 50-step undo/redo, clipboard, drag state, layout |
 | `projectStore` | `store/projectStore.ts` | Project settings, pages, folders, theme variants, user blocks, custom presets, publisher config |
-| `aiStore` | `store/aiStore.ts` | AI chat messages, loading state, provider config, model lists |
-| `appSettingsStore` | `store/appSettingsStore.ts` | App-level UI preferences (light/dark theme, default layout, tutorial enabled/completed flags, show restart-tutorial button, dangerous features toggle) |
+| `useSharing` | `components/Mcp/McpConnection.tsx` | Ephemeral sharing status for the open desktop project |
+| `appSettingsStore` | `store/appSettingsStore.ts` | App-level UI preferences (light/dark theme, default layout, tutorial enabled/completed flags, show restart-tutorial button) |
 | `tutorialStore` | `store/tutorialStore.ts` | Interactive tutorial step state, branching paths, reactive action listener |
 | `toastStore` | `store/toastStore.ts` | Notification display |
 
 ---
 
-## 7. AI Integration
+## 7. Local MCP server
 
-**Supported providers:** OpenAI, Anthropic, Google Gemini, Ollama (local), Mistral, Codex CLI, Gemini CLI, GitHub Copilot CLI, Junie CLI, Opencode CLI.
+See [the client guide](docs/mcp.md) for setup and the tool list. The editor makes no model requests. Client configuration, model credentials and conversations belong to the external client.
 
-The AI service lives in `src/main/aiService.ts`. It:
-1. Builds a system prompt from the block registry + current theme context
-2. Dispatches chat to the selected provider's API
-3. Parses block-array JSON from the response
-4. Returns blocks the renderer can insert into the page
-
-**IPC channels:** `ai:chat`, `ai:getConfig`, `ai:setConfig`, `ai:getModels`, `ai:fetchModelsForProvider`, `ai:checkCliAvailability`.
-
-**CLI providers** run local CLI binaries instead of API calls. Gemini CLI and Junie CLI require the "Enable Dangerous Features" toggle; Codex CLI, GitHub Copilot CLI, and Opencode CLI do not. GitHub Copilot CLI uses the standalone `copilot` binary with `copilot -p`; use the bundled Copilot SDK `models.list` API for model discovery and fall back to `copilot help config` plus `COPILOT_MODEL` / `~/.copilot/config.json` only if the SDK path is unavailable.
-
-**CLI model discovery:** Available models depend on the installed CLI version; the AI settings tab shows an update hint.
-
-**OpenAI/Codex compatibility:** `src/main/openaiProvider.ts` owns model filtering, Responses selection, text extraction, and redacted API errors. Accept current GPT families from `/v1/models` rather than a GPT-4-only whitelist; exclude specialized non-chat endpoints and expired models, and retain explicit model selections when rotating credentials. Modern GPT (5+) and o-series requests use Responses without legacy `max_tokens`/temperature parameters; older GPT models keep Chat Completions. Manual discovery errors propagate through IPC to `aiStore.providerModelErrors` and the Settings refresh status. Codex completion calls use `exec --skip-git-repo-check --sandbox read-only`, keep a selected model, or use the CLI's configured default if none is selected. Do not require a Git repository or change the user's trust configuration. Regression coverage includes `openaiProvider.test.ts`, the AI service/config/store tests, and `tests/electron/ai-provider-connectivity.spec.ts` (also included in the portable release gate). The desktop test uses fake credentials and intercepts the OpenAI endpoint; live keys belong only in the app's Credentials UI.
-
-API keys are encrypted at rest using Electron `safeStorage` (OS keyring) with an AES-256-GCM fallback. Keys are stored per-provider in `ai-config.json` and never leave the main process.
+- `src/shared/editor/tools.ts` defines strict Zod inputs, tool descriptions and bridge types. Read-only sessions register only inspection tools.
+- `src/main/mcp/` serves Streamable HTTP at `127.0.0.1`, verifies the Host, Origin and bearer token, and routes calls to the current editor session. Keep the token in main-process memory. Copy it only on an explicit user action. Never log a config or include it in a test trace.
+- `src/renderer/editor/` uses native block definitions and editor state. Require the live revision for writes and recheck it on acceptance. Selection is immediate in review mode. Document changes, file pickers and the export dialog require local approval.
+- Keep credentials, arbitrary file paths, publishing, raw code execution, and server controls outside the tool catalog. Static captures disable scripting. Interactive tests use a sandboxed window, [Electron’s isolated world](https://www.electronjs.org/docs/latest/api/web-contents#contentsexecutejavascriptinisolatedworldworldid-scripts-usergesture) for fixed actions, a nonced Bootstrap runtime and a separate session with [permissions denied](https://www.electronjs.org/docs/latest/api/session#sessetpermissioncheckhandlerhandler). Keep arbitrary client code, project scripts and external requests disabled.
+- `src/renderer/editor/sharedComponents.ts` plans changes to native block trees. Use `preparePageChange` for reviewed changes across pages and keep local block identities stable. Store link metadata only on project block roots. Keep it out of exported markup.
+- Test both modes with `src/main/mcp/server.test.ts`, `src/renderer/editor/session.test.ts`, and `tests/electron/mcp-server.spec.ts`. Include rollback or rejection, stale proposals, and session revocation.
 
 ---
 
@@ -307,7 +296,7 @@ API keys are encrypted at rest using Electron `safeStorage` (OS keyring) with an
 | `autosave` | `start`, `stop` + `auto-save-tick` event |
 | `menu` | `setProjectLoaded` + `menu:action` event |
 | `app` | `getVersion`, `isEncryptionSecure`, `getCredentials`, `getCredentialDefinitions`, `getCredentialValues`, `saveCredential`, `deleteCredential`, `getSettings`, `saveSettings` |
-| `ai` | `chat`, `getConfig`, `setConfig`, `getModels`, `fetchModelsForProvider` |
+| `mcp` | `status`, `start`, `stop`, `copy`, `reply`, `onStatus`, `onRequest` |
 | `mediaSearch` | `getConfig`, `setConfig`, `search`, `downloadAndImport` |
 | `publish` | `getProviders`, `getCredentials`, `saveCredentials`, `deleteCredentials`, `validate`, `publish` + `publish:progress` event |
 | `fonts` | `listSystem`, `importFile`, `copySystemFont`, `deleteFont`, `listProject`, `downloadGoogleFont` |
@@ -488,7 +477,7 @@ The publish system is a self-contained package at `src/publish/` with a versione
 
 **IPC flow:** The renderer calls `window.api.publish.*` → main process (`src/main/index.ts`) → resolves the provider via the registry → streams `publish:progress` events back to the renderer → returns `PublishResult`.
 
-**Credential storage:** Publish credentials are stored separately from AI keys via `src/main/publishCredentials.ts` (encrypted with `safeStorage` / AES-256-GCM fallback).
+Publish credentials are encrypted by `src/main/publishCredentials.ts` with `safeStorage` or the AES-256-GCM fallback. MCP tokens are ephemeral.
 
 **UI:** `PublishDialog` component handles provider selection, credential entry, validation display, progress tracking, and the final published URL.
 
@@ -496,17 +485,14 @@ The publish system is a self-contained package at `src/publish/` with a versione
 
 ## 13. Interactive Tutorial System
 
-The tutorial system provides branching, spotlight-driven onboarding.
+See the [tutorial implementation guide](src/renderer/components/Tutorial/DESIGN.md) and the [walkthrough for users](docs/tutorial.md).
 
-**Architecture:**
-- **`tutorialStore`** (`src/renderer/store/tutorialStore.ts`) — Zustand store for active steps, branching state, and `dispatchTutorialAction()`.
-- **`TutorialOverlay`** — Renders `SpotlightMask`, `TutorialInfoBox`, and `TutorialArrow`; targets `data-tutorial` markers.
-- **`WelcomeTourDialog`** — First-run entry point for the tutorial.
-- **`TutorialStep`** — Defines `target`, `placement`, `action`, optional `choices`, and `onEnter`/`onExit` callbacks.
-- **Branches** (`src/renderer/components/Tutorial/branches/`) — AI Assistance, Publish Workflow, Web Media Search.
-- **`data-tutorial` markers** — Added to key UI elements for selector-free targeting.
-- **Action dispatch** — Components call `dispatchTutorialAction({ type, targetValue })` after interactions.
-- **Restart tutorial button** — `?` in the status bar; visibility is controlled by `showRestartTutorialButton`.
+- **WelcomeTourDialog** offers the editor tour and a desktop-only **What’s new in 2.0** shortcut. Respect the startup preference when adding replay controls.
+- **`getTutorialSteps()`** chooses the desktop topics or the browser completion step at launch. Keep the browser free of actions that depend on a desktop bridge.
+- **`tutorialStore`** owns step navigation, branch history, completion and action listeners. Keep real edits and external actions optional.
+- **TutorialOverlay** uses `data-tutorial` markers to position the spotlight. **TutorialInfoBox** manages navigation, focus and optional React examples.
+- **`branches/McpExamples.tsx`** demonstrates MCP using local state. Keep the exercises independent of project data, the clipboard and active sharing. The explicit settings link can navigate after completion.
+- Run the [desktop scenarios](tests/electron/tutorial.spec.ts) and [web scenarios](tests/browser/local-editor.spec.ts) after changing onboarding.
 
 ---
 
@@ -550,7 +536,7 @@ Start here for deeper context:
 3. **`src/renderer/store/editorStore.ts`** — Core editing logic
 4. **`src/renderer/store/projectStore.ts`** — Project and theme management
 5. **`src/main/index.ts`** — All IPC handlers and main process logic
-6. **`src/main/aiService.ts`** — AI provider integration
+6. **`src/shared/editor/tools.ts`** — Local editor tool contracts
 7. **`src/renderer/utils/blockToHtml.ts`** + **`htmlToBlocks.ts`** — Serialisation layer
 8. **`src/preload/index.ts`** — The `window.api` bridge definition
 9. **`src/publish/types/index.ts`** — Publisher extension API types
@@ -606,7 +592,7 @@ Legacy JSON open and ordinary Save opt into `allowMissingLegacyAssets`, preservi
 
 Regression prevention: `.github/workflows/regression.yml` runs the complete Node 22 suite and TypeScript checks on Windows/Linux for code changes on main and pull requests. Release packaging also runs the complete Windows desktop suite and the portable Linux `npm run test:e2e:release` checks, covering asset filename round trips, legacy missing-file repair/conversion, widget controls, application themes, code editing, canvas layouts, and selection. Keep checks sequential and use one worker on memory-limited machines.
 
-Monaco 0.54 word-highlighter cancellation is handled by a scoped build/development transform in `scripts/monacoCancellation.ts`. Real errors remain reported, and rapid page switching is covered by desktop tests. No extra runtime dependency or background service is added.
+Monaco 0.54 word-highlighter cancellation is handled by a scoped build/development transform in `scripts/monacoCancellation.ts`. Real errors remain reported, and rapid page switching is covered by desktop tests. Both Vite configurations use `scripts/monacoSanitizer.ts` to load the installed DOMPurify dependency in place of the copy embedded in Monaco.
 
 Imported font filenames use raw paths at native mutation boundaries and current-session URLs in the renderer. Save encodes new font paths once; font deletion decodes only the current session, and export reads the original scoped URL while writing safe, distinct output filenames. Regression coverage includes font import/save/reopen/export/delete alongside media filename cases.
 
