@@ -154,34 +154,9 @@
     transition: color 0.15s, background 0.15s;
 }
 
-.css-manager-icon-btn.ai {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-accent, #1e66f5);
-    background: transparent;
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    font-size: 0.68rem;
-    font-weight: 600;
-    line-height: 1;
-    box-shadow: none;
-    outline: none;
-}
-
-.css-manager-icon-btn.ai svg {
-    display: block;
-}
-
 .css-manager-icon-btn:hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.1);
     color: var(--color-text-primary);
-}
-
-.css-manager-icon-btn.ai:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-accent, #1e66f5) 20%, transparent);
-    color: #fff;
 }
 
 .css-manager-icon-btn:disabled {
@@ -242,10 +217,6 @@
     overflow: hidden;
 }
 
-.css-manager-editor-body.has-review-panel {
-    overflow: visible;
-}
-
 .css-manager-no-selection {
     flex: 1;
     display: flex;
@@ -255,81 +226,3 @@
     font-size: 0.8rem;
     font-style: italic;
 }
-
-/* Context menu */
-.css-manager-context-menu {
-    position: fixed;
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
-    padding: 4px;
-    z-index: 1100;
-    min-width: 170px;
-}
-
-.css-manager-context-group-label {
-    padding: 6px 10px 4px;
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--color-text-secondary);
-}
-
-.css-manager-context-item {
-    width: 100%;
-    border: none;
-    background: transparent;
-    color: var(--color-text-primary);
-    text-align: left;
-    padding: 6px 10px;
-    font-size: 0.8rem;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-}
-
-.css-manager-context-item:hover {
-    background: var(--color-bg-hover);
-}
-
-.css-manager-context-item:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.css-manager-context-item:disabled:hover {
-    background: transparent;
-}
-
-.css-manager-context-item-ai {
-    color: var(--color-accent);
-    font-weight: 600;
-}
-
-.css-manager-context-item-ai:hover {
-    background: color-mix(in srgb, var(--color-accent) 14%, var(--color-bg-hover));
-}
-
-.css-manager-context-divider {
-    height: 1px;
-    margin: 4px 6px 2px;
-    background: var(--color-border);
-}
-
-.css-manager-context-note {
-    width: 100%;
-    border: none;
-    background: transparent;
-    color: var(--color-text-secondary);
-    text-align: left;
-    padding: 6px 10px 8px;
-    font-size: 0.72rem;
-    line-height: 1.4;
-    cursor: pointer;
-}
-
-.css-manager-context-note:hover {
-    color: var(--color-accent);
-}
-
