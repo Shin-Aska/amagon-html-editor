@@ -216,10 +216,6 @@
     overflow: hidden;
 }
 
-.event-editor-code-surface.has-review-panel {
-    overflow: visible;
-}
-
 .event-editor-footer {
     display: flex;
     justify-content: flex-end;
@@ -244,36 +240,9 @@
     background: rgba(255, 255, 255, 0.1);
 }
 
-.event-editor-btn.ai {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-right: auto;
-    color: var(--color-accent, #1e66f5);
-    border-color: color-mix(in srgb, var(--color-accent, #1e66f5) 45%, var(--border));
-    background: color-mix(in srgb, var(--color-accent, #1e66f5) 10%, transparent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent, #1e66f5) 12%, transparent);
-}
-
-.event-editor-btn.ai svg {
-    display: block;
-}
-
-.event-editor-btn.ai:hover {
-    background: color-mix(in srgb, var(--color-accent, #1e66f5) 18%, transparent);
-    color: var(--text);
-}
-
 .event-editor-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-}
-
-.event-editor-btn.ai:disabled {
-    color: var(--text-muted);
-    border-color: var(--border);
-    background: color-mix(in srgb, var(--surface, #1e1e2e) 86%, var(--border) 14%);
-    box-shadow: none;
 }
 
 .event-editor-btn.cancel {
@@ -295,19 +264,3 @@
 .event-editor-btn.save:hover {
     opacity: 0.9;
 }
-
-.event-editor-inline-link {
-    margin-right: auto;
-    border: none;
-    background: transparent;
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    text-align: left;
-    cursor: pointer;
-    padding: 0;
-}
-
-.event-editor-inline-link:hover {
-    color: var(--color-accent, #1e66f5);
-}
-
