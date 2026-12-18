@@ -4,7 +4,6 @@
 
 import packageJson from '../../../package.json'
 import {createDefaultTheme, type FontAsset} from '../store/types'
-import type {AiConfig, AiProvider} from '../store/aiStore'
 import {createWelcomeBlocks} from '../../shared/welcomeBlocks'
 import type {MediaDownloadId, ProjectProgress, RecentProjectId, ProjectSessionId} from '../../shared/projects/projectIpcContract'
 
@@ -55,15 +54,6 @@ function upsertMockAssets(newAssets: MockAsset[]): void {
     existing.forEach((a) => byPath.set(a.path, a));
     newAssets.forEach((a) => byPath.set(a.path, a));
     saveMockAssets(Array.from(byPath.values()))
-}
-
-let mockAiConfig: AiConfig = {
-    provider: 'openai',
-    model: 'gpt-5.4-mini',
-    apiKey: '',
-    ollamaUrl: 'http://localhost:11434',
-    dismissedMissingProviders: [],
-    removedProviders: []
 }
 
 const mockApi = {
@@ -664,20 +654,6 @@ const mockApi = {
                 secure: true,
                 credentials: [
                     {
-                        id: 'ai:openai',
-                        category: 'ai',
-                        categoryLabel: 'AI',
-                        label: 'OpenAI',
-                        source: 'ai',
-                        providerId: 'openai',
-                        provider: 'OpenAI',
-                        description: 'Credential for OpenAI in the AI Assistant.',
-                        fields: [{key: 'apiKey', label: 'API Key', sensitive: true}],
-                        values: {apiKey: ''},
-                        maskedKey: '',
-                        hasKey: false
-                    },
-                    {
                         id: 'multimedia:unsplash',
                         category: 'multimedia',
                         categoryLabel: 'Multimedia',
@@ -693,15 +669,6 @@ const mockApi = {
                     }
                 ],
                 definitions: [
-                    {
-                        id: 'ai:openai',
-                        category: 'ai',
-                        categoryLabel: 'AI',
-                        providerId: 'openai',
-                        label: 'OpenAI',
-                        description: 'Credential for OpenAI in the AI Assistant.',
-                        fields: [{key: 'apiKey', label: 'API Key', sensitive: true}]
-                    },
                     {
                         id: 'multimedia:unsplash',
                         category: 'multimedia',
@@ -751,109 +718,6 @@ const mockApi = {
             } catch (err: any) {
                 return {success: false, error: String(err)}
             }
-        }
-    },
-
-    ai: {
-        chat: async (_data: {
-            messages: { role: string; content: string }[]
-            blockRegistry?: string
-            config?: any
-            themeContext?: { projectTheme?: unknown; uiTheme?: 'light' | 'dark' }
-        }): Promise<IpcResult & { content?: string }> => {
-            // Simulated AI response in browser mode
-            return {
-                success: true,
-                content: 'This is a simulated AI response. To use real AI, run the app in Electron mode and configure your API key in the AI settings.'
-            }
-        },
-
-        checkCliAvailability: async (): Promise<any> => {
-            return {
-                success: true,
-                availability: {
-                    'codex-cli': {available: false},
-                    'github-cli': {available: false},
-                    'junie-cli': {available: false},
-                    opencode: {available: false, serviceRunning: false}
-                }
-            }
-        },
-
-        getConfig: async (): Promise<any> => {
-            return {
-                success: true,
-                config: {...mockAiConfig}
-            }
-        },
-
-        setConfig: async (config: Partial<AiConfig>): Promise<IpcResult & {config?: AiConfig}> => {
-            mockAiConfig = {
-                ...mockAiConfig,
-                ...config,
-                apiKey: '',
-                removedProviders: config.provider === undefined
-                    ? (config.removedProviders ?? mockAiConfig.removedProviders)
-                    : (config.removedProviders ?? mockAiConfig.removedProviders).filter((provider) => provider !== config.provider)
-            }
-            return {success: true, config: {...mockAiConfig}}
-        },
-
-        removeProvider: async (provider: AiProvider): Promise<IpcResult & {config?: AiConfig}> => {
-            const activeProviderRemoved = mockAiConfig.provider === provider;
-            mockAiConfig = {
-                ...mockAiConfig,
-                provider: activeProviderRemoved ? 'openai' : mockAiConfig.provider,
-                model: activeProviderRemoved ? 'gpt-5.4-mini' : mockAiConfig.model,
-                apiKey: activeProviderRemoved ? '' : mockAiConfig.apiKey,
-                dismissedMissingProviders: mockAiConfig.dismissedMissingProviders.filter((item) => item !== provider),
-                removedProviders: [...new Set([...mockAiConfig.removedProviders, provider])]
-            }
-            return {success: true, config: {...mockAiConfig}}
-        },
-
-        getModels: async (): Promise<any> => {
-            return {
-                success: true,
-                models: {
-                    openai: ['gpt-5.4-mini', 'gpt-5.4', 'gpt-4.1'],
-                    anthropic: ['claude-sonnet-4-20250514', 'claude-3-7-sonnet-20250219', 'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-opus-20240229'],
-                    google: ['gemini-2.5-flash-preview-05-20', 'gemini-2.5-pro-preview-05-06', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-pro', 'gemini-1.5-flash'],
-                    ollama: ['llama3.3', 'deepseek-r1', 'qwen3', 'mistral', 'phi4', 'gemma3'],
-                    mistral: ['mistral-large-latest', 'mistral-medium-latest', 'mistral-small-latest', 'codestral-latest', 'mistral-nemo'],
-                    'codex-cli': [],
-                    'github-cli': ['default'],
-                    'junie-cli': ['default', 'claude-opus-4-6', 'claude-opus-4-7', 'claude-sonnet-4-6', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-3.1-pro-preview', 'gemini-flash', 'gemini-pro', 'gpt', 'gpt-5-2025-08-07', 'gpt-5.2-2025-12-11', 'gpt-5.3-codex', 'gpt-5.4', 'gpt-codex', 'grok', 'grok-4-1-fast-reasoning', 'opus', 'sonnet'],
-                    opencode: ['opencode/gpt-5.2', 'opencode/gpt-5.1', 'opencode/gpt-5', 'opencode/claude-sonnet-4-6', 'opencode/claude-opus-4-6', 'opencode/gemini-3-flash', 'opencode/kimi-k2.5']
-                }
-            }
-        },
-
-        fetchModelsForProvider: async (data: {
-            provider: string;
-            apiKey: string;
-            ollamaUrl?: string
-        }): Promise<any> => {
-            // Simulate a brief network delay
-            await new Promise((r) => setTimeout(r, 600));
-            const fallback: Record<string, string[]> = {
-                openai: ['gpt-5.4-mini', 'gpt-5.4', 'gpt-4.1'],
-                anthropic: ['claude-sonnet-4-20250514', 'claude-3-7-sonnet-20250219', 'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-opus-20240229'],
-                google: ['gemini-2.5-flash-preview-05-20', 'gemini-2.5-pro-preview-05-06', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-pro', 'gemini-1.5-flash'],
-                ollama: ['llama3.3', 'deepseek-r1', 'qwen3', 'mistral', 'phi4', 'gemma3'],
-                mistral: ['mistral-large-latest', 'mistral-medium-latest', 'mistral-small-latest', 'codestral-latest', 'mistral-nemo'],
-                'codex-cli': ['gpt-5.4', 'gpt-5.4-mini', 'gpt-5.3-codex', 'gpt-5.2'],
-                'github-cli': ['default'],
-                'junie-cli': ['default', 'claude-opus-4-6', 'claude-opus-4-7', 'claude-sonnet-4-6', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-3.1-pro-preview', 'gemini-flash', 'gemini-pro', 'gpt', 'gpt-5-2025-08-07', 'gpt-5.2-2025-12-11', 'gpt-5.3-codex', 'gpt-5.4', 'gpt-codex', 'grok', 'grok-4-1-fast-reasoning', 'opus', 'sonnet'],
-                opencode: ['opencode/gpt-5.2', 'opencode/gpt-5.1', 'opencode/gpt-5', 'opencode/claude-sonnet-4-6', 'opencode/claude-opus-4-6', 'opencode/gemini-3-flash', 'opencode/kimi-k2.5']
-            };
-            if (data.provider.endsWith('-cli') || data.provider === 'opencode') {
-                return {success: true, models: fallback[data.provider] || []}
-            }
-            if (!data.apiKey && data.provider !== 'ollama') {
-                return {success: true, models: []}
-            }
-            return {success: true, models: fallback[data.provider] || []}
         }
     },
 
