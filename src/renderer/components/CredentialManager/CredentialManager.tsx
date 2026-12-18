@@ -7,19 +7,16 @@ import {
     KeyRound,
     ShieldAlert,
     ShieldCheck,
-    Sparkles,
     Trash2,
     X
 } from 'lucide-react'
 import {getApi} from '../../utils/api'
-import {dispatchAiAvailabilityChanged} from '../../hooks/useAiAvailability'
 import {openGlobalSettings} from '../../utils/settingsNavigation'
-import {useAppSettingsStore} from '../../store/appSettingsStore'
 import './CredentialManager.css'
 
 interface Credential {
     id: string
-    category: 'ai' | 'multimedia' | 'publisher'
+    category: 'multimedia' | 'publisher'
     categoryLabel: string
     label: string
     source: string
@@ -43,12 +40,6 @@ export default function CredentialManager({open, onClose}: CredentialManagerProp
     const [loading, setLoading] = useState(false);
     const [showSecurityInfo, setShowSecurityInfo] = useState(false);
     const popoverRef = useRef<HTMLDivElement>(null);
-    const enableDangerousFeatures = useAppSettingsStore((s) => s.enableDangerousFeatures);
-
-    const DANGEROUS_CRED_IDS = ['ai:junie-cli'];
-    const visibleCredentials = enableDangerousFeatures
-        ? credentials
-        : credentials.filter((c) => !DANGEROUS_CRED_IDS.includes(c.id));
 
     const fetchCredentials = useCallback(async () => {
         setLoading(true);
@@ -101,7 +92,6 @@ export default function CredentialManager({open, onClose}: CredentialManagerProp
             const api = getApi();
             const result = await api.app.deleteCredential(id);
             if (result.success) {
-                dispatchAiAvailabilityChanged();
                 await fetchCredentials()
             }
         } catch {
@@ -113,8 +103,6 @@ export default function CredentialManager({open, onClose}: CredentialManagerProp
 
     const sourceIcon = (source: string) => {
         switch (source) {
-            case 'ai':
-                return <Sparkles size={14}/>;
             case 'multimedia':
                 return <ImageIcon size={14}/>;
             case 'publisher':
@@ -209,15 +197,15 @@ export default function CredentialManager({open, onClose}: CredentialManagerProp
             )}
 
             <div className="cred-manager-list">
-                {loading && visibleCredentials.length === 0 && (
+                {loading && credentials.length === 0 && (
                     <div className="cred-manager-empty">Loading...</div>
                 )}
 
-                {!loading && visibleCredentials.length === 0 && (
+                {!loading && credentials.length === 0 && (
                     <div className="cred-manager-empty">No credentials configured.</div>
                 )}
 
-                {visibleCredentials.map((cred) => (
+                {credentials.map((cred) => (
                     <div key={cred.id} className="cred-item">
                         <div className={`cred-item-icon ${cred.source}`}>
                             {sourceIcon(cred.source)}
