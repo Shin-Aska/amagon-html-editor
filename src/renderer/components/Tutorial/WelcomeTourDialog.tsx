@@ -1,66 +1,61 @@
-import {useEffect} from 'react'
-import {Compass, X} from 'lucide-react'
-import './WelcomeTourDialog.css'
+import { useLayoutEffect, useRef } from "react";
+import { ArrowRight, Cable, Compass, X } from "lucide-react";
+import "./WelcomeTourDialog.css";
 
 interface WelcomeTourDialogProps {
-    open: boolean
-    onStartTour: () => void
-    onSkipForNow: () => void
-    onDontShowAgain: () => void
+  open: boolean;
+  onStartTour: () => void;
+  onStartMcpTour?: () => void;
+  onSkipForNow: () => void;
+  onDontShowAgain: () => void;
 }
 
 export default function WelcomeTourDialog({
-                                              open,
-                                              onStartTour,
-                                              onSkipForNow,
-                                              onDontShowAgain
-                                          }: WelcomeTourDialogProps): JSX.Element | null {
-    useEffect(() => {
-        if (!open) return;
+  open, onStartTour, onStartMcpTour, onSkipForNow, onDontShowAgain,
+}: WelcomeTourDialogProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const firstChoice = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    firstChoice.current?.focus();
+    return () => dialog.close();
+  }, [open]);
 
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                onSkipForNow()
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [open, onSkipForNow]);
-
-    if (!open) return null;
-
-    return (
-        <div className="welcome-tour-overlay" onClick={onSkipForNow}>
-            <div className="welcome-tour-dialog" onClick={(e) => e.stopPropagation()}>
-                <button
-                    className="welcome-tour-close"
-                    aria-label="Skip tutorial for now"
-                    onClick={onSkipForNow}
-                >
-                    <X size={16}/>
-                </button>
-
-                <div className="welcome-tour-header">
-                    <div className="welcome-tour-icon" aria-hidden="true">
-                        <Compass size={22}/>
-                    </div>
-                    <h2>Welcome to Amagon!</h2>
-                    <p>Would you like a quick tour?</p>
-                </div>
-
-                <div className="welcome-tour-actions">
-                    <button className="welcome-tour-btn welcome-tour-btn-primary" onClick={onStartTour}>
-                        Yes, show me around
-                    </button>
-                    <button className="welcome-tour-btn welcome-tour-btn-secondary" onClick={onSkipForNow}>
-                        Skip for now
-                    </button>
-                    <button className="welcome-tour-btn welcome-tour-btn-ghost" onClick={onDontShowAgain}>
-                        Don&apos;t show again
-                    </button>
-                </div>
-            </div>
-        </div>
-    )
+  if (!open) return null;
+  return (
+    <dialog ref={ref} className="welcome-tour-dialog" aria-labelledby="welcome-tour-title"
+      onKeyDown={event => event.stopPropagation()}
+      onCancel={event => { event.preventDefault(); onSkipForNow(); }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onSkipForNow();
+      }}>
+      <button type="button" className="welcome-tour-close" aria-label="Close welcome" onClick={onSkipForNow}>
+        <X size={17} aria-hidden="true" />
+      </button>
+      <h2 id="welcome-tour-title">Welcome to Amagon 2.0</h2>
+      <p>{onStartMcpTour ? "Choose a tour or jump straight into your project." : "Take a quick tour or jump straight into your project."}</p>
+      <div className="welcome-tour-options">
+        <button type="button" ref={firstChoice} onClick={onStartTour} aria-label="Explore the editor">
+          <Compass aria-hidden="true" />
+          <span><strong>Explore the editor</strong>Work with widgets, preview layouts, save and export your site.</span>
+          <ArrowRight aria-hidden="true" />
+        </button>
+        {onStartMcpTour && (
+          <button type="button" onClick={onStartMcpTour} aria-label="What’s new in 2.0">
+            <Cable aria-hidden="true" />
+            <span><strong>What’s new in 2.0</strong>Try MCP browser tests, page editing and shared components on a sample site.</span>
+            <ArrowRight aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <div className="welcome-tour-actions">
+        <button type="button" onClick={onDontShowAgain}>Don’t show again</button>
+        <button type="button" onClick={onSkipForNow}>Skip for now</button>
+      </div>
+    </dialog>
+  );
 }
