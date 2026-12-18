@@ -5,11 +5,9 @@ import {LibraryPreview} from './LibraryPreview'
 import {LibraryPreviewCacheProvider} from './LibraryPreviewCacheProvider'
 import {WidgetCategory} from './WidgetCategory'
 import {useAppSettingsStore} from '../../store/appSettingsStore'
-import {useEditorStore} from '../../store/editorStore'
 import {useProjectStore} from '../../store/projectStore'
 import {type BlockDefinition, componentRegistry} from '../../registry/ComponentRegistry'
 import BlockTree from '../BlockTree/BlockTree'
-import AiAssistant from '../AiAssistant/AiAssistant'
 import {type MouseEvent, useMemo, useRef, useState} from 'react'
 import ContextMenu from '../ContextMenu/ContextMenu'
 import {useToastStore} from '../../store/toastStore'
@@ -27,7 +25,7 @@ function SidebarContent(): JSX.Element {
     const userBlocks = useProjectStore((s) => s.userBlocks);
     const removeUserBlock = useProjectStore((s) => s.removeUserBlock);
     const showToast = useToastStore((s) => s.showToast);
-    const [activeTab, setActiveTab] = useState<'widgets' | 'layers' | 'pages' | 'ai'>('widgets');
+    const [activeTab, setActiveTab] = useState<'widgets' | 'layers' | 'pages'>('widgets');
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number; widget: BlockDefinition } | null>(null);
     const [widgetSearch, setWidgetSearch] = useState('');
 
@@ -147,13 +145,6 @@ function SidebarContent(): JSX.Element {
     const closeContextMenu = () => setContextMenu(null);
 
     // ── Page/Folder handlers ──────────────────────────────────────────────
-
-    const handleSwitchPage = (pageId: string) => {
-        if (currentPageId && currentPageId !== pageId) {
-            updatePage(currentPageId, {blocks: useEditorStore.getState().blocks})
-        }
-        setCurrentPage(pageId)
-    };
 
     const handlePageContextMenu = (e: MouseEvent, pageId: string) => {
         e.preventDefault();
@@ -449,7 +440,7 @@ function SidebarContent(): JSX.Element {
                 key={page.id}
                 className={`page-item ${page.id === currentPageId ? 'active' : ''} ${indented ? 'indented' : ''} ${dropClass} ${isDragging ? 'dragging' : ''}`}
                 data-tutorial="page-list-item"
-                onClick={() => handleSwitchPage(page.id)}
+                onClick={() => setCurrentPage(page.id)}
                 onContextMenu={(e) => handlePageContextMenu(e, page.id)}
                 draggable
                 onDragStart={(e) => handlePageDragStart(e, page.id)}
@@ -566,13 +557,6 @@ function SidebarContent(): JSX.Element {
                     data-tutorial="sidebar-tab-layers"
                 >
                     Layers
-                </button>
-                <button type="button"
-                    className={`sidebar-tab ${activeTab === 'ai' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('ai')}
-                    data-tutorial="sidebar-tab-ai"
-                >
-                    AI
                 </button>
             </div>
             <div className="sidebar-content" style={{display: 'flex', flexDirection: 'column'}}>
@@ -723,7 +707,6 @@ function SidebarContent(): JSX.Element {
                     </>
                 )}
                 {activeTab === 'layers' && <BlockTree/>}
-                {activeTab === 'ai' && <AiAssistant/>}
             </div>
 
             {/* Widget context menu (custom blocks) */}
@@ -792,7 +775,7 @@ function SidebarContent(): JSX.Element {
                                 {
                                     label: 'Open',
                                     action: () => {
-                                        if (pageContextMenu.pageId) handleSwitchPage(pageContextMenu.pageId)
+                                        if (pageContextMenu.pageId) setCurrentPage(pageContextMenu.pageId)
                                     }
                                 },
                                 {
