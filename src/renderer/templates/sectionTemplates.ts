@@ -264,7 +264,7 @@ function createFooterFourColSectionBlocks(): Block[] {
                     ], {classes: ['col-lg-4']}),
                     columnBlock([
                         headingBlock('Product', {level: 5, classes: ['mb-3']}),
-                        listBlock(['Templates', 'Themes', 'Export', 'AI Assistant'], {classes: ['list-unstyled', 'mb-0'], listStyle: 'none'})
+                        listBlock(['Templates', 'Themes', 'Export', 'MCP Server'], {classes: ['list-unstyled', 'mb-0'], listStyle: 'none'})
                     ], {classes: ['col-6', 'col-lg-2']}),
                     columnBlock([
                         headingBlock('Company', {level: 5, classes: ['mb-3']}),
