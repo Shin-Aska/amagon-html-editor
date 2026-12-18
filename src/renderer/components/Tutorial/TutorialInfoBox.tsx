@@ -32,7 +32,7 @@ export default function TutorialInfoBox({
     const isFirstStep = currentIndex === 0;
     const isLastStep = currentIndex === totalSteps - 1;
     const isCompletion = step.id === 'completion';
-    const isBranchChoice = step.id === 'branch-choice';
+    const isBranchChoice = !!step.choices?.length;
     const dialogRef = useRef<HTMLDivElement | null>(null);
     const primaryActionRef = useRef<HTMLButtonElement | null>(null);
     const loadBranchSteps = useTutorialStore((state) => state.loadBranchSteps);
@@ -41,8 +41,11 @@ export default function TutorialInfoBox({
     const branchStartIndex = useTutorialStore((state) => state.branchStartIndex);
     const branchStepCount = useTutorialStore((state) => state.branchStepCount);
 
-    const isInBranch = branchStartIndex !== null && currentIndex > branchStartIndex;
-    const branchPosition = isInBranch ? currentIndex - branchStartIndex : 0;
+    const isInBranch = branchStartIndex !== null && currentIndex > branchStartIndex &&
+        currentIndex <= branchStartIndex + branchStepCount;
+    const position = isInBranch ? currentIndex - branchStartIndex : currentIndex + 1;
+    const total = isInBranch ? branchStepCount : totalSteps;
+    const isExample = !!step.example;
 
     const handleChoiceSelect = (choice: TutorialChoice) => {
         onChoiceSelect?.(choice);
@@ -56,9 +59,18 @@ export default function TutorialInfoBox({
     };
 
     useEffect(() => {
-        const focusTarget = primaryActionRef.current ?? dialogRef.current?.querySelector<HTMLElement>('[data-tutorial-focus="true"]') ?? dialogRef.current;
-        focusTarget?.focus?.()
-    }, [step.id]);
+        // On steps that require a real click, make the highlighted control
+        // reachable with Enter. A disabled Next button cannot receive focus.
+        const target = nextDisabled && step.target ? document.querySelector<HTMLElement>(step.target) : null;
+        if (target instanceof HTMLButtonElement && !target.disabled) {
+            target.focus();
+            return
+        }
+        const firstChoice = dialogRef.current?.querySelector<HTMLElement>('.tutorial-choice-card');
+        const primary = primaryActionRef.current;
+        const focusTarget = primary && !primary.disabled ? primary : firstChoice ?? dialogRef.current;
+        focusTarget?.focus()
+    }, [step, nextDisabled]);
 
     const getFocusableElements = () => {
         const root = dialogRef.current;
@@ -73,6 +85,7 @@ export default function TutorialInfoBox({
     const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (event.key === 'Escape') {
             event.preventDefault();
+            event.stopPropagation();
             onSkip();
             return
         }
@@ -105,9 +118,10 @@ export default function TutorialInfoBox({
                 infoBoxRef?.(element)
             }}
             className="tutorial-info-box"
+            data-example={isExample || undefined}
+            data-choices={isBranchChoice || undefined}
             role="dialog"
-            aria-modal="true"
-            aria-label="Editor tutorial"
+            aria-modal={!step.target}
             aria-labelledby={`tutorial-step-title-${step.id}`}
             aria-describedby={`tutorial-step-body-${step.id}`}
             style={style}
@@ -115,7 +129,7 @@ export default function TutorialInfoBox({
             onKeyDown={handleKeyDown}
         >
       <span className="tutorial-sr-only" aria-live="polite" aria-atomic="true">
-        Step {currentIndex + 1} of {totalSteps}. {step.title}
+        Step {position} of {total}. {step.title}
       </span>
             {isCompletion && (
                 <div className="tutorial-confetti" aria-hidden="true">
@@ -130,9 +144,18 @@ export default function TutorialInfoBox({
                 </button>
             )}
 
-            <h3 id={`tutorial-step-title-${step.id}`} className="tutorial-title">{step.title}</h3>
-            <p id={`tutorial-step-body-${step.id}`} className="tutorial-body"
-               dangerouslySetInnerHTML={{__html: step.body}}/>
+            {isExample && (
+                <div className="tour-example-header" aria-hidden="true">
+                    <span>Amagon 2.0 · MCP tour</span>
+                    <span>{position} of {total}</span>
+                </div>
+            )}
+            <div className="tutorial-lesson-content">
+                <h3 id={`tutorial-step-title-${step.id}`} className="tutorial-title">{step.title}</h3>
+                <p id={`tutorial-step-body-${step.id}`} className="tutorial-body"
+                   dangerouslySetInnerHTML={{__html: step.body}}/>
+                {step.example}
+            </div>
 
             {isBranchChoice && step.choices ? (
                 <div className="tutorial-choices" role="group" aria-label="Choose a tutorial path">
@@ -154,20 +177,20 @@ export default function TutorialInfoBox({
                         className="tutorial-choice-decline"
                         onClick={handleDecline}
                     >
-                        No thanks, I'll explore on my own
+                        Finish tutorial
                     </button>
                 </div>
             ) : (
                 <>
-                    <div className="tutorial-progress-row">
+                    {!isExample && <div className="tutorial-progress-row">
             <span className="tutorial-step-counter">
               {isInBranch
-                  ? `${branchPosition} of ${branchStepCount}${branchLabel ? ` — ${branchLabel}` : ''}`
+                  ? `${position} of ${total}${branchLabel ? ` — ${branchLabel}` : ''}`
                   : `${currentIndex + 1} of ${totalSteps}`}
             </span>
                         <div className="tutorial-progress-dots" aria-hidden="true">
-                            {Array.from({length: isInBranch ? branchStepCount : totalSteps}).map((_, index) => {
-                                const activeIndex = isInBranch ? branchPosition - 1 : currentIndex;
+                            {Array.from({length: total}).map((_, index) => {
+                                const activeIndex = position - 1;
                                 return (
                                     <span
                                         key={`${step.id}-dot-${index}`}
@@ -178,7 +201,7 @@ export default function TutorialInfoBox({
                                 )
                             })}
                         </div>
-                    </div>
+                    </div>}
 
                     <div className="tutorial-actions">
                         <button type="button" className="tutorial-btn tutorial-btn-secondary" onClick={onBack}
@@ -193,15 +216,14 @@ export default function TutorialInfoBox({
                                 onClick={onNext}
                                 disabled={nextDisabled}
                                 ref={primaryActionRef}
-                                data-tutorial-focus="true"
                             >
-                                {isLastStep ? 'Explore on your own' : 'Next'}
+                                {isLastStep ? 'Finish' : step.optionalAction ? 'Skip step' : 'Next'}
                                 <ChevronRight size={14}/>
                             </button>
                         )}
-                        {!step.hideSkip && (
+                        {!step.hideSkip && !isExample && !step.optionalAction && (
                             <button type="button" className="tutorial-btn tutorial-btn-ghost" onClick={onSkip}>
-                                Skip
+                                Skip tour
                             </button>
                         )}
                     </div>
