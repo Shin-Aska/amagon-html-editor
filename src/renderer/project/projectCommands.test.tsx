@@ -241,6 +241,23 @@ describe("project commands", () => {
     expect((await test.commands.inspectConversion()).ok).toBe(true);
   });
 
+  it("prompts once when saving a legacy project on close and closes the converted session", async () => {
+    const chooseDirtyTransition = vi.fn(async () => "save" as const);
+    const prepareLegacyConversion = vi.fn(async () => true);
+    const test = harness(project(), {chooseDirtyTransition, prepareLegacyConversion});
+    test.load.mockResolvedValueOnce({success: true, session: {...session(project()), kind: "legacy-json"}});
+    await test.commands.openProject();
+    test.edits();
+    const sessionId = parseProjectSessionId("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
+    test.save.mockResolvedValueOnce({success: true, session: {...session(project(), 1), sessionId}});
+    expect(await test.commands.close()).toEqual({ok: true, value: undefined});
+    expect(chooseDirtyTransition).toHaveBeenCalledOnce();
+    expect(prepareLegacyConversion).toHaveBeenCalledOnce();
+    expect(test.save).toHaveBeenCalledOnce();
+    expect(test.close).toHaveBeenCalledWith(expect.objectContaining({expectedSessionId: sessionId, dirtyChoice: "discard"}));
+    expect(test.commands.state.session).toBeNull();
+  });
+
   it("keeps the project open when closing with Save cancels conversion", async () => {
     const test = harness(project(), {prepareLegacyConversion: async () => false});
     test.load.mockResolvedValueOnce({success: true, session: {...session(project()), kind: "legacy-json"}});
