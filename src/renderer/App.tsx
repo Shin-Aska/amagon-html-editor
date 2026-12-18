@@ -1,3 +1,5 @@
+import {useUnsavedChangesPrompt} from "./project/unsavedChangesPrompt";
+import UnsavedChangesDialog from "./components/UnsavedChangesDialog/UnsavedChangesDialog";
 import {useLegacyConversionPrompt} from "./project/legacyConversionPrompt";
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {Group as PanelGroup, Panel, Separator as PanelResizeHandle, useGroupRef} from 'react-resizable-panels'
@@ -22,24 +24,24 @@ import Toast from './components/Toast/Toast'
 import BlockIcon from './components/BlockIcon/BlockIcon'
 import {useEditorStore} from './store/editorStore'
 import {useProjectStore} from './store/projectStore'
-import {useAiStore} from './store/aiStore'
+import {McpConnection} from './components/Mcp/McpConnection'
 import {useToastStore} from './store/toastStore'
 import {useAppSettingsStore} from './store/appSettingsStore'
 import {useTutorialStore} from './store/tutorialStore'
 import {useKeyboardShortcuts} from './hooks/useKeyboardShortcuts'
 import type {Block} from './store/types'
 import {createBlock} from './store/types'
-import {buildDefaultBlockProps, componentRegistry} from './registry/ComponentRegistry'
-import WelcomeStartupGate from './components/WelcomeScreen/WelcomeStartupGate'
+import {createRegisteredBlock} from './editor/registeredBlock'
+import WelcomeScreen from './components/WelcomeScreen/WelcomeScreen'
 import {getApi} from './utils/api'
 import {projectCommands, useProjectCommandState} from './project/projectCommands'
 import KeyboardShortcutsHelp from './components/KeyboardShortcutsHelp/KeyboardShortcutsHelp'
 import WelcomeTourDialog from './components/Tutorial/WelcomeTourDialog'
 import TutorialOverlay from './components/Tutorial/TutorialOverlay'
-import {tutorialSteps} from './components/Tutorial/tutorialSteps'
+import {getTutorialSteps} from './components/Tutorial/tutorialSteps'
+import {mcpSteps} from './components/Tutorial/branches/mcpTutorial'
 import {OPEN_KEYBOARD_SHORTCUTS_EVENT} from './constants/tutorialEvents'
 import {getTemplateByWidgetType, isTemplateWidgetType} from './templates/templateWidgets'
-import MissingAiProviderNotice from './components/AiAssistant/MissingAiProviderNotice'
 
 // Lazy load heavy components for performance
 const LegacyProjectDialog = lazy(() => import("./components/LegacyProjectDialog/LegacyProjectDialog"));
@@ -95,48 +97,17 @@ function App(): JSX.Element {
     const setEditorLayout = useEditorStore((s) => s.setEditorLayout);
     const userBlocks = useProjectStore((s) => s.userBlocks);
     const isProjectLoaded = useProjectStore((s) => s.isProjectLoaded);
-    const aiInitializing = useAiStore((state) => !state.configLoaded || !state.modelsLoaded);
-    const welcomeInitializing = !isProjectLoaded && aiInitializing;
-    const currentPageId = useProjectStore((s) => s.currentPageId);
     const settingsLoaded = useAppSettingsStore((s) => s.loaded);
     const tutorialEnabled = useAppSettingsStore((s) => s.tutorialEnabled);
     const tutorialCompleted = useAppSettingsStore((s) => s.tutorialCompleted);
-    const setTutorialEnabled = useAppSettingsStore((s) => s.setTutorialEnabled);
-    const setTutorialCompleted = useAppSettingsStore((s) => s.setTutorialCompleted);
+    const saveSettings = useAppSettingsStore((s) => s.saveSettings);
     const startTutorial = useTutorialStore((s) => s.startTutorial);
     const isTutorialActive = useTutorialStore((s) => s.isActive);
     const syncTutorialEnabled = useTutorialStore((s) => s.setTutorialEnabled);
     const syncTutorialCompleted = useTutorialStore((s) => s.setTutorialCompleted);
 
-    const prevPageIdRef = useRef<string | null>(null);
     const prevProjectLoadedRef = useRef(false);
     const shouldEvaluateWelcomeRef = useRef(true);
-
-    useEffect(() => {
-        if (!isProjectLoaded) {
-            prevPageIdRef.current = null;
-            return
-        }
-
-        const projectState = useProjectStore.getState();
-        const nextPageId = projectState.currentPageId;
-        if (!nextPageId) return;
-
-        const prevPageId = prevPageIdRef.current;
-        if (prevPageId && prevPageId !== nextPageId) {
-            const prevExists = projectState.pages.some((p) => p.id === prevPageId);
-            if (prevExists) {
-                projectState.updatePage(prevPageId, {blocks: useEditorStore.getState().blocks})
-            }
-        }
-
-        const nextPage = projectState.pages.find((p) => p.id === nextPageId);
-        if (nextPage) {
-            useEditorStore.getState().loadPageBlocks(nextPage.blocks)
-        }
-
-        prevPageIdRef.current = nextPageId
-    }, [currentPageId, isProjectLoaded]);
 
     useEffect(() => {
         syncTutorialEnabled(tutorialEnabled)
@@ -149,6 +120,7 @@ function App(): JSX.Element {
     useEffect(() => {
         if (!isProjectLoaded) {
             shouldEvaluateWelcomeRef.current = true;
+            if (prevProjectLoadedRef.current) useTutorialStore.getState().skipTutorial();
             setShowWelcomeTour(false)
         } else if (!prevProjectLoadedRef.current && isProjectLoaded) {
             shouldEvaluateWelcomeRef.current = true
@@ -168,7 +140,7 @@ function App(): JSX.Element {
 
     const handleStartWelcomeTour = useCallback(() => {
         setShowWelcomeTour(false);
-        startTutorial(tutorialSteps)
+        startTutorial(getTutorialSteps())
     }, [startTutorial]);
 
     const handleSkipWelcomeTour = useCallback(() => {
@@ -176,10 +148,9 @@ function App(): JSX.Element {
     }, []);
 
     const handleDontShowTourAgain = useCallback(() => {
-        setTutorialCompleted(true);
-        setTutorialEnabled(false);
+        void saveSettings({tutorialEnabled: false, tutorialCompleted: true});
         setShowWelcomeTour(false)
-    }, [setTutorialCompleted, setTutorialEnabled]);
+    }, [saveSettings]);
 
     // Sync menu state with the main process based on project load status
     useEffect(() => {
@@ -223,9 +194,8 @@ function App(): JSX.Element {
 
     // Handlers for keyboard shortcuts - direct API calls
     const handleNewProject = useCallback(() => {
-        if (welcomeInitializing) return
         setShowNewProject(true)
-    }, [welcomeInitializing]);
+    }, []);
 
     const ensureBackendReadyAndFlushEdits = useCallback(async (): Promise<boolean> => {
         const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
@@ -258,9 +228,8 @@ function App(): JSX.Element {
     }, [ensureBackendReadyAndFlushEdits]);
 
     const handleLoad = useCallback(async () => {
-        if (welcomeInitializing) return
         await projectCommands.openProject()
-    }, [welcomeInitializing]);
+    }, []);
 
     const handleExport = useCallback(() => {
         setShowExport(true)
@@ -316,35 +285,38 @@ function App(): JSX.Element {
     // Command palette keyboard handler
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (welcomeInitializing) return
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            if (!e.ctrlKey && !e.metaKey) return;
+            if (useTutorialStore.getState().isActive || document.querySelector('dialog[open]')) return;
+            if (e.key.toLowerCase() === 'k') {
                 e.preventDefault();
                 setCommandPaletteOpen(prev => !prev)
             }
             // Keyboard shortcuts help: Ctrl+?
-            if ((e.ctrlKey || e.metaKey) && e.key === '?') {
+            if (e.key === '?') {
                 e.preventDefault();
                 setShowKeyboardShortcuts(prev => !prev)
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [welcomeInitializing]);
+    }, []);
 
     useEffect(() => {
         const handleOpenKeyboardShortcuts = () => {
-            if (welcomeInitializing) return
             setShowKeyboardShortcuts(true)
         };
 
         window.addEventListener(OPEN_KEYBOARD_SHORTCUTS_EVENT, handleOpenKeyboardShortcuts);
         return () => window.removeEventListener(OPEN_KEYBOARD_SHORTCUTS_EVENT, handleOpenKeyboardShortcuts)
-    }, [welcomeInitializing]);
+    }, []);
 
     // Electron menu action listener
     useEffect(() => {
         return api.menu.onAction((action: string) => {
-            if (welcomeInitializing) return
+            if (useUnsavedChangesPrompt.getState().prompt) return;
+            // Native menu accelerators can bypass the renderer’s shortcut handler.
+            // Closing still goes through the ordinary save/discard/cancel prompt.
+            if (action !== 'close-project' && document.querySelector('.welcome-tour-dialog, .tutorial-info-box[aria-modal="true"]')) return;
             switch (action) {
                 case 'new-project':
                     handleNewProject();
@@ -402,7 +374,7 @@ function App(): JSX.Element {
                     break
             }
         })
-    }, [api, handleNewProject, handleLoad, handleSave, handleSaveAs, handleExport, handleToggleSidebar, handleToggleInspector, handleToggleCodeEditor, welcomeInitializing]);
+    }, [api, handleNewProject, handleLoad, handleSave, handleSaveAs, handleExport, handleToggleSidebar, handleToggleInspector, handleToggleCodeEditor]);
 
     const [activeWidget, setActiveWidget] = useState<{
         widgetType: string;
@@ -425,21 +397,6 @@ function App(): JSX.Element {
             return null
         };
         return walk(tree, null)
-    }, []);
-
-    // Helper to recursively create blocks from a definition (e.g. for defaultChildren)
-    const createBlockFromDef = useCallback((def: any): Block => {
-        const block = createBlock(def.type, {
-            props: {...def.props},
-            classes: def.classes ? [...def.classes] : [],
-            styles: {...def.styles}
-        });
-
-        if (def.children && Array.isArray(def.children)) {
-            block.children = def.children.map((child: any) => createBlockFromDef(child))
-        }
-
-        return block
     }, []);
 
     // Helper to deep clone a block and regenerate IDs
@@ -513,21 +470,8 @@ function App(): JSX.Element {
             return cloneBlockWithNewIds(userBlock.content)
         }
 
-        const def = componentRegistry.get(widgetType);
-        if (!def) return null;
-
-        const block = createBlock(def.type, {
-            props: buildDefaultBlockProps(def),
-            classes: def.defaultClasses ? [...def.defaultClasses] : [],
-            styles: {...def.defaultStyles}
-        });
-
-        if (def.defaultChildren && Array.isArray(def.defaultChildren)) {
-            block.children = def.defaultChildren.map((child) => createBlockFromDef(child))
-        }
-
-        return block
-    }, [cloneBlocksWithFreshIds, createBlockFromDef, cloneBlockWithNewIds, userBlocks]);
+        return createRegisteredBlock(widgetType)
+    }, [cloneBlocksWithFreshIds, cloneBlockWithNewIds, userBlocks]);
 
     const onDragStart = useCallback((event: DragStartEvent) => {
         if (isTypingCode) return;
@@ -610,7 +554,7 @@ function App(): JSX.Element {
 
     const renderEditorContent = () => {
         if (!isProjectLoaded) {
-            return <WelcomeStartupGate/>
+            return <WelcomeScreen/>
         }
 
         return (
@@ -707,9 +651,10 @@ function App(): JSX.Element {
         <>
             {renderEditorContent()}
 
+            <UnsavedChangesDialog/>
             {legacyConversionRequest && <Suspense fallback={<DialogLoader/>}><LegacyProjectDialog/></Suspense>}
+            <McpConnection openExport={handleExport}/>
             <Toast/>
-            {isProjectLoaded && <MissingAiProviderNotice/>}
 
             {(projectCommandState.progress?.busy || projectCommandState.message?.tone === 'error') && (
                 <div className="project-command-feedback">
@@ -737,11 +682,16 @@ function App(): JSX.Element {
             <WelcomeTourDialog
                 open={showWelcomeTour}
                 onStartTour={handleStartWelcomeTour}
+                onStartMcpTour={window.api?.mcp ? () => {
+                    setShowWelcomeTour(false);
+                    startTutorial(mcpSteps)
+                } : undefined}
                 onSkipForNow={handleSkipWelcomeTour}
                 onDontShowAgain={handleDontShowTourAgain}
             />
 
-            {isTutorialActive && <TutorialOverlay/>}
+            {/* Help owns Escape while open. Remounting returns focus to the current lesson. */}
+            {isTutorialActive && !showKeyboardShortcuts && <TutorialOverlay/>}
 
             {commandPaletteOpen && (
                 <CommandPalette
