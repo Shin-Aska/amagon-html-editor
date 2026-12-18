@@ -7,15 +7,15 @@ Use this brief when asking Claude to evaluate or propose design changes for Amag
 ```text
 You are reviewing Amagon HTML Editor, an offline Electron desktop app for visual HTML editing.
 It has a left block/page sidebar, center iframe canvas, right inspector, top toolbar, optional
-Monaco code editor, AI assistant, theme editor, asset manager, export, and publish workflows.
+Monaco code editor, local MCP server, theme editor, asset manager, export, and publish workflows.
 
 Use the repo design docs in docs/design/ as your source of truth:
 - product-design-brief.md
 - asset-manifest.md
 
 Preserve the app's dense desktop-editor character. Do not redesign it as a SaaS dashboard
-or landing page. Prioritize clarity, stable layouts, keyboard usability, and reviewable AI
-actions. Reference local screenshots from docs/images/ when discussing current surfaces.
+or landing page. Prioritize clarity, stable layouts, keyboard usability, and reviewable
+MCP requests. Reference local screenshots from docs/images/ when discussing current surfaces.
 ```
 
 ## Design Test Scenarios
@@ -50,21 +50,17 @@ Expected output:
 - Hover/selection state requirements.
 - Empty/error states for missing media.
 
-### Scenario 3: AI-Generated Block Review
+### Scenario 3. Review an MCP proposal
 
-Prompt Claude to evaluate:
+Evaluate these steps.
 
-- A user asks AI for a pricing section.
-- The assistant returns a preview and insert action.
-- The user asks for CSS or event-handler changes.
-- The app shows a diff before apply.
+- A user starts sharing the open project in Review edits mode.
+- Their MCP client proposes a pricing section built from native widgets.
+- The user compares the summary with the diff, then applies or rejects the proposal.
+- A second proposal becomes stale after the user changes the page manually.
 
-Expected output:
-
-- Trust and safety review.
-- Preview/diff hierarchy.
-- Wording for apply/discard states.
-- Failure handling for malformed AI output.
+Check whether the project name, access mode, approval controls, and stale-change message
+make the outcome of each choice clear. Confirm users can find Stop sharing.
 
 ### Scenario 4: Theme System Editing
 
@@ -102,7 +98,7 @@ Expected output:
 
 Prompt Claude to evaluate:
 
-- The tutorial highlights toolbar, sidebar, canvas, inspector, and publish/AI/media branches.
+- The tutorial highlights toolbar, sidebar, canvas, inspector, and publishing, MCP, and media branches.
 - Some steps auto-advance after user action.
 - The target may be near viewport edges.
 
@@ -132,7 +128,7 @@ Reject or revise proposals that:
 - Remove the three-pane editing model without a strong workflow reason.
 - Hide advanced controls so deeply that desktop-editor speed suffers.
 - Add decorative images, gradients, or visual effects that compete with the canvas.
-- Treat AI output as auto-applied without review.
+- Apply client edits without local review.
 - Depend on external image URLs for core UI tests.
 
 ## Manual Test Checklist
@@ -143,7 +139,7 @@ Reject or revise proposals that:
 - Toggle desktop, tablet, and mobile preview modes.
 - Open and close the code editor without losing canvas context.
 - Open theme editor and confirm changes are visibly scoped and reversible.
-- Open AI assistant and verify generated output has review/insert affordances.
+- Open MCP Server, check the read-only default, review a proposal, and stop sharing.
 - Open publish dialog and verify validation explains actionable fixes.
 - Start tutorial and confirm spotlight targets do not cover required controls.
 - Repeat key screens in light and dark themes.
