@@ -40,28 +40,27 @@ export const createLifecycleController = (
   options: LifecycleControllerOptions,
 ): LifecycleController => {
   let pending: LifecycleRequest | null = null;
-  let pendingTimeout: ReturnType<typeof setTimeout> | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let windowCloseAllowed = false;
   let quitAllowed = false;
 
-  const clearPendingTimeout = (): void => {
-    if (pendingTimeout !== null) clearTimeout(pendingTimeout);
-    pendingTimeout = null;
+  const clearRetryTimer = (): void => {
+    if (retryTimer !== null) clearTimeout(retryTimer);
+    retryTimer = null;
   };
 
   return {
     request(reason) {
-      if (pending !== null) return;
+      // A timeout permits a retry. The visible dialog may still be waiting for
+      // input, so keep its ID valid until another request supersedes it.
+      if (retryTimer !== null) return;
       pending = { requestId: options.createRequestId(), reason };
       try {
+        retryTimer = setTimeout(() => { retryTimer = null; }, options.timeoutMs ?? 30_000);
         options.send(pending);
-        pendingTimeout = setTimeout(() => {
-          pending = null;
-          pendingTimeout = null;
-        }, options.timeoutMs ?? 30_000);
       } catch (error) {
         pending = null;
-        clearPendingTimeout();
+        clearRetryTimer();
         throw error;
       }
     },
@@ -72,7 +71,7 @@ export const createLifecycleController = (
         || pending.reason !== result.reason
       ) return false;
       pending = null;
-      clearPendingTimeout();
+      clearRetryTimer();
       if (!result.proceed) return true;
       if (result.reason === "quit") {
         quitAllowed = true;
