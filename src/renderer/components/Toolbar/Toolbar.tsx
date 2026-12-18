@@ -85,12 +85,10 @@ export default function Toolbar({
     const showToast = useToastStore((s) => s.showToast);
 
     // Project Store
-    const currentPageId = useProjectStore((s) => s.currentPageId);
     const isProjectLoaded = useProjectStore((s) => s.isProjectLoaded);
     const projectName = useProjectStore((s) => s.settings.name);
     const pageThemePreviewMode = useProjectStore((s) => s.settings.themes?.previewMode ?? 'device');
     const updateSettings = useProjectStore((s) => s.updateSettings);
-    const updatePage = useProjectStore((s) => s.updatePage);
     const setThemePreviewMode = useProjectStore((s) => s.setThemePreviewMode);
 
     const motionPreviewMode = useAppSettingsStore((s) => s.motionPreviewMode);
@@ -184,9 +182,6 @@ export default function Toolbar({
     const handleExport = async (): Promise<void> => {
         const ok = await ensureBackendReadyAndFlushEdits();
         if (!ok) return;
-        if (currentPageId) {
-            updatePage(currentPageId, {blocks: useEditorStore.getState().getFullBlocks()})
-        }
         setShowExport(true)
     };
 
@@ -327,7 +322,7 @@ export default function Toolbar({
                             <FolderOpen size={16} aria-hidden="true"/>
                         </button>
                         <button className="toolbar-btn" onClick={() => handleSave()} disabled={projectCommandState.busy !== null}
-                                title="Save Project (Ctrl+S)" aria-label="Save project">
+                                title="Save Project (Ctrl+S)" aria-label="Save project" data-tutorial="toolbar-save">
                             <Save size={16} aria-hidden="true"/>
                         </button>
                         <button className="toolbar-btn" onClick={handleExport} title="Export"
@@ -578,7 +573,7 @@ export default function Toolbar({
                                 className={`toolbar-btn ${codeEditorOpen ? 'active' : ''}`}
                                 onClick={onToggleCodeEditor}
                                 title="Toggle Code Editor"
-                                aria-label="Toggle code editor panel"
+                                aria-label="Toggle code editor panel" data-tutorial="toolbar-code"
                                 aria-pressed={codeEditorOpen}
                             >
                                 <Code size={16} aria-hidden="true"/>
