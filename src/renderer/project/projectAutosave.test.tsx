@@ -58,6 +58,8 @@ const setup = (choice: "save" | "discard" | "cancel" = "cancel") => {
     changed: true,
     value: [{ name: "asset.png", path: "runtime", relativePath: "assets/asset.png", type: "image" }],
   }));
+  const choose = vi.fn<NonNullable<ProjectCommandDependencies["chooseDirtyTransition"]>>(() => choice);
+  const flush = vi.fn<NonNullable<ProjectCommandDependencies["flushAndFindInvalidDraft"]>>(() => undefined);
   const dependencies: ProjectCommandDependencies = {
     project: {
       save,
@@ -84,10 +86,13 @@ const setup = (choice: "save" | "discard" | "cancel" = "cancel") => {
     },
     installProject: vi.fn(), closeProject: vi.fn(), markSaved: vi.fn(), markDirty: vi.fn(), notify: vi.fn(),
     subscribeRendererEdits: (listener) => { edit = listener; return () => undefined; },
-    chooseDirtyTransition: () => choice,
+    chooseDirtyTransition: choose,
+    flushAndFindInvalidDraft: flush,
   };
   return {
     commands: createProjectCommands(dependencies),
+    choose,
+    flush,
     save,
     load,
     newProject,
@@ -136,6 +141,82 @@ describe("project autosave and dirty transitions", () => {
     expect(test.commands.state.dirty).toBe(false);
   });
 
+  it("reserves one decision during overlapping close, switch, and autosave requests", async () => {
+    const test = setup();
+    await test.commands.openProject();
+    test.edit();
+    let answer: (choice: "discard") => void = () => undefined;
+    test.choose.mockImplementationOnce(() => new Promise<"discard">(resolve => { answer = resolve; }));
+    const closing = test.commands.close();
+    expect(test.commands.state.busy).toBe("close");
+    expect(await test.commands.close()).toMatchObject({ ok: false, canceled: true });
+    expect(await test.commands.openProject()).toMatchObject({ ok: false, canceled: true });
+    expect((await test.commands.autosave()).ok).toBe(true);
+    expect(test.choose).toHaveBeenCalledOnce();
+    expect(test.close).not.toHaveBeenCalled();
+    expect(test.save).not.toHaveBeenCalled();
+    answer("discard");
+    expect((await closing).ok).toBe(true);
+    expect(test.close).toHaveBeenCalledOnce();
+    expect(test.commands.state.session).toBeNull();
+    expect(test.commands.state.busy).toBeNull();
+  });
+
+  it("does not ask to save a clean project", async () => {
+    const test = setup();
+    await test.commands.openProject();
+    expect((await test.commands.close()).ok).toBe(true);
+    expect(test.choose).not.toHaveBeenCalled();
+    expect(test.save).not.toHaveBeenCalled();
+    expect(test.close).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ dirtyChoice: "discard" }));
+  });
+
+  it("flushes an edit still waiting for its code editor timer before checking for changes", async () => {
+    const test = setup("save");
+    await test.commands.openProject();
+    test.flush.mockImplementationOnce(() => { test.edit(); return undefined; });
+    expect((await test.commands.close()).ok).toBe(true);
+    expect(test.choose).toHaveBeenCalledOnce();
+    expect(test.close).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ rendererGeneration: 1, dirtyChoice: "save" }));
+  });
+
+  it("protects an invalid HTML draft even if the valid project has already been saved", async () => {
+    const test = setup("save");
+    await test.commands.openProject();
+    test.flush.mockReturnValue("Contact");
+    expect((await test.commands.close()).ok).toBe(false);
+    expect(test.choose).toHaveBeenCalledWith("Contact");
+    expect(test.close).not.toHaveBeenCalled();
+    expect(test.save).not.toHaveBeenCalled();
+    expect(test.commands.state.session?.sessionId).toBe(SESSION);
+    test.choose.mockResolvedValueOnce("discard");
+    expect((await test.commands.close()).ok).toBe(true);
+    expect(test.close).toHaveBeenCalledOnce();
+  });
+
+  it("continues normal editing after a dismissed decision", async () => {
+    const test = setup("cancel");
+    await test.commands.openProject();
+    test.edit();
+    expect(await test.commands.close()).toMatchObject({ ok: false, canceled: true });
+    expect(test.commands.state).toMatchObject({ busy: null, dirty: true, message: null });
+    expect((await test.commands.save()).ok).toBe(true);
+    expect(test.save).toHaveBeenCalledOnce();
+    expect(test.commands.state.dirty).toBe(false);
+  });
+
+  it("lets a user retry after a broken decision dialog", async () => {
+    const test = setup("discard");
+    await test.commands.openProject();
+    test.edit();
+    test.choose.mockRejectedValueOnce(new Error("Dialog could not open"));
+    expect((await test.commands.close()).ok).toBe(false);
+    expect(test.commands.state).toMatchObject({ busy: null, dirty: true });
+    expect(test.close).not.toHaveBeenCalled();
+    expect((await test.commands.close()).ok).toBe(true);
+    expect(test.close).toHaveBeenCalledOnce();
+  });
+
   it("does not write a clean project on an autosave tick", async () => {
     const test = setup();
     await test.commands.openProject();
@@ -149,7 +230,7 @@ describe("project autosave and dirty transitions", () => {
     test.edit();
     const result = await test.commands.openProject();
     expect(result).toMatchObject({ ok: false, canceled: true });
-    expect(test.load).toHaveBeenCalledTimes(2);
+    expect(test.load).toHaveBeenCalledOnce();
     expect(test.commands.state.session?.sessionId).toBe(SESSION);
     expect(test.commands.state.dirty).toBe(true);
   });
@@ -186,7 +267,8 @@ describe("project autosave and dirty transitions", () => {
     await canceled.commands.openProject();
     canceled.edit();
     expect(await canceled.commands.close()).toMatchObject({ ok: false, canceled: true });
-    expect(canceled.close).toHaveBeenCalledTimes(1);
+    expect(canceled.close).not.toHaveBeenCalled();
+    expect(canceled.choose).toHaveBeenCalledOnce();
 
     const saved = setup("save");
     await saved.commands.openProject();
