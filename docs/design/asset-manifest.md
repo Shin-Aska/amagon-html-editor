@@ -7,10 +7,11 @@ Claude prompts, docs, and visual regression setup.
 
 | Asset | Dimensions | Format | Recommended Use |
 |-------|------------|--------|-----------------|
-| `docs/images/app.jpg` | 830 x 610 | JPEG | Overall app layout, landing docs, high-level visual references |
+| `docs/images/welcome-2.png` | 1387 x 839 | PNG | Amagon 2 launcher and recent projects |
 | `docs/images/visual-editing.jpg` | 862 x 386 | JPEG | Canvas editing, drag/drop, inspector/sidebar workflow references |
 | `docs/images/code-editor.jpg` | 847 x 466 | JPEG | Monaco editor, code sync, split-view workflow references |
-| `docs/images/ai.jpg` | 1278 x 748 | JPEG | AI assistant panel, proposal flow, assistant UX references |
+| `docs/images/mcp-sharing.png` | 1387 x 839 | PNG | Local sharing controls with read-only access selected |
+| `docs/images/mcp-review.png` | 1387 x 839 | PNG | Native widget proposal and diff |
 | `docs/images/theme-editor.jpg` | 632 x 368 | JPEG | Theme editor and design-token editing references |
 
 ## Brand And App Assets
