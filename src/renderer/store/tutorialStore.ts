@@ -2,9 +2,8 @@ import {create} from 'zustand'
 import type {ReactNode} from 'react'
 import {useAppSettingsStore} from './appSettingsStore'
 import {useEditorStore} from './editorStore'
-import {useAiStore} from './aiStore'
 import {useProjectStore} from './projectStore'
-import {getApi} from '../utils/api'
+import type {Block, EditorLayout} from './types'
 
 export type TutorialPlacement = 'top' | 'bottom' | 'left' | 'right'
 
@@ -16,24 +15,16 @@ export type TutorialActionType =
     | 'edit-property'
     | 'add-class'
     | 'add-event'
-    | 'ai-message-sent'
-    | 'ai-message-reply-received'
-    | 'open-event-editor'
     | 'open-theme-editor'
     | 'change-theme-color'
     | 'preset-created'
     | 'open-create-preset-modal'
-    | 'open-ai-css-modal'
     | 'open-asset-manager-modal'
     | 'asset-manager-assets-increased'
     | 'asset-manager-closed'
     | 'open-publish-modal'
     | 'publish-provider-selected'
-    | 'publish-validated'
-    | 'publish-action-taken'
     | 'media-search-results-loaded'
-    | 'css-file-changed'
-    | 'ai-provider-configured'
     | 'none'
 
 export interface TutorialAction {
@@ -48,6 +39,8 @@ export interface TutorialStep {
     dynamicTarget?: string
     title: string
     body: string
+    example?: ReactNode
+    optionalAction?: boolean
     placement: TutorialPlacement
     spotlightPadding?: number
     arrowDirection: TutorialPlacement | 'none'
@@ -78,10 +71,12 @@ interface TutorialState {
     branchStartIndex: number | null
     branchStepCount: number
     isActionCompleted: boolean
+    rememberCompletion: boolean
+    initialLayout: EditorLayout | null
 }
 
 interface TutorialActions {
-    startTutorial: (steps: TutorialStep[]) => void
+    startTutorial: (steps: TutorialStep[], options?: {rememberCompletion?: boolean}) => void
     nextStep: () => void
     prevStep: () => void
     skipTutorial: () => void
@@ -104,23 +99,19 @@ export const useTutorialStore = create<TutorialStore>((set, get) => ({
     branchStepCount: 0,
     isActionCompleted: false,
 
-    startTutorial: (steps: TutorialStep[]) => {
-        if (steps.length === 0) {
-            clearActionListener();
-            set({
-                isActive: false,
-                currentStepIndex: 0,
-                steps: [],
-                branchLabel: '',
-                branchStartIndex: null,
-                branchStepCount: 0
-            });
-            return
-        }
+    rememberCompletion: true,
+    initialLayout: null,
 
+    startTutorial: (steps, options) => {
+        if (get().isActive) get().skipTutorial();
+        if (!steps.length) return;
+
+        const initialLayout = useEditorStore.getState().editorLayout;
         steps[0].onEnter?.();
         set({
             isActive: true,
+            initialLayout,
+            rememberCompletion: options?.rememberCompletion ?? true,
             currentStepIndex: 0,
             steps,
             branchLabel: '',
@@ -134,13 +125,11 @@ export const useTutorialStore = create<TutorialStore>((set, get) => ({
         const {steps, currentStepIndex} = get();
         if (!steps.length) return;
 
-        const currentStep = steps[currentStepIndex];
-        currentStep?.onExit?.();
-
         if (currentStepIndex >= steps.length - 1) {
             get().completeTutorial();
             return
         }
+        steps[currentStepIndex]?.onExit?.();
 
         const nextIndex = currentStepIndex + 1;
         steps[nextIndex]?.onEnter?.();
@@ -156,18 +145,33 @@ export const useTutorialStore = create<TutorialStore>((set, get) => ({
         currentStep?.onExit?.();
 
         const prevIndex = currentStepIndex - 1;
+        const {branchStartIndex, branchStepCount} = get();
         steps[prevIndex]?.onEnter?.();
-        set({currentStepIndex: prevIndex});
-        startActionListener(steps[prevIndex])
+        // Returning to the topic picker discards the previous branch. Choosing
+        // another topic must never append the abandoned lessons to the new one.
+        if (prevIndex === branchStartIndex) {
+            set({
+                steps: [...steps.slice(0, prevIndex + 1), ...steps.slice(prevIndex + 1 + branchStepCount)],
+                currentStepIndex: prevIndex,
+                branchStartIndex: null, branchStepCount: 0, branchLabel: ''
+            })
+        } else set({currentStepIndex: prevIndex});
+        // Revisiting an open dialog must not immediately push the user forward again.
+        startActionListener(steps[prevIndex], true)
     },
 
     skipTutorial: () => {
-        const {steps, currentStepIndex} = get();
+        const {steps, currentStepIndex, initialLayout} = get();
         steps[currentStepIndex]?.onExit?.();
         clearActionListener();
+        if (initialLayout && initialLayout !== 'standard' && useEditorStore.getState().editorLayout === 'standard') {
+            useEditorStore.setState({editorLayout: initialLayout})
+        }
 
         set({
             isActive: false,
+            initialLayout: null,
+            isActionCompleted: false,
             currentStepIndex: 0,
             steps: [],
             branchLabel: '',
@@ -177,21 +181,13 @@ export const useTutorialStore = create<TutorialStore>((set, get) => ({
     },
 
     completeTutorial: () => {
-        const {steps, currentStepIndex} = get();
-        steps[currentStepIndex]?.onExit?.();
-        clearActionListener();
-
-        set({
-            isActive: false,
-            currentStepIndex: 0,
-            steps: [],
-            hasCompletedTutorial: true,
-            branchLabel: '',
-            branchStartIndex: null,
-            branchStepCount: 0
-        });
-
-        useAppSettingsStore.getState().setTutorialCompleted(true)
+        const {isActive, rememberCompletion} = get();
+        if (!isActive) return;
+        get().skipTutorial();
+        if (rememberCompletion) {
+            set({hasCompletedTutorial: true});
+            useAppSettingsStore.getState().setTutorialCompleted(true)
+        }
     },
 
     setTutorialEnabled: (enabled: boolean) => {
@@ -204,7 +200,7 @@ export const useTutorialStore = create<TutorialStore>((set, get) => ({
 
     loadBranchSteps: (branchSteps: TutorialStep[], label?: string) => {
         const {steps, currentStepIndex} = get();
-        if (!steps.length || !branchSteps.length) return;
+        if (!steps[currentStepIndex]?.choices || !branchSteps.length) return;
 
         // Insert branch steps after the current step
         const newSteps = [
@@ -233,19 +229,19 @@ function clearActionListener(): void {
     }
 }
 
-function startActionListener(step?: TutorialStep): void {
+function startActionListener(step?: TutorialStep, revisiting = false): void {
     clearActionListener();
     useTutorialStore.setState({isActionCompleted: false});
     if (!step || step.action.type === 'none') return;
 
     let handled = false;
-    const maybeAdvance = () => {
+    const maybeAdvance = (alreadyComplete = false) => {
         if (handled) return;
         handled = true;
         const state = useTutorialStore.getState();
         const currentStep = state.steps[state.currentStepIndex];
         if (!state.isActive || !currentStep || currentStep.id !== step.id) return;
-        if (currentStep.autoAdvance) {
+        if (currentStep.autoAdvance && !(revisiting && alreadyComplete)) {
             state.nextStep()
         } else {
             useTutorialStore.setState({isActionCompleted: true})
@@ -254,9 +250,11 @@ function startActionListener(step?: TutorialStep): void {
 
     switch (step.action.type) {
         case 'drag-to-canvas': {
-            const baseline = useEditorStore.getState().blocks.length;
-            actionListenerCleanup = useEditorStore.subscribe((nextState) => {
-                if (nextState.blocks.length > baseline) {
+            const count = (blocks: Block[]): number =>
+                blocks.reduce((sum, block) => sum + 1 + count(block.children), 0);
+            const baseline = count(useEditorStore.getState().blocks);
+            actionListenerCleanup = useEditorStore.subscribe((nextState, previous) => {
+                if (nextState.blocks !== previous.blocks && count(nextState.blocks) > baseline) {
                     maybeAdvance()
                 }
             });
@@ -326,7 +324,7 @@ function startActionListener(step?: TutorialStep): void {
             };
 
             if (hasClass()) {
-                maybeAdvance();
+                maybeAdvance(true);
                 return
             }
 
@@ -351,7 +349,7 @@ function startActionListener(step?: TutorialStep): void {
             };
 
             if (hasEvent()) {
-                maybeAdvance();
+                maybeAdvance(true);
                 return
             }
 
@@ -360,79 +358,15 @@ function startActionListener(step?: TutorialStep): void {
             });
             return
         }
-        case 'ai-message-sent': {
-            const getUserMessageCount = () => {
-                const messages = useAiStore.getState().messages;
-                return messages.filter((message) => message.role === 'user').length
-            };
-
-            const baseline = getUserMessageCount();
-            actionListenerCleanup = useAiStore.subscribe((nextState) => {
-                const nextCount = nextState.messages.filter((message) => message.role === 'user').length;
-                if (nextCount > baseline) {
-                    maybeAdvance()
-                }
-            });
-            return
-        }
-        case 'ai-message-reply-received': {
-            const getUserMessageCount = () => {
-                const messages = useAiStore.getState().messages;
-                return messages.filter((message) => message.role === 'user').length
-            };
-
-            const baseline = getUserMessageCount();
-            let userMessageSent = false;
-            let sawLoadingAfterSend = false;
-
-            actionListenerCleanup = useAiStore.subscribe((nextState) => {
-                if (!userMessageSent) {
-                    const nextCount = nextState.messages.filter((message) => message.role === 'user').length;
-                    if (nextCount > baseline) {
-                        userMessageSent = true;
-                        if (nextState.isLoading) {
-                            sawLoadingAfterSend = true
-                        }
-                    }
-                    return
-                }
-
-                if (nextState.isLoading) {
-                    sawLoadingAfterSend = true;
-                    return
-                }
-
-                if (sawLoadingAfterSend && !nextState.isLoading) {
-                    maybeAdvance()
-                }
-            });
-            return
-        }
         case 'open-theme-editor': {
             const isThemeEditorOpen = () => !!document.querySelector('.theme-editor-dialog');
             if (isThemeEditorOpen()) {
-                maybeAdvance();
+                maybeAdvance(true);
                 return
             }
 
             const intervalId = window.setInterval(() => {
                 if (isThemeEditorOpen()) {
-                    maybeAdvance()
-                }
-            }, 200);
-
-            actionListenerCleanup = () => window.clearInterval(intervalId);
-            return
-        }
-        case 'open-event-editor': {
-            const isEventEditorOpen = () => !!document.querySelector('[data-tutorial="event-editor-modal"]');
-            if (isEventEditorOpen()) {
-                maybeAdvance();
-                return
-            }
-
-            const intervalId = window.setInterval(() => {
-                if (isEventEditorOpen()) {
                     maybeAdvance()
                 }
             }, 200);
@@ -464,19 +398,7 @@ function startActionListener(step?: TutorialStep): void {
         case 'open-create-preset-modal': {
             const isOpen = () => !!document.querySelector('[data-tutorial="create-preset-dialog"]');
             if (isOpen()) {
-                maybeAdvance();
-                return
-            }
-            const intervalId = window.setInterval(() => {
-                if (isOpen()) maybeAdvance()
-            }, 200);
-            actionListenerCleanup = () => window.clearInterval(intervalId);
-            return
-        }
-        case 'open-ai-css-modal': {
-            const isOpen = () => !!document.querySelector('[data-tutorial="ai-css-assist-dialog"]');
-            if (isOpen()) {
-                maybeAdvance();
+                maybeAdvance(true);
                 return
             }
             const intervalId = window.setInterval(() => {
@@ -488,7 +410,7 @@ function startActionListener(step?: TutorialStep): void {
         case 'open-asset-manager-modal': {
             const isOpen = () => !!document.querySelector('[data-tutorial="asset-manager-modal"]');
             if (isOpen()) {
-                maybeAdvance();
+                maybeAdvance(true);
                 return
             }
             const intervalId = window.setInterval(() => {
@@ -509,7 +431,7 @@ function startActionListener(step?: TutorialStep): void {
         case 'asset-manager-closed': {
             const isClosed = () => !document.querySelector('[data-tutorial="asset-manager-modal"]');
             if (isClosed()) {
-                maybeAdvance();
+                maybeAdvance(true);
                 return
             }
             const intervalId = window.setInterval(() => {
@@ -521,7 +443,7 @@ function startActionListener(step?: TutorialStep): void {
         case 'open-publish-modal': {
             const isOpen = () => !!document.querySelector('[data-tutorial="publish-modal"]');
             if (isOpen()) {
-                maybeAdvance();
+                maybeAdvance(true);
                 return
             }
             const intervalId = window.setInterval(() => {
@@ -533,7 +455,7 @@ function startActionListener(step?: TutorialStep): void {
         case 'publish-provider-selected': {
             const isVisible = () => !!document.querySelector('[data-tutorial="publish-credentials"]');
             if (isVisible()) {
-                maybeAdvance();
+                maybeAdvance(true);
                 return
             }
             const intervalId = window.setInterval(() => {
@@ -542,40 +464,10 @@ function startActionListener(step?: TutorialStep): void {
             actionListenerCleanup = () => window.clearInterval(intervalId);
             return
         }
-        case 'publish-validated': {
-            const tryAttach = (): boolean => {
-                const el = document.querySelector('[data-tutorial="publish-validate-btn"]') as HTMLButtonElement | null;
-                if (!el) return false;
-                const handler = () => {
-                    maybeAdvance()
-                };
-                el.addEventListener('click', handler, {once: true});
-                actionListenerCleanup = () => el.removeEventListener('click', handler);
-                return true
-            };
-            if (tryAttach()) return;
-            const pollId = window.setInterval(() => {
-                if (tryAttach()) window.clearInterval(pollId)
-            }, 100);
-            actionListenerCleanup = () => window.clearInterval(pollId);
-            return
-        }
-        case 'publish-action-taken': {
-            const isComplete = () => !!document.querySelector('[data-tutorial="publish-result"]');
-            if (isComplete()) {
-                maybeAdvance();
-                return
-            }
-            const intervalId = window.setInterval(() => {
-                if (isComplete()) maybeAdvance()
-            }, 200);
-            actionListenerCleanup = () => window.clearInterval(intervalId);
-            return
-        }
         case 'media-search-results-loaded': {
             const hasResults = () => document.querySelectorAll('[data-tutorial="media-search-result-item"]').length > 0;
             if (hasResults()) {
-                maybeAdvance();
+                maybeAdvance(true);
                 return
             }
 
@@ -583,37 +475,6 @@ function startActionListener(step?: TutorialStep): void {
                 if (hasResults()) maybeAdvance()
             }, 200);
             actionListenerCleanup = () => window.clearInterval(intervalId);
-            return
-        }
-        case 'ai-provider-configured': {
-            const check = async () => {
-                try {
-                    const result = await getApi().app.getCredentials();
-                    const credentials = Array.isArray(result?.credentials) ? result.credentials : [];
-                    return credentials.some((c: any) => c?.source === 'ai' && c?.hasKey)
-                } catch {
-                    return false
-                }
-            };
-            const intervalId = window.setInterval(async () => {
-                if (await check()) maybeAdvance()
-            }, 1000);
-            actionListenerCleanup = () => window.clearInterval(intervalId);
-            // Also check immediately in case it's already set
-            void check().then((has) => {
-                if (has) maybeAdvance()
-            });
-            return
-        }
-        case 'css-file-changed': {
-            const snapshot = () => {
-                const files = useProjectStore.getState().settings?.theme?.customCssFiles ?? [];
-                return files.map((f) => f.css).join('\x00')
-            };
-            const baseline = snapshot();
-            actionListenerCleanup = useProjectStore.subscribe(() => {
-                if (snapshot() !== baseline) maybeAdvance()
-            });
             return
         }
         default:
