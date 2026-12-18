@@ -2,12 +2,11 @@
 
 ## Product Positioning
 
-Amagon is an offline, AI-powered visual HTML editor for desktop. It sits between
-drag-and-drop site builders and code-first HTML editors:
+Amagon is an offline visual HTML editor for desktop. It combines drag-and-drop page building with direct access to the code.
 
 - Visual editing for non-linear page assembly.
 - Monaco code editing for direct HTML/CSS control.
-- Theme-aware AI generation for structured page blocks.
+- Optional MCP access to the open project with local approval of proposed edits.
 - Static export and direct publishing for finished sites.
 
 The design should feel like a capable desktop creative tool, closer to an IDE or design
@@ -17,8 +16,8 @@ editor than a marketing website builder.
 
 - Designers who want fast static-page assembly without surrendering HTML output.
 - Developers who want a visual layer over clean exportable markup.
-- Indie makers who want AI-assisted layouts, themes, and publishing in one local app.
-- Users who need offline-first project work with optional AI/provider integrations.
+- Indie makers who want to design layouts, customize a theme, and publish from one desktop app.
+- Users who want to bring an MCP client into an offline editing workflow.
 
 ## Core Workflows
 
@@ -49,11 +48,11 @@ The split view must make mode changes clear without making visual editing feel s
 Users edit colors, typography, spacing, borders, and custom CSS in the theme editor. The
 experience should frame theme changes as system-level decisions that cascade through blocks.
 
-### 5. Use AI
+### 5. Share the open project
 
-Users ask the AI assistant to generate blocks, modify styles, or propose code changes. AI
-output should be reviewed before insertion or application, especially when it touches CSS
-files or event handlers.
+Users enable the local MCP server in App Settings and choose read-only access or review of
+proposed edits. The status bar identifies active sharing. Users inspect a summary and diff
+before applying changes to their work. Stop sharing revokes access immediately.
 
 ### 6. Export Or Publish
 
@@ -111,10 +110,10 @@ clear grouping, and progressive disclosure where detail is heavy.
 The canvas is the user's object of work. Panels should support it, not compete with it.
 When adding affordances, keep the canvas readable and interaction targets stable.
 
-### Keep AI Reviewable
+### Make client requests easy to review
 
-AI should feel powerful but inspectable. Generated blocks, CSS changes, and event handlers
-need previews, diffs, or clear apply/discard states.
+Show which page or stylesheet will change. Keep both approval and rejection visible.
+Explain when a newer manual edit prevents applying the proposed change.
 
 ### Prefer Stable Layouts
 
@@ -133,7 +132,7 @@ discovery, and keyboard-first actions are expected.
 - Undo/redo state should be easy to understand from toolbar or status feedback.
 - Viewport switching must communicate the active device size.
 - Publish/export errors must be written for repair, not blame.
-- Credential UI must distinguish AI keys from publish credentials.
+- Keep publishing and media search credentials separate from the temporary MCP token.
 - Tutorial spotlight targets should use stable `data-tutorial` markers.
 
 ## Accessibility And Usability Targets
@@ -146,7 +145,7 @@ discovery, and keyboard-first actions are expected.
 
 ## High-Risk Design Areas
 
-- AI proposal review: users need to understand what will change before applying it.
+- MCP review should make the scope of a pending change clear before approval.
 - Theme editor: changes are global, so previews and grouping must be unambiguous.
 - Publish dialog: credential mistakes, provider constraints, and upload failures must be recoverable.
 - Tutorial overlay: spotlight and instruction card must not obscure the target action.
@@ -155,7 +154,7 @@ discovery, and keyboard-first actions are expected.
 ## Open Design Questions
 
 - Should the welcome screen be more project-manager-oriented or tutorial-oriented?
-- Should AI generation live primarily in a side panel, command palette, or contextual inspector action?
+- Would a visual preview help users evaluate large batches of widget changes alongside the diff?
 - Should theme presets preview against the current page or a fixed sample board?
 - Should publish validation run continuously as project assets change or only on demand?
 - Should the code editor be treated as a lower split panel or a first-class layout mode?
