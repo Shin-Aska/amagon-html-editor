@@ -33,12 +33,11 @@ const LEGACY_CHANNELS = [
   "publish:deleteCredentials",
   "publish:validate",
   "publish:publish",
-  "ai:chat",
-  "ai:checkCliAvailability",
-  "ai:getConfig",
-  "ai:setConfig",
-  "ai:getModels",
-  "ai:fetchModelsForProvider",
+  "mcp:status",
+  "mcp:stop",
+  "mcp:copy",
+  "mcp:reply",
+  "mcp:start",
 ] as const;
 
 describe("main entrypoint registration characterization", () => {
