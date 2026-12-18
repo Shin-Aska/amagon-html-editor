@@ -187,11 +187,10 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
     const skipTutorial = useTutorialStore((s) => s.skipTutorial);
     const isActionCompleted = useTutorialStore((s) => s.isActionCompleted);
     const editorLayout = useEditorStore((s) => s.editorLayout);
+    const dragging = useEditorStore((s) => s.isDragging);
 
     const infoBoxElementRef = useRef<HTMLDivElement | null>(null);
-    const skippedMissingStepRef = useRef<string | null>(null);
     const lastNavDirectionRef = useRef<'forward' | 'backward' | null>(null);
-    const [ariaAnnouncement, setAriaAnnouncement] = useState('');
 
     const [targetRect, setTargetRect] = useState<SpotlightRect | null>(null);
     const [additionalTargetRects, setAdditionalTargetRects] = useState<SpotlightRect[]>([]);
@@ -242,19 +241,9 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
         if (!isActive || !step) return;
 
         if (!step.target) {
-            const centeredBoxWidth = infoBoxElementRef.current?.offsetWidth ?? INFOBOX_DEFAULT_WIDTH;
-            const centeredBoxHeight = infoBoxElementRef.current?.offsetHeight ?? INFOBOX_DEFAULT_HEIGHT;
-            const centeredPosition = {
-                left: window.innerWidth / 2 - centeredBoxWidth / 2,
-                top: window.innerHeight / 2 - centeredBoxHeight / 2
-            };
-
+            // Untargeted lessons center in CSS, including when their examples change height.
             setTargetRect((previousRect) => (previousRect === null ? previousRect : null));
             setAdditionalTargetRects((previousRects) => (previousRects.length === 0 ? previousRects : []));
-            setResolvedPlacement((previousPlacement) => (previousPlacement === 'bottom' ? previousPlacement : 'bottom'));
-            setInfoBoxPosition((previousPosition) => (
-                areCoordinatesEqual(previousPosition, centeredPosition) ? previousPosition : centeredPosition
-            ));
             return
         }
 
@@ -315,7 +304,9 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
         const shouldFlip =
             (basePlacement === 'left' || basePlacement === 'right') ? overflowX : overflowY;
 
-        const finalPlacement = shouldFlip ? getOppositePlacement(basePlacement) : basePlacement;
+        // The widget list and the canvas must both remain reachable during a drop.
+        const finalPlacement = shouldFlip && step.action.type !== 'drag-to-canvas'
+            ? getOppositePlacement(basePlacement) : basePlacement;
         const finalPosition = clampPosition(calculatePosition(spotlightRect, finalPlacement, infoBoxWidth, infoBoxHeight), infoBoxWidth, infoBoxHeight);
 
         setResolvedPlacement((previousPlacement) => (previousPlacement === finalPlacement ? previousPlacement : finalPlacement));
@@ -327,35 +318,21 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
     useEffect(() => {
         if (!isActive || !step?.target) return;
 
-        const element = resolveTarget(step.target, queryElement);
-        if (element) {
-            skippedMissingStepRef.current = null;
-            return
-        }
-
-        if (skippedMissingStepRef.current === step.id) return;
-
-        // Don't auto-skip when the user is navigating backward
-        if (lastNavDirectionRef.current === 'backward') {
-            lastNavDirectionRef.current = null;
-            return
-        }
-
-        lastNavDirectionRef.current = null;
-        skippedMissingStepRef.current = step.id;
-        window.setTimeout(() => {
-            nextStep()
-        }, 0)
-    }, [isActive, step, queryElement, nextStep]);
+        if (resolveTarget(step.target, queryElement)) return;
+        // Opening a sidebar or dialog renders its target on a later frame.
+        // Cancel the timer on navigation so it cannot skip an unrelated lesson.
+        const timer = window.setTimeout(() => {
+            if (step.target && !resolveTarget(step.target, queryElement)) {
+                if (lastNavDirectionRef.current === 'backward') prevStep();
+                else nextStep()
+            }
+        }, 700);
+        return () => window.clearTimeout(timer)
+    }, [isActive, step, queryElement, nextStep, prevStep]);
 
     useLayoutEffect(() => {
         recalculate()
     }, [recalculate, currentStepIndex, editorLayout]);
-
-    useEffect(() => {
-        if (!isActive || !step) return;
-        setAriaAnnouncement(`Step ${currentStepIndex + 1} of ${steps.length}. ${step.title}`)
-    }, [currentStepIndex, isActive, step, steps.length]);
 
     useEffect(() => {
         if (isActive) {
@@ -369,7 +346,7 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
     }, [isActive]);
 
     useEffect(() => {
-        if (!isActive) return;
+        if (!isActive || !step?.target) return;
 
         const handleResize = () => recalculate();
         const handleScroll = () => recalculate();
@@ -386,12 +363,15 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
             window.removeEventListener('scroll', handleScroll, true);
             window.clearInterval(intervalId)
         }
-    }, [isActive, recalculate]);
+    }, [isActive, recalculate, step?.target]);
 
     useEffect(() => {
         if (!isActive) return;
 
         const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return;
+            if (event.key !== 'Escape' && event.target instanceof Element &&
+                event.target.closest('input, select, textarea, [contenteditable="true"], [role="textbox"]')) return;
             if (event.key === 'Escape') {
                 event.preventDefault();
                 skipTutorial()
@@ -402,7 +382,7 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
                 handleBack()
             }
 
-            if (event.key === 'ArrowRight' && step?.action.type === 'none') {
+            if (event.key === 'ArrowRight' && !step?.choices && (step?.action.type === 'none' || step?.optionalAction || isActionCompleted)) {
                 event.preventDefault();
                 handleNext()
             }
@@ -410,7 +390,7 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [isActive, handleNext, handleBack, skipTutorial, step?.action.type]);
+    }, [isActive, handleNext, handleBack, skipTutorial, step, isActionCompleted]);
 
     const arrowStyle = useMemo(() => {
         if (!targetRect || !infoBoxElementRef.current || !step?.target) return undefined;
@@ -446,7 +426,7 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
         }
     }, [resolvedPlacement, step?.target, targetRect]);
 
-    if (!isActive || !step) return null;
+    if (!isActive || !step || (dragging && step.action.type === 'drag-to-canvas')) return null;
 
     const showFullScreenBlocker = !step.target || !cutoutRect;
     const viewportWidth = window.innerWidth;
@@ -454,7 +434,7 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
 
     const overlay = (
         <>
-            <div className="tutorial-overlay" aria-live="polite" aria-label="Tutorial overlay">
+            <div className="tutorial-overlay">
                 {showFullScreenBlocker ? (
                     <div className="tutorial-interaction-blocker" aria-hidden="true"/>
                 ) : (
@@ -502,9 +482,6 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
                     additionalRects={additionalTargetRects}
                     padding={step.spotlightPadding ?? 8}
                 />
-                <span className="tutorial-sr-only" aria-live="polite" aria-atomic="true">
-          {ariaAnnouncement}
-        </span>
             </div>
 
             <TutorialArrow
@@ -520,11 +497,11 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
                 onNext={handleNext}
                 onBack={handleBack}
                 onSkip={skipTutorial}
-                style={{left: infoBoxPosition.left, top: infoBoxPosition.top}}
+                style={step.target ? infoBoxPosition : {left: "50%", top: "50%", translate: "-50% -50%"}}
                 infoBoxRef={(element) => {
                     infoBoxElementRef.current = element
                 }}
-                nextDisabled={step.action.type !== 'none' && !isActionCompleted}
+                nextDisabled={step.action.type !== 'none' && !isActionCompleted && !step.optionalAction}
             />
         </>
     );
