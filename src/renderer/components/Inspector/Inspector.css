@@ -459,6 +459,30 @@ textarea.inspector-input {
     cursor: not-allowed;
 }
 
+.inspector-shared {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: color-mix(in srgb, var(--color-accent) 9%, transparent);
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-accent);
+    font-size: 12px;
+}
+.inspector-shared div { flex: 1; min-width: 0; }
+.inspector-shared strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.inspector-shared small { display: block; font-size: 11px; color: var(--color-text-secondary); }
+.inspector-shared button {
+    font: inherit;
+    color: var(--color-text-primary);
+    background: var(--color-bg-primary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 4px 8px;
+    cursor: pointer;
+}
+.inspector-shared button:hover { border-color: var(--color-accent); }
+
 .inspector-navigation { padding: 10px 12px; border-bottom: 1px solid var(--color-border); }
 .inspector-tabs { display: flex; gap: 4px; margin-bottom: 10px; }
 .inspector-tabs button { flex: 1; border: 0; border-radius: 6px; padding: 8px 4px; background: transparent; color: var(--color-text-secondary); cursor: pointer; font-size: 12px; }
