@@ -243,10 +243,13 @@ test("tour the publishing and media screens without credentials, importing or de
     await next(page, "web-media-intro");
     await expect(lesson(page, "open-asset-manager")).toBeVisible();
     await page.locator('[data-tutorial="asset-manager-btn"]').click();
-    await expect(lesson(page, "asset-manager-web-search")).toBeVisible();
-    await page.locator(".asset-manager-header h2").click();
-    await expect(lesson(page, "asset-manager-web-search")).toBeVisible();
-    await page.locator(".asset-manager-modal").getByRole("button", { name: "Web Search" }).click();
+    const assetManager = page.locator(".asset-manager-modal");
+    const webSearchStep = lesson(page, "asset-manager-web-search");
+    await expect(webSearchStep).toBeVisible();
+    // The callout can cover the header. Click below it to verify that only Web Search advances the lesson.
+    await assetManager.getByText("No assets in this project yet.", { exact: true }).click();
+    await expect(webSearchStep).toBeVisible();
+    await assetManager.getByRole("button", { name: "Web Search", exact: true }).click();
     await next(page, "media-search-key-check");
     for (const id of ["media-search-dog", "media-search-select"]) {
       await lesson(page, id).getByRole("button", { name: "Skip step" }).click();
