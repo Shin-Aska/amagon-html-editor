@@ -13,7 +13,8 @@ import {
 } from "../../src/main/projects/amgArchiveFixtures";
 import { capture, launchAmagon, queueNativeDialogs, stopAmagon } from "./electronHarness";
 import {
-  answerConfirmations,
+  answerUnsavedChanges,
+  unsavedChangesDialog,
   closeProjectThroughBridge,
   createProjectThroughUi,
   loadProjectThroughBridge,
@@ -144,9 +145,12 @@ test("invalid, overlapping, oversized, traversal, and non-portable archives pres
     await harness.page.getByText("Preserved Session", { exact: true }).click();
     await settleEditor(harness);
     await queueNativeDialogs(harness.app, { opens: [[path.join(root, "nonportable.amg")]] });
-    answerConfirmations(harness.page, [false, true]);
     await harness.page.getByTitle("Open Project (Ctrl+O)").click();
-    await expect(harness.page.getByText("Project is corrupted", { exact: true })).toBeVisible();
+    const message = harness.page.getByText("Project is corrupted", { exact: true });
+    const prompt = unsavedChangesDialog(harness.page);
+    await expect(message.or(prompt)).toBeVisible();
+    if (await prompt.isVisible()) await answerUnsavedChanges(harness.page, "Discard");
+    await expect(message).toBeVisible();
     await expect(harness.page.locator("#html-editor-layout")).toBeVisible();
     await capture(harness, "06-malicious-open-preserves-editor.png", {
       actions: ["open corrupt/overlap/oversize/traversal archives", "open non-portable archive from toolbar"],
