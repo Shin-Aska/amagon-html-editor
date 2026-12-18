@@ -65,6 +65,8 @@ export interface Block {
     content?: string       // Raw HTML escape hatch
     children: Block[]
     locked?: boolean
+    /** Linked root. Each instance keeps its own native block IDs. */
+    sharedComponent?: { id: string; name: string }
 }
 
 export interface Page {
@@ -827,7 +829,20 @@ export interface ProjectData {
 
 // ─── Editor State Types ──────────────────────────────────────────────────────
 
+/** A style or multi-page transaction attached to one editor history step. Never persisted. */
+export interface HistoryChange {
+    pageIds?: string[]
+    preserveCanvas?: boolean
+    label: string
+    language: 'css' | 'json'
+    before: string
+    after: string
+    current: () => string | undefined
+    apply: (direction: 'undo' | 'redo') => void
+}
+
 export interface HistoryEntry {
+    change?: HistoryChange
     blocks: Block[]
     timestamp: number
 }
@@ -897,7 +912,7 @@ export interface EditorActions {
 
     // Editor layout preference
     setEditorLayout: (layout: EditorLayout) => void
-    setPageBlocks: (blocks: Block[]) => void
+    setPageBlocks: (blocks: Block[], change?: HistoryChange | null) => void
 
     // Load blocks for page switching / project load (should reset selection + history without marking dirty)
     loadPageBlocks: (blocks: Block[]) => void
@@ -911,6 +926,7 @@ export interface EditorActions {
     hoverBlock: (id: string | null) => void
 
     // History
+    recordHistoryChange: (change: HistoryChange) => void
     undo: () => void
     redo: () => void
 
