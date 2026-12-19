@@ -35,6 +35,8 @@ import {createRegisteredBlock} from './editor/registeredBlock'
 import {CanvasToolbar} from './components/Toolbar/CanvasToolbar'
 import {useAppIcon} from './brand/Brand'
 import WelcomeScreen from './components/WelcomeScreen/WelcomeScreen'
+import NewProjectWizard from './components/NewProjectWizard/NewProjectWizard'
+import ExportDialog from './components/ExportDialog/ExportDialog'
 import {getApi} from './utils/api'
 import {projectCommands, useProjectCommandState} from './project/projectCommands'
 import KeyboardShortcutsHelp from './components/KeyboardShortcutsHelp/KeyboardShortcutsHelp'
@@ -48,8 +50,6 @@ import {getTemplateByWidgetType, isTemplateWidgetType} from './templates/templat
 const LegacyProjectDialog = lazy(() => import("./components/LegacyProjectDialog/LegacyProjectDialog"));
 const CodeEditor = lazy(() => import('./components/CodeEditor/CodeEditor'));
 const AssetManager = lazy(() => import('./components/AssetManager/AssetManager'));
-const NewProjectWizard = lazy(() => import('./components/NewProjectWizard/NewProjectWizard'));
-const ExportDialog = lazy(() => import('./components/ExportDialog/ExportDialog'));
 const ThemeEditor = lazy(() => import('./components/ThemeEditor/ThemeEditor'));
 const PublishDialog = lazy(() => import('./components/PublishDialog/PublishDialog'));
 const AboutAmagon = lazy(() => import('./components/AboutAmagon/AboutAmagon'));
@@ -785,17 +785,8 @@ function App(): JSX.Element {
                 )}
             </Suspense>
 
-            <Suspense fallback={<DialogLoader/>}>
-                {showNewProject && (
-                    <NewProjectWizard onClose={() => setShowNewProject(false)}/>
-                )}
-            </Suspense>
-
-            <Suspense fallback={<DialogLoader/>}>
-                {showExport && (
-                    <ExportDialog onClose={() => setShowExport(false)}/>
-                )}
-            </Suspense>
+            {showNewProject && <NewProjectWizard onClose={() => setShowNewProject(false)}/>}
+            {showExport && <ExportDialog onClose={() => setShowExport(false)}/>}
 
             <Suspense fallback={<DialogLoader/>}>
                 <PublishDialog open={showPublish} onClose={() => setShowPublish(false)}/>
