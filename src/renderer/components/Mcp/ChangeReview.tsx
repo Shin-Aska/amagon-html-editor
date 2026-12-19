@@ -1,3 +1,4 @@
+import { frameworkAssets } from "../../../shared/frameworkAssets";
 import { useLayoutEffect, useRef } from "react";
 import type { Review } from "../../editor/session";
 import { localMonaco, applyMonacoTheme } from "../CodeEditor/localMonaco";
@@ -15,7 +16,7 @@ function WidgetPreview({ widget }: { widget: WidgetType }) {
   const css = themeToCSS(theme, themes, [], { componentTokens, motionPreviewMode: "reduced" })
     + "\n" + useEditorStore.getState().customCss;
   const bootstrap = framework === "bootstrap-5"
-    ? '<link rel="stylesheet" href="app-framework://asset/bootstrap/5.3.8/css/bootstrap.min.css">' : "";
+    ? `<link rel="stylesheet" href="app-framework://asset/${frameworkAssets.bootstrapCss}">` : "";
   const block = createBlock(widget.type, { classes: widget.classes ?? [], styles: widget.styles ?? {} });
   const content = blockToHtml([block], { framework, widgetTypes: new Map([[widget.type, widget]]) });
   const html = `<!doctype html><html data-page-theme="${themes?.previewMode ?? "device"}"><head>

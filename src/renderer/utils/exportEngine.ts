@@ -1,3 +1,4 @@
+import {frameworkAssets} from '../../shared/frameworkAssets'
 import type {Block, FontAsset, FrameworkChoice, Page, PageFolder, ProjectData} from '../store/types'
 import {themeToCSS} from '../store/types'
 import {blockToHtml} from './blockToHtml'
@@ -85,9 +86,9 @@ const GENERIC_FONTS = new Set([
 
 const EXPORT_STYLESHEET_HREF = './styles.css';
 const FRAMEWORK_BASE_URL = 'app-framework://asset';
-const BOOTSTRAP_EXPORT_CSS_URL = `${FRAMEWORK_BASE_URL}/bootstrap/5.3.8/css/bootstrap.min.css`;
-const BOOTSTRAP_ICONS_EXPORT_CSS_URL = `${FRAMEWORK_BASE_URL}/bootstrap-icons/1.13.2/css/bootstrap-icons.min.css`;
-const BOOTSTRAP_EXPORT_JS_URL = `${FRAMEWORK_BASE_URL}/bootstrap/5.3.8/js/bootstrap.bundle.min.js`;
+const BOOTSTRAP_EXPORT_CSS_URL = `${FRAMEWORK_BASE_URL}/${frameworkAssets.bootstrapCss}`;
+const BOOTSTRAP_ICONS_EXPORT_CSS_URL = `${FRAMEWORK_BASE_URL}/${frameworkAssets.iconsCss}`;
+const BOOTSTRAP_EXPORT_JS_URL = `${FRAMEWORK_BASE_URL}/${frameworkAssets.bootstrapJs}`;
 const TAILWIND_EXPORT_JS_URL = `${FRAMEWORK_BASE_URL}/tailwind/tailwindcss-browser.js`;
 
 export async function exportProject(
@@ -840,21 +841,21 @@ function getFrameworkHead(
         case 'bootstrap-5': {
             const cssLink = inline && content.css
                 ? `    <style>${content.css}</style>`
-                : `    <link href="./assets/frameworks/bootstrap/5.3.8/css/bootstrap.min.css" rel="stylesheet">`;
+                : `    <link href="./assets/frameworks/${frameworkAssets.bootstrapCss}" rel="stylesheet">`;
             const iconsLink = inline && content.iconsCss
                 ? `    <style>${content.iconsCss}</style>`
-                : `    <link href="./assets/frameworks/bootstrap-icons/1.13.2/css/bootstrap-icons.min.css" rel="stylesheet">`;
+                : `    <link href="./assets/frameworks/${frameworkAssets.iconsCss}" rel="stylesheet">`;
             const jsScript = includeJs
                 ? inline && content.js
                     ? `    <script>${content.js}<\/script>`
-                    : `    <script src="./assets/frameworks/bootstrap/5.3.8/js/bootstrap.bundle.min.js" defer><\/script>`
+                    : `    <script src="./assets/frameworks/${frameworkAssets.bootstrapJs}" defer><\/script>`
                 : '';
             return [cssLink, iconsLink, jsScript].filter(Boolean).join('\n');
         }
         case 'tailwind': {
             const iconsLink = inline && content.iconsCss
                 ? `    <style>${content.iconsCss}</style>`
-                : `    <link href="./assets/frameworks/bootstrap-icons/1.13.2/css/bootstrap-icons.min.css" rel="stylesheet">`;
+                : `    <link href="./assets/frameworks/${frameworkAssets.iconsCss}" rel="stylesheet">`;
             const jsScript = includeJs
                 ? inline && content.js
                     ? `    <script>${content.js}<\/script>`
@@ -910,20 +911,20 @@ function buildFrameworkAssetFiles(
 
     if (framework === 'bootstrap-5') {
         if (assets.css) {
-            files.push({path: 'assets/frameworks/bootstrap/5.3.8/css/bootstrap.min.css', content: assets.css})
+            files.push({path: `assets/frameworks/${frameworkAssets.bootstrapCss}`, content: assets.css})
         }
         if (assets.iconsCss) {
-            files.push({path: 'assets/frameworks/bootstrap-icons/1.13.2/css/bootstrap-icons.min.css', content: assets.iconsCss})
+            files.push({path: `assets/frameworks/${frameworkAssets.iconsCss}`, content: assets.iconsCss})
         }
         if (assets.js) {
-            files.push({path: 'assets/frameworks/bootstrap/5.3.8/js/bootstrap.bundle.min.js', content: assets.js})
+            files.push({path: `assets/frameworks/${frameworkAssets.bootstrapJs}`, content: assets.js})
         }
         // Bootstrap Icons font files are referenced by the CSS via relative ../fonts/ path
         // They need to be available, but we cannot fetch binary files from the renderer.
         // For now, non-inlined Tailwind/Bootstrap exports fall back to CDN unless icons are inlined as base64.
     } else if (framework === 'tailwind') {
         if (assets.iconsCss) {
-            files.push({path: 'assets/frameworks/bootstrap-icons/1.13.2/css/bootstrap-icons.min.css', content: assets.iconsCss})
+            files.push({path: `assets/frameworks/${frameworkAssets.iconsCss}`, content: assets.iconsCss})
         }
         if (assets.js) {
             files.push({path: 'assets/frameworks/tailwind/tailwindcss-browser.js', content: assets.js})

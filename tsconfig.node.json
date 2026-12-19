@@ -3,10 +3,11 @@
     "target": "ES2020",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "rewriteRelativeImportExtensions": true,
     "composite": true,
     "skipLibCheck": true,
     "allowSyntheticDefaultImports": true,
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "scripts/frameworkFontCors.ts", "scripts/monacoCancellation.ts", "scripts/monacoSanitizer.ts"]
+  "include": ["electron.vite.config.ts", "vite.config.ts", "scripts/frameworkFontCors.ts", "scripts/monacoCancellation.ts", "scripts/monacoSanitizer.ts"]
 }

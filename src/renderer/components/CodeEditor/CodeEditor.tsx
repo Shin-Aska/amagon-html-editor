@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Braces, Check, CodeXml, FileCode, IndentIncrease, LocateFixed, Replace, Search, Settings2 } from "lucide-react";
-import Editor, { type OnMount } from "@monaco-editor/react";
-import type * as Monaco from "monaco-editor";
+import Editor from "@monaco-editor/react";
+import type * as Monaco from "monaco-editor/editor";
 import { applyMonacoTheme } from "./localMonaco";
 import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
@@ -374,7 +374,7 @@ export default function CodeEditor(): JSX.Element {
     if (!monaco) return;
     applyMonacoTheme(monaco);
   }
-  const onMount: OnMount = (editor, monaco) => {
+  const onMount = (editor: Monaco.editor.IStandaloneCodeEditor, monaco: typeof Monaco) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
     const initialModel = editor.getModel();

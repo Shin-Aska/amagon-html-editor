@@ -8,7 +8,7 @@ test("bundled stylesheets and fonts work through a fast preview shutdown", async
   const root = await mkdtemp(path.join(os.tmpdir(), "amagon-framework-"));
   const harness = await launchPortableEditor(root);
   const { page } = harness;
-  const css = "app-framework://asset/bootstrap/5.3.8/css/bootstrap.min.css";
+  const css = "app-framework://asset/bootstrap/5.3.9/css/bootstrap.min.css";
   try {
     await expect(page.getByRole("button", { name: /New Project/ })).toBeVisible();
     const assets = await page.evaluate(async (url) => {

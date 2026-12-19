@@ -1,23 +1,19 @@
-import {defineConfig, externalizeDepsPlugin} from 'electron-vite'
+import {defineConfig} from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import {resolve} from 'path'
-import {frameworkFontCors} from './scripts/frameworkFontCors'
-import {monacoCancellation} from './scripts/monacoCancellation'
-import {monacoSanitizer} from './scripts/monacoSanitizer'
+import {frameworkFontCors} from './scripts/frameworkFontCors.ts'
+import {monacoCancellation} from './scripts/monacoCancellation.ts'
+import {monacoSanitizer} from './scripts/monacoSanitizer.ts'
 
 export default defineConfig({
-  main: {
-    plugins: [externalizeDepsPlugin()]
-  },
-  preload: {
-    plugins: [externalizeDepsPlugin()]
-  },
+  main: {},
+  preload: {},
   renderer: {
     root: 'src/renderer',
     publicDir: resolve(__dirname, 'public'),
     build: {
       copyPublicDir: true,
-      rollupOptions: {
+      rolldownOptions: {
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
           canvas: resolve(__dirname, 'src/renderer/canvas.html')

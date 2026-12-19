@@ -2,7 +2,6 @@ import * as electron from "electron";
 import * as path from "path";
 import * as fs from "fs/promises";
 import { existsSync } from "fs";
-import { fileURLToPath } from "url";
 import { execFile } from "child_process";
 import { randomUUID } from "crypto";
 import { getFonts } from "font-list";
@@ -48,8 +47,7 @@ const BrowserWindowCtor = electron.BrowserWindow;
 // Globals
 // ---------------------------------------------------------------------------
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const moduleDirectory = import.meta.dirname;
 
 let stopMcp: (() => void) | undefined;
 let currentProjectDir: string | null = null;
@@ -74,7 +72,7 @@ const googleFonts = createGoogleFontsService({
 }, getMimeType);
 
 const windowController = createMainWindowController({
-  moduleDirectory: __dirname,
+  moduleDirectory,
   rendererUrl: process.env.ELECTRON_RENDERER_URL,
   platform: process.platform,
   createRequestId: randomUUID,
@@ -162,7 +160,7 @@ function registerIpcHandlers(): void {
     onAppearance: (mode) => {
       const window = windowController.getMainWindow();
       if (!window || window.isDestroyed() || process.platform === "darwin") return;
-      window.setIcon(path.join(__dirname, "../../assets", mode === "light" ? "overprint.png" : "icons/256x256.png"));
+      window.setIcon(path.join(moduleDirectory, "../../assets", mode === "light" ? "overprint.png" : "icons/256x256.png"));
     },
     getUserDataPath: () => app.getPath("userData"),
     readFile: fs.readFile,
@@ -193,7 +191,7 @@ function registerIpcHandlers(): void {
     maskApiKey,
   });
 
-  stopMcp = registerMcpIpc(windowController.getMainWindow, projectSessions, __dirname);
+  stopMcp = registerMcpIpc(windowController.getMainWindow, projectSessions, moduleDirectory);
   registerCanvasPreviewIpc(ipcMain, windowController.getMainWindow, projectSessions);
 
   projectService = registerProjectRuntime({
@@ -237,7 +235,7 @@ if (hasSingleInstanceLock) app.whenReady().then(async () => {
   registerAppProtocols({
     isPackaged: app.isPackaged,
     appPath: app.getAppPath(),
-    moduleDirectory: __dirname,
+    moduleDirectory,
     protocol,
     exists: existsSync,
     readFile: fs.readFile,

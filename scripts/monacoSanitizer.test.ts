@@ -30,6 +30,6 @@ describe('Monaco sanitizer', () => {
         if (!('output' in output)) throw new Error('Expected a complete Vite build')
         const chunk = output.output[0]
         expect(chunk.code).toContain(version)
-        expect(chunk.code).not.toContain('DOMPurify 3.1.7')
+        expect(chunk.code).not.toContain('DOMPurify 3.4.17')
     })
 })

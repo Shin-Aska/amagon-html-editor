@@ -1,19 +1,19 @@
 import { APP_CSS_TOKENS, type AppPalette } from "../../themes/appThemes";
 import { monacoAppTheme } from "./editorSupport";
 import { loader } from "@monaco-editor/react";
-import * as localMonaco from "monaco-editor/esm/vs/editor/editor.api";
-import "monaco-editor/esm/vs/editor/editor.all";
-import "monaco-editor/esm/vs/basic-languages/html/html.contribution";
-import "monaco-editor/esm/vs/basic-languages/css/css.contribution";
-import "monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution";
-import "monaco-editor/esm/vs/language/json/monaco.contribution";
-import "monaco-editor/esm/vs/language/html/monaco.contribution";
-import "monaco-editor/esm/vs/language/css/monaco.contribution";
-import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
-import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
-import cssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
-import jsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
-import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
+import * as localMonaco from "monaco-editor/editor";
+import "monaco-editor/features/register.all";
+import "monaco-editor/languages/definitions/html/register";
+import "monaco-editor/languages/definitions/css/register";
+import "monaco-editor/languages/definitions/javascript/register";
+import "monaco-editor/languages/features/json/register";
+import "monaco-editor/languages/features/html/register";
+import "monaco-editor/languages/features/css/register";
+import editorWorker from "monaco-editor/editor/editor.worker?worker";
+import htmlWorker from "monaco-editor/languages/features/html/html.worker?worker";
+import cssWorker from "monaco-editor/languages/features/css/css.worker?worker";
+import jsonWorker from "monaco-editor/languages/features/json/json.worker?worker";
+import tsWorker from "monaco-editor/languages/features/typescript/ts.worker?worker";
 
 (globalThis as unknown as { MonacoEnvironment?: unknown }).MonacoEnvironment = {
   getWorker(_moduleId: string, label: string) {

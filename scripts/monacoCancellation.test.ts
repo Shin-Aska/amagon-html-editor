@@ -2,8 +2,8 @@
 import {readFileSync} from 'node:fs'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
-import {Delayer} from 'monaco-editor/esm/vs/base/common/async.js'
-import {errorHandler, onUnexpectedError} from 'monaco-editor/esm/vs/base/common/errors.js'
+import {Delayer} from 'monaco-editor/base/common/async.js'
+import {errorHandler, onUnexpectedError} from 'monaco-editor/base/common/errors.js'
 import {handleMonacoHighlightCancellation, isMonacoWordHighlighter} from './monacoCancellation'
 
 const source = readFileSync(path.resolve('node_modules/monaco-editor/esm/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.js'), 'utf8')

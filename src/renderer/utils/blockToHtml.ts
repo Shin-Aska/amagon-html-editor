@@ -1,3 +1,4 @@
+import {frameworkAssets} from '../../shared/frameworkAssets'
 import {createElement} from 'react'
 import {componentRegistry} from '../registry/ComponentRegistry'
 import type {WidgetType} from '../../shared/editor/widgetTypes'
@@ -31,9 +32,9 @@ import {
 import type {Block, FrameworkChoice, Page, PageFolder} from '../store/types'
 
 const FRAMEWORK_BASE_PATH = 'app-framework://asset'
-const BOOTSTRAP_PAGE_CSS_URL = `${FRAMEWORK_BASE_PATH}/bootstrap/5.3.8/css/bootstrap.min.css`
-const BOOTSTRAP_ICONS_PAGE_CSS_URL = `${FRAMEWORK_BASE_PATH}/bootstrap-icons/1.13.2/css/bootstrap-icons.min.css`
-const BOOTSTRAP_PAGE_JS_URL = `${FRAMEWORK_BASE_PATH}/bootstrap/5.3.8/js/bootstrap.bundle.min.js`
+const BOOTSTRAP_PAGE_CSS_URL = `${FRAMEWORK_BASE_PATH}/${frameworkAssets.bootstrapCss}`
+const BOOTSTRAP_ICONS_PAGE_CSS_URL = `${FRAMEWORK_BASE_PATH}/${frameworkAssets.iconsCss}`
+const BOOTSTRAP_PAGE_JS_URL = `${FRAMEWORK_BASE_PATH}/${frameworkAssets.bootstrapJs}`
 const TAILWIND_PAGE_JS_URL = `${FRAMEWORK_BASE_PATH}/tailwind/tailwindcss-browser.js`
 const BUTTON_VARIANT_CLASS_PATTERN = /^btn(?:-outline)?-(?:primary|secondary|success|danger|warning|info|light|dark|link)$/
 

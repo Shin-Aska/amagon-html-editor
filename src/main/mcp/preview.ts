@@ -1,3 +1,4 @@
+import { frameworkAssets } from "../../shared/frameworkAssets";
 import { randomBytes } from "node:crypto";
 import { app, BrowserWindow, session, type Session } from "electron";
 import { existsSync } from "node:fs";
@@ -10,7 +11,7 @@ import type { ProjectSessionRegistry } from "../projects/projectSession";
 let isolated: Session | undefined;
 let capturing = false;
 const sizes = { desktop: [1366, 900], tablet: [768, 1024], mobile: [390, 844] };
-const bootstrap = "app-framework://asset/bootstrap/5.3.8/js/bootstrap.bundle.min.js";
+const bootstrap = `app-framework://asset/${frameworkAssets.bootstrapJs}`;
 
 function previewSession(sessions: ProjectSessionRegistry, moduleDirectory: string) {
   if (isolated) return isolated;

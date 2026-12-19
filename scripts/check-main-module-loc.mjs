@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import ts from "typescript";
+import { parseSync } from "vite";
 
 const argv = process.argv.slice(2);
 const maxIndex = argv.indexOf("--max");
@@ -27,23 +27,17 @@ const resolveRelativeImport = (fromFile, specifier) => {
   return candidates.find((candidate) => fs.existsSync(candidate));
 };
 
+const parse = (file, source) => {
+  const result = parseSync(file, source);
+  if (result.errors.length) throw new Error(`${file}: ${result.errors[0].message}`);
+  return result;
+};
+
 const importsFor = (file) => {
-  const source = fs.readFileSync(file, "utf8");
-  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-  const specifiers = sourceFile.statements.flatMap((statement) => {
-    if (ts.isImportDeclaration(statement)) {
-      if (statement.importClause?.isTypeOnly) return [];
-      return ts.isStringLiteral(statement.moduleSpecifier) ? [statement.moduleSpecifier.text] : [];
-    }
-    if (ts.isExportDeclaration(statement)) {
-      if (statement.isTypeOnly) return [];
-      return statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)
-        ? [statement.moduleSpecifier.text]
-        : [];
-    }
-    return [];
-  });
-  return specifiers
+  const { program } = parse(file, fs.readFileSync(file, "utf8"));
+  return program.body
+    .filter((statement) => statement.importKind === "value" || statement.exportKind === "value")
+    .flatMap((statement) => statement.source ? [statement.source.value] : [])
     .filter((specifier) => specifier.startsWith("."))
     .map((specifier) => resolveRelativeImport(file, specifier))
     .filter((candidate) => candidate !== undefined);
@@ -74,16 +68,18 @@ const measure = (file) => {
   const source = fs.readFileSync(file, "utf8");
   const physical = source.split(/\r?\n/).length - (source.endsWith("\n") ? 1 : 0);
   const nonblank = source.split(/\r?\n/).filter((line) => line.trim().length > 0).length;
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, source);
-  const tokenLines = new Set();
-  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
-    const start = scanner.getTokenPos();
-    const end = scanner.getTextPos();
-    const startLine = source.slice(0, start).split(/\r?\n/).length;
-    const endLine = source.slice(0, Math.max(start, end - 1)).split(/\r?\n/).length;
-    for (let line = startLine; line <= endLine; line += 1) tokenLines.add(line);
+  // Mask only parser-identified comments. Regex literals and template text
+  // may contain comment delimiters and must still count as code.
+  const { comments } = parse(file, source);
+  let code = "";
+  let cursor = 0;
+  for (const { start, end } of comments) {
+    code += source.slice(cursor, start) + source.slice(start, end).replace(/[^\r\n]/g, " ");
+    cursor = end;
   }
-  return { file: file.replaceAll("\\", "/"), physical, nonblank, pure: tokenLines.size };
+  code += source.slice(cursor);
+  const pure = code.split(/\r?\n/).filter((line) => line.trim().length > 0).length;
+  return { file: file.replaceAll("\\", "/"), physical, nonblank, pure };
 };
 
 if (cycleIndex >= 0) {

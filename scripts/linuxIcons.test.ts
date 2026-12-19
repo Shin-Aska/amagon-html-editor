@@ -26,6 +26,7 @@ it('uses the square Prism master for the launcher set and ships a matching Overp
 it('keeps the launcher filename and Electron X11/Wayland identity synchronized', () => {
   const config = JSON.parse(readFileSync('package.json', 'utf8'));
   expect(config.desktopName).toBe(`${config.name}.desktop`);
-  expect(config.build.linux.syncDesktopName).toBe(true);
+  // electron-builder 27 always derives the launcher filename from desktopName.
+  expect(config.build.linux).not.toHaveProperty('syncDesktopName');
   expect(config.build.linux.icon).toBe('assets/icons');
 });
