@@ -97,12 +97,13 @@ jobs:
           files=(*.exe *.AppImage *.deb)
           test "${#files[@]}" -eq 3
           sha256sum -- "${files[@]}" > SHA256SUMS.txt
-          if release=$(gh release view "$tag" --json isDraft,targetCommitish); then
-            jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' <<< "$release" >/dev/null || {
-              echo "Only an unpublished draft for this exact commit can receive installers." >&2
-              exit 1
-            }
-          else
+          # Stop on lookup errors to avoid duplicating a draft.
+          matches=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -sc --arg tag "$tag" '[.[][] | select(.tag_name == $tag)]')
+          if [[ "$matches" == "[]" ]]; then
             gh release create "$tag" --draft --target "$GITHUB_SHA" --title "$version" --notes ""
+          elif ! jq -e --arg sha "$GITHUB_SHA" 'length == 1 and .[0].draft and .[0].target_commitish == $sha' <<< "$matches" >/dev/null; then
+            echo "Only an unpublished draft for this exact commit can receive installers." >&2
+            exit 1
           fi
           gh release upload "$tag" "${files[@]}" SHA256SUMS.txt
