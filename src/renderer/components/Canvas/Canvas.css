@@ -61,7 +61,6 @@
     height: 100%;
     border: none;
     background: #fff;
-    transition: width 0.3s ease;
 }
 
 .canvas-loading {

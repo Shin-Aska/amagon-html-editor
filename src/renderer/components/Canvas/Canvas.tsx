@@ -154,6 +154,28 @@ function Canvas({pausePreview = false}: {pausePreview?: boolean}): JSX.Element {
     const activeTabIndex = useEditorStore((s) => s.activeTabIndex);
     const exitTabEditMode = useEditorStore((s) => s.exitTabEditMode);
 
+    useEffect(() => {
+        const frame = iframeRef.current
+        const container = frame?.parentElement
+        if (!frame || !container || typeof ResizeObserver === 'undefined') return
+
+        // The outer panels can enforce their minimums during resize delivery.
+        // Give the page and its selection observers only the final, unscaled size.
+        let pending = 0
+        const observer = new ResizeObserver(([{contentRect}]) => {
+            cancelAnimationFrame(pending)
+            pending = requestAnimationFrame(() => {
+                frame.style.width = `${contentRect.width}px`
+                frame.style.height = `${contentRect.height}px`
+            })
+        })
+        observer.observe(container)
+        return () => {
+            observer.disconnect()
+            cancelAnimationFrame(pending)
+        }
+    }, [framework, assetRevision])
+
     const blocksRef = useRef(blocks);
     useEffect(() => {
         blocksRef.current = blocks

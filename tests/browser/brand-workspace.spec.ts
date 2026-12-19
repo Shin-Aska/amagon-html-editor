@@ -86,6 +86,44 @@ test('Prism and Overprint share the launcher, editor and visual preview without 
     expect(errors).toEqual([])
 })
 
+test('resizing past panel minimums keeps the canvas selection aligned without resize loops', async ({page}) => {
+    await page.setViewportSize({width: 1440, height: 900})
+    await page.goto('/')
+    await page.getByRole('button', {name: /New Project/}).click()
+    await page.getByLabel('Project Name').fill('Resize check')
+    await page.getByRole('button', {name: 'Create Project', exact: true}).click()
+    await page.getByRole('button', {name: 'Skip for now'}).click()
+    const frame = page.locator('.canvas-iframe')
+    const canvas = frame.contentFrame()
+    const heading = canvas.getByRole('heading', {name: 'Welcome to Resize check'})
+    await heading.click()
+    await page.mouse.move(1, 1)
+    await expect(canvas.locator('.editor-overlay--selected')).toBeVisible()
+    // Chromium reports missed ResizeObserver deliveries as window error events.
+    await canvas.locator('html').evaluate(root => {
+        window.addEventListener('error', event => {
+            if (event.message.includes('ResizeObserver')) root.dataset.resizeError = event.message
+        })
+    })
+    for (const width of [1000, 1440, 1100, 1380]) {
+        await page.setViewportSize({width, height: 900})
+        await expect.poll(() => frame.evaluate(el => el.clientWidth === el.parentElement?.clientWidth)).toBe(true)
+        await expect.poll(() => heading.evaluate(el => {
+            const box = el.getBoundingClientRect()
+            const outline = document.querySelector('.editor-overlay--selected')?.getBoundingClientRect()
+            return outline && Math.max(Math.abs(box.left - outline.left), Math.abs(box.top - outline.top),
+                Math.abs(box.width - outline.width), Math.abs(box.height - outline.height))
+        })).toBeLessThan(1)
+    }
+    await page.getByRole('button', {name: 'Switch to mobile viewport'}).click()
+    await expect.poll(() => frame.evaluate(el => el.clientWidth)).toBe(390)
+    await page.getByTitle('Zoom Out', {exact: true}).click()
+    await expect.poll(() => frame.evaluate(el => [
+        el.clientWidth, Math.round(el.getBoundingClientRect().width)
+    ])).toEqual([Math.round(390 / 0.9), 390])
+    await expect(canvas.locator('html')).not.toHaveAttribute('data-resize-error', /./)
+})
+
 test('a framework starter opens the right wizard and compact panels leave the canvas available', async ({page}) => {
     await page.setViewportSize({width: 390, height: 780})
     await page.goto('/')
