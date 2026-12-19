@@ -6,7 +6,7 @@ Use the mode switch beside Settings, or the Light mode and Dark mode buttons on 
 
 A connected desktop MCP client can inspect UI palettes and [propose a custom theme](mcp.md#customize-amagons-ui-colors) in **Review edits**. Approve the paired palettes in Amagon to save them in **My themes**. The client can also propose a mode change, activate a family or update and delete a custom theme. In [YOLO mode](mcp.md#edit-without-review-in-yolo-mode), these changes save immediately across projects without a review. Page undo does not reverse appearance changes.
 
-Choose one of seven built-in families in **Settings → Appearance**. Amagon 2, Amagon Classic, Graphite, Ocean, Forest, Rose, and Sandstone each include a light and a dark palette. Selecting a family preserves the current mode. The launcher artwork follows that mode across all families.
+Choose one of seven built-in families in **Settings → Appearance**. Amagon 2, Amagon Classic, Graphite, Ocean, Forest, Rose, and Sandstone each include a light and a dark palette. Selecting a family preserves the current mode. The welcome screen uses the active palette for the folded artwork, wordmark and buttons. Dark mode adds fine lines to the folds. Light mode uses halftone dots. You can preview these changes while customizing a theme.
 
 On upgrade, the previous unversioned Classic default becomes Amagon 2. To keep the former appearance, choose **Amagon Classic** again. Other saved families and custom palettes carry over automatically.
 

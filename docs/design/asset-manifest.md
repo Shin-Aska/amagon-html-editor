@@ -30,7 +30,7 @@ Claude prompts, docs, and visual regression setup.
 | `assets/app.png` | 1024 × 1024 | PNG | Prism master for packaging and Linux icon generation |
 | `assets/overprint.png` | 256 × 256 | PNG | Light mode window icon on Windows and Linux |
 | `src/renderer/brand/*.svg` | Scalable | SVG | Wordmarks, symbols and browser icons for both modes |
-| `src/renderer/brand/prism.png` and `src/renderer/brand/overprint.png` | 1774 × 887 | PNG | Decorative launcher illustrations |
+| `src/renderer/brand/prism.png` and `src/renderer/brand/overprint.png` | 1774 × 887 | PNG | Standalone promotional illustrations. The welcome screen draws its folds in CSS. |
 | `assets/app.ico` | Multi-size Windows icon | ICO | Windows package icon; do not use as design mock source |
 
 ## Notes For Claude Design Work

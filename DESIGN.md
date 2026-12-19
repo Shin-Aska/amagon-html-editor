@@ -2,7 +2,7 @@
 
 ## 1. Atmosphere & Identity
 
-The Amagon 2 wordmark joins a folded A to a raised 2. Prism pairs blue glass with ink-colored panels in dark mode. Overprint pairs warm paper and layered red ink in light mode. Use the full wordmark and illustration at launch, the symbol in the editor, and the square icon for the desktop and browser. Keep the site canvas faithful to its own theme.
+The Amagon 2 wordmark joins a folded A to a raised 2. Prism pairs blue glass with ink-colored panels in dark mode. Overprint pairs warm paper and layered red ink in light mode. Use the full wordmark and folded artwork at launch, the symbol in the editor, and the square icon for the desktop and browser. Keep the site canvas faithful to its own theme.
 
 ## 2. Color
 
@@ -36,8 +36,8 @@ The Amagon 2 wordmark joins a folded A to a raised 2. Prism pairs blue glass wit
 
 | Level | Size | Weight | Line Height | Tracking | Usage |
 |-------|------|--------|-------------|----------|-------|
-| Welcome wordmark | Up to 438px wide | SVG | Intrinsic | Fixed | Mode-specific Amagon 2 artwork |
-| Welcome promise | 16–24px | 445 | 1.38 | -0.036em | Design visually. Own the HTML. |
+| Welcome wordmark | Up to 388px wide | SVG | Intrinsic | Fixed | Original Prism and Overprint colors by default, tinted for other palettes |
+| Welcome promise | 14–24px | 445 | 1.38 | -0.036em | Design visually. Own the HTML. |
 | Panel title | 14px | 600 | 1.3 | 0 | Inspector and toolbar headings |
 | Control text | 13px | 400 | 1.4 | 0 | Inputs and selects |
 | Field label | 12px | 400 | 1.4 | 0 | Inspector labels |
@@ -78,7 +78,9 @@ All spacing derives from 4px.
 
 ### Welcome screen
 
-The illustration spans the window. Align the wordmark, controls, project grid and footer to the same centered area, up to 1180px wide. On desktop, reserve roughly half the viewport height for the artwork. At 900 × 600, shorten the illustration and keep the primary actions, one row of projects and the footer in view. Allow longer project lists to scroll. At narrow widths, place the illustration above the actions.
+Align the wordmark, controls, project grid and footer in a centered area up to 1180px wide. The header takes up about 40% of a typical desktop window. At 900 × 600, keep the primary actions, one row of projects and the footer in view. Allow longer project lists to scroll.
+
+Draw the folds on the right with CSS. Use the active app accent for the gradients, fine lines in dark mode and halftone dots in light mode. Fade the folds behind the controls on narrow screens. The artwork and wordmark follow live palette previews in Settings.
 
 ### Grid
 

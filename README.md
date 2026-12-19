@@ -17,7 +17,7 @@
 
 Choose **New Project**, open an existing file, or start directly with Bootstrap 5, Tailwind CSS, or vanilla HTML and CSS. After you open a project, switch between a gallery and a list of recent files. Search by name, path, or framework, and use the project menu to pin a favorite or remove an entry.
 
-Use the sun or moon on the welcome screen or in the editor to switch between **Prism** in dark mode and **Overprint** in light mode. Your website keeps its own colors. Find the previous Amagon Classic palette and other themes under **Settings → Appearance**.
+Use the sun or moon on the welcome screen or in the editor to switch modes. The default theme pairs **Prism** in dark mode with **Overprint** in light mode. Pick another theme, including Amagon Classic, or create your own in **Settings → Appearance**. The welcome artwork follows your palette. Your website keeps its own colors.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/editor-2-light.png">

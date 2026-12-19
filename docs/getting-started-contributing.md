@@ -132,7 +132,7 @@ Start with `src/renderer/registry/ComponentRegistry.ts` and `registerBlocks.ts` 
 
 ## Application appearance and code editing
 
-The default **Amagon 2** family (`amagon-2`) pairs Prism in dark mode with Overprint in light mode. The wordmark, symbol, and launcher artwork in `src/renderer/brand/` follow the mode. Existing custom and non-default selections survive upgrades. Settings from the previous release stored Classic by default. On upgrade, an unversioned Classic selection moves to Amagon 2. Choosing Amagon Classic again saves the preference with `appColorThemeVersion: 2`.
+The default **Amagon 2** family (`amagon-2`) pairs Prism in dark mode with Overprint in light mode. The SVG marks in `src/renderer/brand/` follow the mode. The welcome screen colors its wordmark and CSS folds from the active app palette, including live previews. Existing custom and non-default selections survive upgrades. Settings from the previous release stored Classic by default. On upgrade, an unversioned Classic selection moves to Amagon 2. Choosing Amagon Classic again saves the preference with `appColorThemeVersion: 2`.
 
 The launcher offers framework shortcuts on first use, then a searchable gallery or list with pins. Desktop thumbnails come from the active, saved canvas. The isolated preload measures the visible iframe. The main process checks the calling frame, active session, and capture bounds. The renderer keeps up to ten JPEGs in local storage and drops a thumbnail when the project is removed from recents. Missing previews use initials. Opening and removing desktop recents always use their opaque IDs.
 
