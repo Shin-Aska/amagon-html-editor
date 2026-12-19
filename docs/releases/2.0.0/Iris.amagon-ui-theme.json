@@ -1,0 +1,48 @@
+{
+  "format": "amagon-ui-theme",
+  "version": 1,
+  "theme": {
+    "id": "iris",
+    "name": "Iris",
+    "light": {
+      "bgPrimary": "#f4f1fe",
+      "bgSecondary": "#ece6fc",
+      "bgSurface": "#fffefe",
+      "bgHover": "#e6dcf9",
+      "textPrimary": "#261943",
+      "textSecondary": "#504366",
+      "textMuted": "#665978",
+      "border": "#d3c9e9",
+      "accent": "#6e42c8",
+      "accentHover": "#56309f",
+      "selection": "#e1d4ff",
+      "danger": "#B21C45",
+      "success": "#20684C",
+      "warning": "#8a4e0b",
+      "syntaxTag": "#5d31b9",
+      "syntaxString": "#21644e",
+      "syntaxComment": "#685c7e",
+      "syntaxKeyword": "#9c2d6e"
+    },
+    "dark": {
+      "bgPrimary": "#181425",
+      "bgSecondary": "#211b33",
+      "bgSurface": "#302644",
+      "bgHover": "#403357",
+      "textPrimary": "#f9f5ff",
+      "textSecondary": "#d7cbea",
+      "textMuted": "#b3a7c9",
+      "border": "#4a3f62",
+      "accent": "#bd9bff",
+      "accentHover": "#d9c2ff",
+      "selection": "#453568",
+      "danger": "#ff97b0",
+      "success": "#7ce7c7",
+      "warning": "#ffc181",
+      "syntaxTag": "#bd9bff",
+      "syntaxString": "#95ebc2",
+      "syntaxComment": "#b2a6c5",
+      "syntaxKeyword": "#ffafe4"
+    }
+  }
+}

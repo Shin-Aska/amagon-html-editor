@@ -1,46 +1,47 @@
 # Amagon 2.0.0
 
-## Find your way around Amagon 2
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="amagon-2-prism.png">
+  <img src="amagon-2-overprint.png" alt="Amagon 2 welcome screen with New Project, Open Project and four recent website previews">
+</picture>
 
-Choose **Tutorials → Getting started** on the welcome screen to explore framework choices or find recent projects. In the [editor walkthrough](../../tutorial.md#start-with-your-own-page), try Canvas, Split and Code, preview a page at different widths, and switch between **Prism** and **Overprint** without changing the site’s colors.
+**Design visually. Own the HTML.** Amagon 2 brings the canvas, code and preview into one workspace. Build a site offline, save it as a portable `.amg` project and export ordinary website files. On desktop, you can also invite a local assistant to inspect the project or propose changes.
 
-**Ctrl+E** toggles Split view. **Ctrl+Shift+E** opens Export.
+## A new home for your projects
 
-## Try 2.0 on a sample site
+Start with **Bootstrap 5**, **Tailwind CSS** or **vanilla HTML and CSS**. When you come back, find a project by its thumbnail, search by name, folder or framework, or pin a favorite.
 
-**What’s new in 2.0** opens on your first desktop project in 2.0 unless you disabled startup tutorials. Practice testing a mobile FAQ, reviewing an edit on another page and detaching a shared footer without connecting a client. Choose **Explore the editor** to learn the canvas, saving and export.
+**Prism** is the new dark theme and **Overprint** is its light counterpart. The welcome artwork and code editor follow your palette. Your site keeps its own colors. To try a violet palette, save the [Iris theme file](Iris.amagon-ui-theme.json), open **Settings → Appearance → Import JSON** and choose **Save theme**.
 
-Choose **More topics** at the end of a lesson to try another of the [three desktop topics](../../tutorial.md#continue-with-another-topic). Amagon remembers which ones you’ve finished. Reopen the list from **Global Settings → General → Tutorial topics** with a project open. You can finish the media and publishing lessons without importing files or deploying a site.
+## From a heading to its HTML
+
+Click a heading on the canvas and choose **Split** to highlight its HTML. Switch to **Code** for more room, then return to **Canvas** to check the result at desktop, tablet and phone widths. **Ctrl+E** toggles Split. **Ctrl+Shift+E** opens Export.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/editor-2.png">
+  <img src="../../images/editor-2-light.png" alt="The Loopform heading selected on the canvas with its matching HTML highlighted in Split view">
+</picture>
+
+Choose **Tutorials** on the welcome screen for a [guided walkthrough](../../tutorial.md). On desktop, **Getting started** takes you through the editor. **What’s new in 2.0** lets you test a mobile FAQ, review a change on another page and detach a shared footer on a sample site. You can practice without connecting a client or changing your work.
 
 ## Connect your own assistant
 
-Amagon now shares an open desktop project with a local MCP client such as Codex. The client handles chat, model selection and provider credentials. Amagon handles the document, canvas, change review and undo history.
+Sharing starts **off**. Open a desktop project and choose **Settings → MCP Server** to connect a trusted client such as Codex.
 
-To try it, open a project and go to **Global Settings → MCP Server → Start sharing**. Copy the configuration into your client, reconnect and ask it to check the page for missing image descriptions or show you the mobile layout.
+- **Read only** gives the client 16 tools for inspecting the live project, including unsaved edits. Try asking it to check the mobile layout.
+- **Review edits** adds 24 tools. Review a proposed change, apply or reject it, and undo a batch of widget edits in one step.
+- **[YOLO mode](../../mcp.md#edit-without-review-in-yolo-mode)** lets a trusted client apply edits and deletions immediately for one session. You still choose files and confirm exports. App theme changes are outside project undo.
 
-**Read only** is the default and gives the client 16 tools for inspecting the live project, including unsaved edits. Both editing modes offer 40 tools in total. A client can highlight a widget, define a custom widget type and change pages, themes and CSS. You can undo a batch of widget edits in one step.
+![Review the proposed Spotlight widget and its live Night market preview before applying it](../../images/mcp-widget-review.png)
 
-- **Review edits** lets you inspect each proposed change in Amagon and decide whether to apply it.
-- **[YOLO mode](../../mcp.md#edit-without-review-in-yolo-mode)** lets a trusted client apply edits and deletions immediately for one session. Changes to app-wide UI themes save outside project undo. You still choose files and confirm exports.
-
-Edit a page by ID while keeping another page open. Link headers, footers or other sections across pages and review the affected pages together. Detach one copy in the inspector to customize it. Clients can also test links, form controls, responsive layouts and Bootstrap interactions in an offline browser, with a screenshot of the final step.
-
-![Reviewing a proposed pricing section](../../images/mcp-review.png)
-
-Sharing starts off. Each session has a new token and ends when you stop sharing, close or switch projects, reload the editor or quit. Only connect trusted clients. They can send project content to their model providers. Preview images are static and skip scripts and remote resources.
-
-[Set up a client and explore the tools](../../mcp.md) · [Read the validation report](validation.md)
-
-## Closing a project
-
-Unsaved edits now bring up one dialog with **Save**, **Discard** and **Cancel**. Escape keeps the project open. If a save fails, your edits stay available. When an HTML draft has errors, cancel to fix it or discard your edits. Save is disabled until the draft is valid.
-
-Simply reopening a saved project, switching pages or opening Export leaves the saved status intact.
-
-![A single prompt with Discard, Cancel and Save for the Field Notes project](../../images/unsaved-changes.png)
+You can [define a project widget](../../mcp.md#define-a-project-widget-type) with its own inspector fields, link a header across pages, or test links and forms in an offline browser. Sharing ends when you stop it, close or switch projects, reload the editor or quit. Your client may send content to its model provider. [Read the connection guide](../../mcp.md) before sharing sensitive work.
 
 ## Upgrading from 1.x
 
-The built-in chat, provider settings and AI generation shortcuts have been removed. Amagon no longer reads previous AI settings. Existing provider keys stay in the old local configuration file and are never copied to a client.
+Your projects need no conversion for MCP. The built-in chat, provider settings and generation shortcuts have been removed. Your chosen client handles models and credentials. Amagon leaves your previous AI settings and provider keys in their original location and no longer reads them.
 
-You can continue to design, edit HTML, CSS and JavaScript, save projects, export and publish without connecting a client. Your existing project files need no migration for MCP. The desktop app hosts the server. The browser editor remains available for manual editing.
+If you close a project with unsaved edits, one dialog offers **Save**, **Discard** and **Cancel**. A failed save keeps your edits open. If the HTML draft has errors, cancel to fix them before saving.
+
+## Downloads
+
+Choose the Windows x64 installer (`.exe`), Linux x64 AppImage or Debian package (`.deb`) under **Assets**. The Windows installer is unsigned. Check your download against `SHA256SUMS.txt`. [See the validation report](validation.md).
