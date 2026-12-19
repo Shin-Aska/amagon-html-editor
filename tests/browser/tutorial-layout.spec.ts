@@ -66,6 +66,11 @@ test('resizing during a lesson keeps the right panel visible and allows a real d
         await lesson(page, id).getByRole('button', {name: 'Next'}).click()
     }
     await expect(lesson(page, 'drag-widget')).toBeVisible()
+    await page.evaluate(() => {
+        window.addEventListener('error', event => {
+            if (event.message.includes('ResizeObserver')) document.body.dataset.tourResizeError = event.message
+        })
+    })
     await page.setViewportSize({width: 390, height: 780})
     const drawer = page.locator('.drawer-sidebar')
     await expect(drawer.locator('[data-tutorial="sidebar-tab-widgets"]')).toHaveAttribute('aria-pressed', 'true')
@@ -88,6 +93,7 @@ test('resizing during a lesson keeps the right panel visible and allows a real d
     await page.setViewportSize({width: 1280, height: 780})
     await expect(page.locator('#panel-right .inspector')).toBeVisible()
     await expect(lesson(page, 'inspector')).toBeVisible()
+    await expect(page.locator('body')).not.toHaveAttribute('data-tour-resize-error', /./)
     await page.keyboard.press('Escape')
     await expect(page.locator('.tutorial-overlay')).toHaveCount(0)
 })

@@ -23,7 +23,7 @@ The shutdown checks opened a launcher with ten recent projects 16 times, opened 
 
 - Imported [Iris](Iris.amagon-ui-theme.json), reloaded the editor, switched modes, canceled a preview and restored Prism and Overprint. The welcome artwork followed the palette without fetching the old PNGs. The New Project button reached at least 4.5 to 1 text contrast for seven test accents in each mode. Forced colors were also checked.
 - A new regression test caught a resize loop at the minimum panel widths before the fix. It checks that the selected heading and its outline stay aligned and that zooming the mobile canvas keeps its displayed width. A separate run tested 17 window size changes without a resize error.
-- The desktop walkthrough uses a sample project. Tests checked startup preferences, all six lessons, replay, unsaved edits and the active sharing session. The browser walkthrough ends after the editor lessons.
+- The desktop walkthrough uses a sample project. Tests checked startup preferences, all six lessons, replay, unsaved edits and the active sharing session. The browser walkthrough ends after the editor lessons. The drag-and-drop test now checks for resize errors when a floating lesson docks below the editor and moves back. It passed five consecutive runs after the fix.
 - The desktop MCP tests covered read-only access, review, YOLO mode, widget and theme proposals, multi-page interactions and revocation. The current server offers 16 read-only tools and 24 additional tools in editing modes. See the [connection guide](../../mcp.md).
 
 ## Dependencies

@@ -216,7 +216,9 @@ export default function TutorialOverlay({queryElement = defaultQueryElement, onS
         }
         measure()
         const observer = new ResizeObserver(measure)
-        if (element && step?.target) observer.observe(element)
+        // Docked lessons have a fixed CSS height. Measuring the newly docked
+        // card again during the panel resize can restart resize delivery.
+        if (element && step?.target && !docked) observer.observe(element)
         window.addEventListener('resize', measure)
         return () => {
             delete document.body.dataset.tutorialDock
