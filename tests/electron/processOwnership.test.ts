@@ -7,6 +7,7 @@ import {
   isTrustedMainProcess,
   normalizeUserDataDir,
   selectLiveCapturedProcesses,
+  selectOwnedProcessTree,
   processIdentityFilter,
   type ProcessIdentity,
 } from "./processOwnership";
@@ -20,6 +21,53 @@ const capturedElectron: ProcessIdentity = {
   name: "electron.exe",
   pid: 19724,
 };
+
+const main = {
+  ...capturedElectron,
+  commandLine: `${capturedElectron.commandLine} --amagon-e2e-token=our-test`,
+};
+const renderer = {
+  ...capturedElectron,
+  pid: 100,
+  parentPid: main.pid,
+  commandLine: "electron.exe --type=renderer",
+  creationTime: "134018632000000002",
+};
+const capture = (...processes: ProcessIdentity[]) =>
+  selectOwnedProcessTree(main.pid, profilePath, "our-test", processes);
+
+test("a snapshot without the test's original main process grants no cleanup authority", () => {
+  assert.deepEqual(capture(renderer), []);
+  assert.deepEqual(capture(capturedElectron, renderer), []);
+  assert.deepEqual(capture({ ...main, creationTime: "" }, renderer), []);
+});
+
+test("a reused parent PID cannot claim an older process or its newer descendants", () => {
+  const oldChild = { ...renderer, creationTime: "134018631999999999" };
+  const grandchild = { ...renderer, pid: 101, parentPid: oldChild.pid, creationTime: "134018632000000009" };
+  assert.deepEqual(capture(main, oldChild, grandchild), [main]);
+  assert.deepEqual(capture(main, { ...oldChild, creationTime: main.creationTime }), [main]);
+  assert.deepEqual(capture(main, { ...oldChild, creationTime: "unknown" }), [main]);
+});
+
+test("capture checks creation order at every generation, even with adjacent FILETIMEs", () => {
+  const older = { ...renderer, pid: 101, parentPid: renderer.pid, creationTime: "134018632000000001" };
+  const newer = { ...older, pid: 102, creationTime: "134018632000000003" };
+  assert.deepEqual(capture(newer, older, renderer, main), [main, renderer, newer]);
+  assert.deepEqual(selectLiveCapturedProcesses([newer], [{ ...newer, parentPid: 999 }]), []);
+});
+
+test("only this Electron binary and its direct font download helper belong to the test", () => {
+  const otherElectron = { ...renderer, pid: 101, executablePath: "C:\\another-app\\electron.exe" };
+  const systemProcess = { ...renderer, pid: 102, name: "system.exe", executablePath: "C:\\Windows\\system.exe" };
+  const curl = {
+    ...renderer, pid: 103, name: "curl.exe", executablePath: "C:\\Windows\\System32\\curl.exe",
+    commandLine: "curl.exe --url https://fonts.googleapis.com/css2?family=Rubik",
+  };
+  const indirect = { ...curl, pid: 104, parentPid: renderer.pid, creationTime: "134018632000000004" };
+  const unrelated = { ...curl, pid: 105, commandLine: "curl.exe --url https://example.org/" };
+  assert.deepEqual(capture(main, renderer, systemProcess, otherElectron, curl, indirect, unrelated), [main, renderer, curl]);
+});
 
 test('process identity queries request exact PIDs and reject invalid filters', () => {
   assert.equal(processIdentityFilter([42, 7, 42]), 'ProcessId = 7 OR ProcessId = 42');

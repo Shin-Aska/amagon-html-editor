@@ -9,7 +9,7 @@ Tested on Windows x64 on 19 December 2026 UTC. The local checks used Node.js 26.
 | Clean install and dependency tree | `npm ci` and `npm ls --all` passed |
 | TypeScript and production builds | Both TypeScript projects, the desktop app and the web editor passed |
 | Unit and integration tests | 1,338 passed in 128 files |
-| Electron process ownership | 6 passed |
+| Electron process ownership | 10 passed |
 | Windows desktop | 52 passed |
 | Chromium on the production web build | 13 passed |
 | Extracted Windows installer | 27 release tests passed |
@@ -18,6 +18,12 @@ Tested on Windows x64 on 19 December 2026 UTC. The local checks used Node.js 26.
 The full desktop run covered saving, recovery, legacy conversion, offline assets, code editing, themes, tutorials and project sharing. The packaged tests ran with isolated profiles against the executable extracted from the NSIS installer. All 90 extracted files matched the unpacked build. All 2,119 files in the local desktop build also matched their entries in `app.asar`.
 
 The shutdown checks opened a launcher with ten recent projects 16 times, opened and closed a project six times and quit with active preview frames six times. Both normal and immediate exits returned zero. The packaged app served the local Bootstrap stylesheet and script, and loaded the icon and Inter fonts.
+
+## Upgrading and test isolation
+
+The [published Windows 1.11.1 build](https://github.com/Shin-Aska/amagon-html-editor/releases/tag/v1.11.1) created a project offline in a disposable profile with Ocean light selected. Amagon 2 opened it from Recents without modifying the project file. The app palette and the site's heading color persisted. A heading edited and saved in 2.0 survived a second launch. MCP stayed off and a fixture representing old AI settings stayed unchanged.
+
+Windows can [reuse a parent process ID](https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-process). The Windows test harness verifies the main process by its launch token and profile. It checks the executable and creation time at each level of the process tree, then rechecks each captured process individually before cleanup. The legacy asset repair test passed three consecutive times after this change.
 
 ## Welcome, editor and tutorials
 

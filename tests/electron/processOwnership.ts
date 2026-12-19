@@ -6,6 +6,7 @@ export type ProcessIdentity = {
   readonly creationTime: string;
   readonly executablePath: string;
   readonly name: string;
+  readonly parentPid?: number;
   readonly pid: number;
 };
 
@@ -27,6 +28,7 @@ const isProcessIdentity = (value: unknown): value is ProcessIdentity => isRecord
   && typeof value["pid"] === "number"
   && Number.isSafeInteger(value["pid"])
   && value["pid"] > 0
+  && (value["parentPid"] === undefined || Number.isSafeInteger(value["parentPid"]))
   && typeof value["creationTime"] === "string"
   && typeof value["executablePath"] === "string"
   && typeof value["name"] === "string"
@@ -43,18 +45,22 @@ export const processIdentityFilter = (processIds: readonly number[]): string => 
   return [...new Set(processIds)].sort((left, right) => left - right).map(pid => `ProcessId = ${pid}`).join(' OR ');
 };
 
-const readProcessIdentities = async (processIds: readonly number[]): Promise<readonly ProcessIdentity[]> => {
-  if (processIds.length === 0 || process.platform !== "win32") return [];
+const readProcessSnapshot = async (filter: string): Promise<readonly ProcessIdentity[]> => {
+  if (process.platform !== "win32") return [];
   const script = [
-    `$filter = '${processIdentityFilter(processIds)}'`,
-    "$records = @(Get-CimInstance Win32_Process -Filter $filter -Property ProcessId,CreationDate,ExecutablePath,Name,CommandLine | Sort-Object ProcessId | ForEach-Object { [PSCustomObject]@{ pid = [int]$_.ProcessId; creationTime = $_.CreationDate.ToFileTimeUtc().ToString(); executablePath = $_.ExecutablePath; name = $_.Name; commandLine = $_.CommandLine } })",
+    `$filter = "${filter}"`,
+    "$records = @(Get-CimInstance Win32_Process -Filter $filter -Property ProcessId,ParentProcessId,CreationDate,ExecutablePath,Name,CommandLine | ForEach-Object { [PSCustomObject]@{ pid = [int]$_.ProcessId; parentPid = [int]$_.ParentProcessId; creationTime = $_.CreationDate.ToFileTimeUtc().ToString(); executablePath = $_.ExecutablePath; name = $_.Name; commandLine = $_.CommandLine } })",
     "if ($records.Count -eq 0) { '[]' } else { $records | ConvertTo-Json -Compress }",
   ].join("; ");
   return parseProcessIdentities(await runWindowsCommand("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]));
 };
 
+const readProcessIdentities = async (processIds: readonly number[]): Promise<readonly ProcessIdentity[]> =>
+  processIds.length === 0 ? [] : readProcessSnapshot(processIdentityFilter(processIds));
+
 export const isSameCapturedProcess = (captured: ProcessIdentity, current: ProcessIdentity): boolean => (
   captured.pid === current.pid
+  && captured.parentPid === current.parentPid
   && captured.creationTime === current.creationTime
   && captured.executablePath === current.executablePath
   && captured.name === current.name
@@ -107,26 +113,48 @@ export const canTerminateCapturedDescendant = (
   current: ProcessIdentity,
 ): boolean => isSameCapturedProcess(captured, current);
 
+// Windows keeps the original parent PID when a parent exits. Its number
+// may be reused by a later Electron launch. Check each edge in one snapshot
+// and compare FILETIMEs without losing precision to JavaScript numbers.
+export const selectOwnedProcessTree = (
+  rootProcessId: number,
+  profilePath: string,
+  launchToken: string,
+  snapshot: readonly ProcessIdentity[],
+): readonly ProcessIdentity[] => {
+  const root = snapshot.find(process => process.pid === rootProcessId);
+  if (!root || !isTrustedMainProcess(root, profilePath, launchToken) || !/^\d+$/.test(root.creationTime)) return [];
+  const owned = [root];
+  const seen = new Set([root.pid]);
+  for (const parent of owned) {
+    if (parent.name.toLowerCase() !== "electron.exe") continue;
+    for (const child of snapshot) {
+      if (child.parentPid !== parent.pid || seen.has(child.pid)) continue;
+      if (!/^\d+$/.test(child.creationTime) || BigInt(child.creationTime) <= BigInt(parent.creationTime)) continue;
+      const electron = child.name.toLowerCase() === "electron.exe"
+        && child.executablePath.toLowerCase() === root.executablePath.toLowerCase();
+      // The desktop Google Fonts transport launches curl directly.
+      const fontDownload = parent === root && child.name.toLowerCase() === "curl.exe"
+        && path.win32.basename(child.executablePath).toLowerCase() === "curl.exe"
+        && /(?:^|\s)--url\s+"?https:\/\/fonts\.(?:googleapis|gstatic)\.com\//i.test(child.commandLine);
+      if (!electron && !fontDownload) continue;
+      seen.add(child.pid);
+      owned.push(child);
+    }
+  }
+  return owned;
+};
+
 export const captureProcessTree = async (
   rootProcessId: number,
   profilePath: string,
   launchToken: string,
 ): Promise<readonly ProcessIdentity[]> => {
-  if (process.platform !== "win32") return [];
-  const root = (await readProcessIdentities([rootProcessId]))[0];
-  if (root === undefined || !isTrustedMainProcess(root, profilePath, launchToken)) return [];
-  const script = [
-    `$root = ${rootProcessId}`,
-    "$all = Get-CimInstance Win32_Process",
-    "$pending = [System.Collections.Generic.Queue[int]]::new()",
-    "$seen = [System.Collections.Generic.HashSet[int]]::new()",
-    "$pending.Enqueue($root)",
-    "while ($pending.Count -gt 0) { $current = $pending.Dequeue(); if (-not $seen.Add($current)) { continue }; $all | Where-Object { $_.ParentProcessId -eq $current } | ForEach-Object { $pending.Enqueue([int]$_.ProcessId) } }",
-    "$records = @($all | Where-Object { $seen.Contains([int]$_.ProcessId) } | Sort-Object ProcessId | ForEach-Object { [PSCustomObject]@{ pid = [int]$_.ProcessId; creationTime = $_.CreationDate.ToFileTimeUtc().ToString(); executablePath = $_.ExecutablePath; name = $_.Name; commandLine = $_.CommandLine } })",
-    "if ($records.Count -eq 0) { '[]' } else { $records | ConvertTo-Json -Compress }",
-  ].join("; ");
-  const records = parseProcessIdentities(await runWindowsCommand("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]));
-  return [root, ...records.filter((record) => record.pid !== rootProcessId)];
+  if (!Number.isSafeInteger(rootProcessId) || rootProcessId <= 0) return [];
+  const records = await readProcessSnapshot(
+    `Name = 'electron.exe' OR (Name = 'curl.exe' AND ParentProcessId = ${rootProcessId})`,
+  );
+  return selectOwnedProcessTree(rootProcessId, profilePath, launchToken, records);
 };
 
 export const readLiveCapturedProcesses = async (
@@ -140,29 +168,18 @@ export const terminateCapturedProcessTree = async (
   captured: readonly ProcessIdentity[],
   profilePath: string,
 ): Promise<void> => {
-  const current = await readProcessIdentities(captured.map((process) => process.pid));
   const root = captured[0];
-  if (root !== undefined) {
-    const currentRoot = current.find((process) => process.pid === root.pid);
-    if (currentRoot !== undefined && canTerminateCapturedProcess(root, currentRoot, profilePath)) {
-      await terminateProcess(root, true);
-      return;
-    }
-  }
-  for (const expected of captured.slice(1)) {
-    const candidate = current.find((process) => process.pid === expected.pid);
-    if (candidate !== undefined && canTerminateCapturedDescendant(expected, candidate)) {
-      await terminateProcess(expected, false);
-    }
-  }
+  if (!root || !isExactProfileOwner(root, profilePath)) return;
+  // Never delegate tree traversal to taskkill. Only use verified identities
+  // from the test launch and recheck each one immediately before cleanup.
+  for (const expected of await readLiveCapturedProcesses(captured)) await terminateProcess(expected);
 };
 
-const terminateProcess = async (captured: ProcessIdentity, includeDescendants: boolean): Promise<void> => {
+const terminateProcess = async (captured: ProcessIdentity): Promise<void> => {
   const current = (await readProcessIdentities([captured.pid]))[0];
   if (current === undefined || !canTerminateCapturedDescendant(captured, current)) return;
   try {
-    const treeArgument = includeDescendants ? ["/T"] : [];
-    await runWindowsCommand("taskkill.exe", ["/PID", String(captured.pid), ...treeArgument, "/F"]);
+    await runWindowsCommand("taskkill.exe", ["/PID", String(captured.pid), "/F"]);
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     const remaining = await readLiveCapturedProcesses([captured]);
