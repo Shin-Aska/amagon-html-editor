@@ -1,16 +1,13 @@
 name: Build and Release Electron App
 
-# Version tags or manual branch builds prepare drafts for owner review.
+# Both manual builds and version tags stop at an unpublished GitHub draft.
 on:
   push:
-    tags:
-      - 'v*'
-  # Allows you to trigger the build manually from the GitHub Actions tab
+    tags: ['v*']
   workflow_dispatch:
 
-# Grant the GITHUB_TOKEN permission to create releases and upload assets
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -18,49 +15,94 @@ jobs:
     with:
       desktop: true
 
-  release:
+  package:
     needs: verify
-    # Use a matrix to run the job on different OS virtual machines
     strategy:
       fail-fast: false
       matrix:
-        # Keep the same Windows/Linux download set as previous releases.
         os: [ubuntu-latest, windows-latest]
-
     runs-on: ${{ matrix.os }}
-
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: 'npm'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build and verify the Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          npm run dist:linux -- --publish never
+          npm run check:package -- release/linux-unpacked/resources/app.asar
+          npm run check:linux-package
+      - name: Build the Windows installer
+        if: runner.os == 'Windows'
+        run: npm run dist:win -- --publish never
+      - name: Verify Windows package contents
+        if: runner.os == 'Windows'
+        run: npm run check:package -- release/win-unpacked/resources/app.asar
+      - name: Test the packaged Windows application
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:AMAGON_E2E_EXECUTABLE = (Resolve-Path -LiteralPath "release/win-unpacked/Amagon HTML Editor.exe").Path
+          $env:AMAGON_E2E_PACKAGED_VERSION = node -p "require('./package.json').version"
+          npm run test:e2e:release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ runner.os }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          path: |
+            release/*.exe
+            release/*.AppImage
+            release/*.deb
 
-      - name: Install Dependencies
-        run: npm ci
-
-      - name: Build Code
-        run: npm run build
-
-      - name: Check TypeScript
-        run: npx tsc --noEmit -p tsconfig.json
-
-      - name: Build and Publish with electron-builder
+  draft:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: installers
+      - name: Verify the download set and attach it to a draft
+        working-directory: installers
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EP_DRAFT: 'true'
-        shell: bash
+          GH_REPO: ${{ github.repository }}
         run: |
-          if [ "$RUNNER_OS" == "Linux" ]; then
-            npm run dist:linux -- --publish always
-          elif [ "$RUNNER_OS" == "Windows" ]; then
-            npm run dist:win -- --publish always
-          elif [ "$RUNNER_OS" == "macOS" ]; then
-            npm run dist:mac -- --publish always
+          set -euo pipefail
+          version=$(jq -er .version ../package.json)
+          tag="v$version"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "The pushed tag must match $tag from package.json." >&2
+            exit 1
           fi
-      - name: Verify Debian launcher icons and desktop identity
-        if: runner.os == 'Linux'
-        run: npm run check:linux-package
+          # GitHub normalizes spaces on upload. Hash the final names.
+          for asset in *.exe *.AppImage *.deb; do
+            test -s "$asset"
+            if [[ "$asset" == *" "* ]]; then mv -- "$asset" "${asset// /-}"; fi
+          done
+          files=(*.exe *.AppImage *.deb)
+          test "${#files[@]}" -eq 3
+          sha256sum -- "${files[@]}" > SHA256SUMS.txt
+          if release=$(gh release view "$tag" --json isDraft,targetCommitish); then
+            jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' <<< "$release" >/dev/null || {
+              echo "Only an unpublished draft for this exact commit can receive installers." >&2
+              exit 1
+            }
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "$version" --notes ""
+          fi
+          gh release upload "$tag" "${files[@]}" SHA256SUMS.txt

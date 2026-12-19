@@ -2,13 +2,14 @@
 
 ## Prerequisites
 
-- Node.js 22.12+ (required by Electron 42)
+- Node.js 22.22.2 or later on the 22.x line, 24.15.0 or later on 24.x, or 26+. The regression workflow uses Node 22.
 - npm
 
 ## Install & Run
 
 ```bash
-npm install
+npm ci
+npx --no install-electron  # Fetch the pinned desktop runtime before working offline
 npm run dev
 ```
 
@@ -17,6 +18,7 @@ npm run dev
 ```bash
 npm run build        # Full Electron build
 npm run build:web    # Web-only build
+npm run typecheck    # Application and build configurations
 npm test             # Run tests
 ```
 
@@ -27,6 +29,10 @@ npm run dist:linux   # AppImage + .deb
 npm run dist:mac     # .dmg (x64 + arm64)
 npm run dist:win     # NSIS installer (x64)
 ```
+
+Build first with `npm run build`. To compare a packaged app against the local build, run `npm run check:package -- release/win-unpacked/resources/app.asar` or use the corresponding `linux-unpacked` path. On Linux, `npm run check:linux-package` also checks the desktop entry and launcher icons in the Debian package.
+
+The [release workflow](../.github/workflows/release.yml) runs the regression suite on Windows and Linux before building installers. It collects the three downloads, generates `SHA256SUMS.txt` and uploads them to a GitHub draft for that commit. Publication is a separate manual step. Amagon has no in-app updater. The packaging configuration omits automatic update feeds and leaves signature verification enabled.
 
 ---
 
@@ -65,7 +71,7 @@ Note: this needs to be re-run after any `npm install` that updates the `electron
 
 `npm run generate:fonts` downloads Fontsource APIv2 metadata from a pinned upstream commit, validates its shape, and fetches optional Google Fonts popularity ranks. The shipped editor continues to use the checked-in catalog offline. To verify generation without changing that catalog, run `npm run generate:fonts -- --output /tmp/amagon-fonts.json`. Update `METADATA_URL` in `scripts/google-fonts-metadata.ts` when intentionally refreshing the upstream snapshot.
 
-For 1.11.0 screenshots, build first and run `npx tsx scripts/capture-release-screenshots.ts`. Capture uses a disposable Electron profile and project. See [release validation](releases/1.11.0/validation.md) for dependency compatibility decisions and check results.
+The [2.0 validation report](releases/2.0.0/validation.md) covers the desktop and web builds, dependency choices and packaged tests. When updating Bootstrap, Bootstrap Icons or Highlight.js, keep the copies in `public/frameworks` and the paths in `src/shared/frameworkAssets.ts` in sync. The asset tests compare those files with the installed packages.
 
 
 ## Backend test portability
