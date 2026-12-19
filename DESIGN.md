@@ -2,31 +2,31 @@
 
 ## 1. Atmosphere & Identity
 
-Amagon is a compact visual editor: dense, practical, and calm. The signature is a split-pane workshop with clear tokenized surfaces, small controls, and immediate canvas feedback rather than decorative chrome.
+The Amagon 2 wordmark joins a folded A to a raised 2. Prism pairs blue glass with ink-colored panels in dark mode. Overprint pairs warm paper and layered red ink in light mode. Use the full wordmark and illustration at launch, the symbol in the editor, and the square icon for the desktop and browser. Keep the site canvas faithful to its own theme.
 
 ## 2. Color
 
 ### Palette
 
-| Role | Token | Light | Dark | Usage |
+| Role | Token | Overprint (light) | Prism (dark) | Usage |
 |------|-------|-------|------|-------|
-| Surface/base | `--color-bg-primary` | `#eff1f5` | `#1e1e2e` | Main app background |
-| Surface/sidebar | `--color-bg-secondary` | `#e6e9ef` | `#181825` | Sidebar and inspector bodies |
-| Surface/elevated | `--color-bg-surface` | `#dce0e8` | `#313244` | Headers, panels, inputs |
-| Surface/hover | `--color-bg-hover` | `#bcc0cc` | `#45475a` | Hover state fills |
-| Text/primary | `--color-text-primary` | `#4c4f69` | `#cdd6f4` | Main labels and content |
-| Text/secondary | `--color-text-secondary` | `#6c6f85` | `#a6adc8` | Secondary labels and group titles |
-| Text/muted | `--color-text-muted` | `#9ca0b0` | `#6c7086` | Disabled and helper text |
-| Border/default | `--color-border` | `#ccd0da` | `#45475a` | Panel and control borders |
-| Accent/default | `--color-accent` | `#1e66f5` | `#89b4fa` | Selected controls, focus, primary action |
-| Accent/hover | `--color-accent-hover` | `#7287fd` | `#74c7ec` | Secondary accent hover |
-| Status/danger | `--color-danger` | `#d20f39` | `#f38ba8` | Destructive actions |
-| Status/success | `--color-success` | `#40a02b` | `#a6e3a1` | Success state |
-| Status/warning | `--color-warning` | `#df8e1d` | `#fab387` | Warning state |
+| Surface/base | `--color-bg-primary` | `#FBF7EE` | `#0D111B` | Main app background |
+| Surface/sidebar | `--color-bg-secondary` | `#F3EEE4` | `#131925` | Sidebar and inspector bodies |
+| Surface/elevated | `--color-bg-surface` | `#FFFDF8` | `#1D2534` | Headers, panels, inputs |
+| Surface/hover | `--color-bg-hover` | `#ECE6DB` | `#29364B` | Hover state fills |
+| Text/primary | `--color-text-primary` | `#201D19` | `#F5FAFF` | Main labels and content |
+| Text/secondary | `--color-text-secondary` | `#504C44` | `#CAD6E8` | Secondary labels and group titles |
+| Text/muted | `--color-text-muted` | `#686158` | `#9FAFC6` | Disabled and helper text |
+| Border/default | `--color-border` | `#D6CFC1` | `#324259` | Panel and control borders |
+| Accent/default | `--color-accent` | `#BF3011` | `#78C8FF` | Selected controls, focus, primary action |
+| Accent/hover | `--color-accent-hover` | `#A1250C` | `#A3D9FF` | Secondary accent hover |
+| Status/danger | `--color-danger` | `#AE1541` | `#FF91A0` | Destructive actions |
+| Status/success | `--color-success` | `#216243` | `#74E3C2` | Success state |
+| Status/warning | `--color-warning` | `#835300` | `#FDD589` | Warning state |
 
 ### Rules
 
-- Use existing CSS variables before adding colors.
+- Choose colors from the active app palette. Use `--color-on-accent` for text or icons on a solid accent fill.
 - Accent is for selection, focus, and primary action state.
 - Exported page theme variables use `--theme-*`; editor UI uses `--color-*`.
 
@@ -36,8 +36,8 @@ Amagon is a compact visual editor: dense, practical, and calm. The signature is 
 
 | Level | Size | Weight | Line Height | Tracking | Usage |
 |-------|------|--------|-------------|----------|-------|
-| Welcome title | 32px | 700 | 1.1 | -0.5px | Product name on the launcher |
-| Welcome promise | 15px | 400 | 1.5 | 0 | Capability-specific launcher copy |
+| Welcome wordmark | Up to 438px wide | SVG | Intrinsic | Fixed | Mode-specific Amagon 2 artwork |
+| Welcome promise | 16–24px | 445 | 1.38 | -0.036em | Design visually. Own the HTML. |
 | Panel title | 14px | 600 | 1.3 | 0 | Inspector and toolbar headings |
 | Control text | 13px | 400 | 1.4 | 0 | Inputs and selects |
 | Field label | 12px | 400 | 1.4 | 0 | Inspector labels |
@@ -51,7 +51,7 @@ CSS type primitives: `--font-size-panel-title`, `--font-size-control`, and `--fo
 
 ### Font Stack
 
-- Primary: `-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen, Ubuntu, Cantarell, Fira Sans, Droid Sans, Helvetica Neue, sans-serif`
+- Primary: `Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen, Ubuntu, Cantarell, Fira Sans, Droid Sans, Helvetica Neue, sans-serif`
 - Mono: `Fira Code, Cascadia Code, JetBrains Mono, Consolas, Courier New, monospace`
 
 ### Rules
@@ -76,32 +76,15 @@ All spacing derives from 4px.
 | `--space-7` | 28px | Welcome section separation |
 | `--space-8` | 32px | Welcome card padding and desktop grid gap |
 
-### Welcome Geometry Tokens
+### Welcome screen
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--welcome-max-width` | 960px | Desktop launcher card |
-| `--welcome-compact-max-width` | 868px | 900px Electron window launcher card |
-| `--welcome-beacon-min-width` | 340px | Desktop Beacon column |
-| `--welcome-beacon-compact-width` | 320px | Compact Beacon column |
-| `--welcome-brand-max-width` | 420px | Product promise line length |
-| `--welcome-body-height` | 252px | Desktop action/recent row |
-| `--welcome-body-compact-height` | 232px | Compact action/recent row |
-| `--welcome-action-step` | 16px | Compact horizontal rise between successive launcher actions |
-| `--welcome-action-width-trim` | 32px | Keeps the three cascaded actions equal-width inside the left column |
-| `--welcome-action-start` | 0px | Anchors New Project to the left-column edge |
-| `--welcome-beacon-rail-width` | 32px | Beacon block rail |
-| `--welcome-beacon-inspector-width` | 84px | Beacon inspector |
-| `--welcome-beacon-workspace-height` | 132px | Desktop Beacon workspace |
-| `--welcome-beacon-workspace-compact-height` | 108px | Compact Beacon workspace |
-| `--welcome-beacon-page-height` | 84px | Desktop Beacon page |
-| `--welcome-beacon-page-compact-height` | 64px | Compact Beacon page |
+The illustration spans the window. Align the wordmark, controls, project grid and footer to the same centered area, up to 1180px wide. On desktop, reserve roughly half the viewport height for the artwork. At 900 × 600, shorten the illustration and keep the primary actions, one row of projects and the footer in view. Allow longer project lists to scroll. At narrow widths, place the illustration above the actions.
 
 ### Grid
 
 - App shell: fixed toolbar plus resizable left, center, and right panels.
 - Inspector controls: single-column fields, two-column rows only when labels remain readable.
-- Welcome launcher: the header and body share one two-column grid so the Workbench Beacon and Recent Projects panel form a strict vertical edge. The three equal-size actions form a controlled 16px cascade from the left-column edge; hierarchy comes from surface weight rather than exaggerated displacement. Below 980px or 720px height, tighten the Beacon and grid gap without clipping either column.
+- The editor toolbar is 58px high. Preserve space for Canvas, Split and Code. The 42px canvas toolbar holds responsive devices, layout outlines and zoom.
 - At phone widths, the Inspector overlays the canvas at a usable width instead of compressing controls into unreadable columns.
 - Breakpoints follow the app shell rather than document-style section layout.
 
@@ -155,24 +138,25 @@ All spacing derives from 4px.
 - **Motion**: 200ms color/background/border transitions.
 - **Layout**: four compact columns when space allows.
 
-### Welcome Workbench Beacon
+### Welcome screen actions
 
-- **Structure**: a miniature block rail, canvas, inspector, and code strip that mirrors the editor's real split-pane workflow.
-- **Variants**: one compact launcher variant; it may reduce detail at short window heights but must remain recognizable.
-- **Spacing**: 8px internal gaps on a 4px grid; one strong selected block, no nested card stack.
-- **States**: continuously animated ambient composition with drifting grid, floating aurora, pulsing grid glow and dot fields, a periodic scanline sweep, and one controlled Beacon selection pulse.
-- **Accessibility**: decorative and `aria-hidden`; the adjacent product promise carries the meaning in text.
-- **Motion**: ambient layers use slow, independently phased transform and opacity loops inspired by beui.dev's shader-background freeze mechanism; `prefers-reduced-motion: reduce` is the sole switch that freezes every continuous launcher effect into its stable resting state.
-- **Layout**: paired with the brand promise on desktop and locked to the same right-column edge as Recent Projects; compressed in place at compact Electron sizes.
+- **New Project** opens the project wizard. **Open Project** uses the regular file command. With no recent files, offer Bootstrap 5, Tailwind CSS and vanilla HTML/CSS as shortcuts into the same wizard.
+- **Recent projects** shows up to four thumbnails per row in grid view. Each 1.74∶1 thumbnail uses either a local raster preview or initials. The separate options button holds pin and remove commands. List view exposes the file path.
+- Keep search, grid and list controls beside the section heading. Make each action keyboard accessible and give it a visible focus indicator.
+- Place Settings, Tutorials and Keyboard shortcuts in the footer. Place the mode switch and version at the other end of the footer.
 
-### Welcome Action Group
+### Guided tours
 
-- **Structure**: New Project, Open Project, and Settings actions followed by the recent-project list.
-- **Variants**: primary creation action, secondary open action, quiet utility action, and recent-project row.
-- **States**: default, fine-pointer hover, pressed, and conspicuous `:focus-visible` accent ring.
-- **Accessibility**: every row is a native button; labels describe the action and helper text never replaces the accessible name.
-- **Motion**: explicit transform, border, surface, and shadow transitions only; pressed feedback stays under 2% scale change.
-- **Layout**: the three equal-size rows form a compact 16px cascade from New Project through Settings, while the Beacon and Recent Projects surfaces remain precisely column-aligned. The primary action is visually dominant at rest; Settings uses a quiet contained surface so it remains recognizable as an action without competing with creation.
+- Use the active app mark, text, surface and accent colors throughout the tour. Keep **Prism** and **Overprint** independent of the website’s color scheme.
+- Anchor the lesson to visible controls and leave interactive highlights reachable by keyboard. On narrow screens, reserve space below the editor so the lesson leaves the drawer and drop target accessible.
+- Keep navigation visible when an example scrolls. Return to the same step after Preview or keyboard help closes.
+
+### Editor
+
+- Place project commands on the left, Canvas, Split and Code in the middle, and layout and preview controls on the right. The symbol returns to the launcher through the normal project-close flow.
+- Keep Pages, Widgets and Layers on the left. Group the selected block's properties into Content, Design and Advanced tabs on the right.
+- Give the canvas a dotted surface. Selection, resize handles and editing controls are editor overlays. Keep them out of the exported site.
+- Match Monaco to the active application palette. Keep project appearance and motion previews in the status bar.
 
 ### MCP project sharing
 
@@ -216,9 +200,8 @@ All spacing derives from 4px.
 - Use CSS-only `transform`, `opacity`, `filter`, `box-shadow`, and color changes; never animate layout properties.
 - Respect `(hover: hover) and (pointer: fine)` to avoid sticky hover on touch.
 - Respect `prefers-reduced-motion: reduce` by disabling entrance, hover, action, and continuous ambient transforms/filters while keeping stable final state.
-- The launcher normally runs its full ambient stack: grid drift, aurora float, grid-glow pulse, scanline sweep, dot-field pulses, and the Welcome Workbench Beacon selection pulse. No app mode or layout breakpoint disables these effects; only the visitor's `prefers-reduced-motion: reduce` preference stops them.
-- Keep every ambient layer inside one isolated, paint-contained background stacking context beneath the launcher surface so filtered and transformed effects cannot invalidate foreground rendering.
-- The toolbar offers System, Full, and Reduced motion previews for the editor canvas only; exported sites always retain the visitor-facing reduced-motion media query.
+- The static launcher artwork stays behind the controls. Limit hover feedback to the active button, tile or menu.
+- The status bar offers System, Full, and Reduced motion previews for the editor canvas only; exported sites always retain the visitor-facing reduced-motion media query.
 
 ## 7. Depth & Surface
 
@@ -239,7 +222,7 @@ Mixed: editor structure uses borders and tonal shifts; exported hover effects ma
 
 - WCAG target: 2.2 AA for editor UI.
 - Every interactive Inspector control must be keyboard reachable.
-- Reduced motion must be honored for entrance, hover, Beacon, and every continuous welcome-background effect.
+- Honor reduced motion for transitions and hover feedback.
 - Hover-only effects must not be the only indicator of meaning.
 
 ### Accepted Debt

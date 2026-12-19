@@ -1,18 +1,26 @@
 # App appearance and code editor
 
-App Settings → Appearance changes the application chrome and code editor independently of the website/project theme. The toolbar keeps the quick light/dark toggle; color theme selection and creation live in App Settings → Appearance.
+Use the mode switch beside Settings, or the Light mode and Dark mode buttons on the welcome screen. The default Amagon 2 family pairs **Prism** with dark mode and **Overprint** with light mode. The application and Monaco follow the selection. The site theme, exported colors, and project files stay independent.
 
 ## Themes
 
 A connected desktop MCP client can inspect UI palettes and [propose a custom theme](mcp.md#customize-amagons-ui-colors) in **Review edits**. Approve the paired palettes in Amagon to save them in **My themes**. The client can also propose a mode change, activate a family or update and delete a custom theme. In [YOLO mode](mcp.md#edit-without-review-in-yolo-mode), these changes save immediately across projects without a review. Page undo does not reverse appearance changes.
 
-Six built-in families each include a light and dark palette: Amagon Classic, Graphite, Ocean, Forest, Rose, and Sandstone. Selecting a family preserves the current mode. Previews are CSS miniatures, with no iframe or preview worker.
+Choose one of seven built-in families in **Settings → Appearance**. Amagon 2, Amagon Classic, Graphite, Ocean, Forest, Rose, and Sandstone each include a light and a dark palette. Selecting a family preserves the current mode. The launcher artwork follows that mode across all families.
+
+On upgrade, the previous unversioned Classic default becomes Amagon 2. To keep the former appearance, choose **Amagon Classic** again. Other saved families and custom palettes carry over automatically.
 
 Customize a built-in or choose Create theme to make a private copy. The creator edits both palettes, previews changes temporarily, and reports text/background contrast for each mode. Basic controls cover background, accent, text, and border; advanced controls include surfaces, secondary text, selection, status, and syntax colors. Save stores both variants and activates the copy. Cancel, leaving Appearance, or closing settings restores the saved appearance. My themes supports edit/rename, duplicate, delete, and JSON export/import. Built-ins remain immutable. Up to 50 custom themes are stored in application settings.
 
-Share `.amagon-ui-theme.json` files, using the versioned `amagon-ui-theme` format. Import validates complete light/dark hex palettes, names, and a 64 KB size limit; imported identities are regenerated. Website theme files are a separate format. Invalid saved themes are ignored and missing selections fall back to Classic.
+Share `.amagon-ui-theme.json` files, using the versioned `amagon-ui-theme` format. Import validates complete light/dark hex palettes, names, and a 64 KB size limit; imported identities are regenerated. Website theme files are a separate format. Invalid saved themes are ignored and missing selections fall back to Amagon 2.
+
+## Recent project previews
+
+Amagon keeps up to ten small JPEG previews in local storage on this device. The desktop app captures the visible page after opening or saving a project when the canvas is clear. Project thumbnails may show content from that page. Older entries, browser projects and pages without a preview show initials. **Remove from recents** also clears the cached thumbnail and leaves the source file intact.
 
 ## Code editor
+
+**Canvas**, **Split** and **Code** change the working view. Select a block to see its HTML highlighted in Split. The **Preview** dialog shows the latest valid page at three device widths. Use the selector to change pages. It blocks custom scripts, form submission, embeds and live navigation.
 
 The existing lazy Monaco panel uses locally bundled Monaco with HTML/CSS language services, no CDN loader, and app-matched UI/syntax colors. Prettier's HTML or CSS parser loads only on Format. Find/Replace uses Monaco's existing commands. Preferences include 10–24 px type, 2/4-space indentation, wrapping, and an optional minimap (off by default).
 

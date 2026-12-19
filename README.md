@@ -1,14 +1,30 @@
-# Amagon HTML Editor
+# Amagon 2
 
 <p align="center">
-  <img src="docs/images/logo.png" alt="Amagon Logo" width="200" />
+  <img src="docs/images/logo.png" alt="Amagon 2" width="112" />
 </p>
 
-Amagon is an offline desktop HTML editor for building block-based pages visually, then dropping to raw code when you need it.
+**Design visually. Own the HTML.** Amagon is a local-first desktop editor for building websites with a visual canvas and editable HTML and CSS.
 
 [amagon.app](https://amagon.app)
 
-![Amagon 2 project launcher](docs/images/welcome-2.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/welcome-2-light.png">
+  <img src="docs/images/welcome-2.png" alt="Amagon 2 welcome screen with new and open project actions and recent site thumbnails">
+</picture>
+
+## Welcome to Amagon 2
+
+Choose **New Project**, open an existing file, or start directly with Bootstrap 5, Tailwind CSS, or vanilla HTML and CSS. After you open a project, switch between a gallery and a list of recent files. Search by name, path, or framework, and use the project menu to pin a favorite or remove an entry.
+
+Use the sun or moon on the welcome screen or in the editor to switch between **Prism** in dark mode and **Overprint** in light mode. Your website keeps its own colors. Find the previous Amagon Classic palette and other themes under **Settings → Appearance**.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/editor-2-light.png">
+  <img src="docs/images/editor-2.png" alt="Amagon 2 in Split view with a selected heading, its properties and the matching HTML">
+</picture>
+
+Choose **Canvas**, **Split**, or **Code** to change how you work. **Preview** shows the current page at desktop, tablet, or phone width. Use the page selector to inspect other pages. This visual preview keeps custom scripts and navigation disabled. Open an exported site in a browser to test its interactions.
 
 ## Features
 
@@ -46,9 +62,9 @@ Amagon targets standard Windows 10/11 and mainstream Linux distributions. See [d
 
 ## Take the Amagon 2.0 tour
 
-The first time you open a desktop project in 2.0, **What’s new in 2.0** introduces the MCP server on a sample site. The tour runs offline and leaves sharing off. If you disabled startup tutorials, you can open it from **Global Settings → General**.
+Select **Tutorials** on the welcome screen to learn how to start a project, find recent work and switch between Prism and Overprint. With a project open, choose **Explore the editor** to try the canvas, inspector, Split view and Preview. Replay it from **Settings → General → Restart Tutorial** or the **?** in the status bar.
 
-Choose **Explore the editor** to learn the canvas, inspector, responsive previews, saving and export. At the end of a desktop topic, choose **More topics** to try another. **Global Settings → General → Tutorial topics** takes you straight to the list and shows which ones you’ve completed. See the [illustrated tutorial](docs/tutorial.md).
+On desktop, **What’s new in 2.0** also offers offline practice on a sample site. It leaves sharing off. Open **Settings → General → Tutorial topics** to see which topics you’ve completed. See the [illustrated tutorial](docs/tutorial.md).
 
 ## Connect an MCP client
 
@@ -81,7 +97,8 @@ Version 2 replaces in-app chat, model setup, and generation shortcuts with [the 
 | `Ctrl+D` | Duplicate selected block |
 | `Delete` / `Backspace` | Delete selected block |
 | `Escape` | Deselect / Cancel drag |
-| `Ctrl+E` | Toggle code editor |
+| `Ctrl+E` | Toggle Split view |
+| `Ctrl+Shift+E` | Export site |
 | `Ctrl+\` | Toggle left sidebar |
 | `Ctrl+/` | Toggle right sidebar |
 | `Ctrl+K` | Open command palette |

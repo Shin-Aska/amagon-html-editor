@@ -182,7 +182,7 @@ After approval, use `themeId` and the new `revision` from `get_change_status` fo
 | `set_ui_mode` | `mode` switches the active family between `light` and `dark`. |
 | `delete_ui_theme` | `themeId` removes a custom theme. Removing the active one restores Amagon Classic. |
 
-The six built-in families remain available. Make a copy with `create_ui_theme` to customize one. Amagon keeps up to 50 custom themes in [App Settings → Appearance](app-appearance-and-code-editor.md).
+The default `amagon-2` family uses Prism for dark mode and Overprint for light mode. All six previous built-in families, including `classic`, remain available. Make a copy with `create_ui_theme` to customize one. Amagon keeps up to 50 custom themes in [App Settings → Appearance](app-appearance-and-code-editor.md).
 
 ## Build a multi-page site
 

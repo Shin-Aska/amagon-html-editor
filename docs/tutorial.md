@@ -1,16 +1,34 @@
-# Learn Amagon 2.0
+# Learn Amagon 2
 
-On desktop, **What’s new in 2.0** opens the first time you create or open a project in 2.0, even if you finished the previous editor tour. It respects a previous **Don’t show again** choice. Select **Next** to practice MCP on a sample site, or **Explore the editor** to learn on your open page. Both tours work offline.
+On the welcome screen, select **Tutorials**. On desktop, choose **Getting started**. In the browser, the walkthrough opens directly.
 
-![The first MCP lesson with shortcuts to the editor tour and the option to skip](images/tutorial-2.0.png)
+- With no recent projects, choose a framework to open **New Project** with that framework selected. You can still change your choice.
+- With recent projects, search by name, folder or framework. Switch between the grid and list, or open a project’s **…** menu to pin it.
+- Try the mode switch. The Amagon 2 theme pairs **Prism** with dark mode and **Overprint** with light mode. Your website keeps its own colors.
+
+![Getting started highlights the Bootstrap, Tailwind and Vanilla framework choices on a fresh welcome screen](images/tutorial-frameworks.png)
 
 ## Start with your own page
 
-1. Create or open a project. Choose **Explore the editor** on the welcome dialog. If you have already dismissed it, use **Global Settings → General → Restart Tutorial** or the **?** in the status bar.
-2. Open **Pages** to find the page you want. Right-click a page to edit its title and URL slug. Then open **Widgets** and drag a widget onto the canvas. This changes your project. Choose **Skip step** to keep the page as it was.
-3. Amagon selects the new widget for you. Select any block to change its text and styling in the inspector. The **Layers** panel helps you find a block inside another block.
-4. Try the tablet and mobile previews. Check where long headings wrap and whether the navigation still fits.
-5. Use **Ctrl+S** to save the editable project. **Export** generates the site files for a browser. If you close a project with unsaved changes, choose **Save**, **Discard** or **Cancel** in the same prompt.
+Create or open a project and choose **Explore the editor**. On desktop, the first project in 2.0 also offers an offline MCP sample. Choose **Next** to practice on that sample. If startup tutorials are off, use the **?** in the editor’s status bar or **Settings → General → Restart Tutorial**.
+
+![The first desktop project offers the editor walkthrough and the offline sample](images/tutorial-2.0.png)
+
+1. In **Pages**, open the **…** menu or right-click a page to find **Page Properties**. The title and URL slug live here.
+2. In **Widgets**, search for a button. Drag it onto the canvas to add it to your project. Choose **Skip step** to continue without changing the page. In a narrow window, the drawer moves out of the way as you drag.
+3. Select a block on the canvas or in **Layers**. In the inspector, **Content** changes its text, **Design** adjusts its appearance, and **Advanced** includes classes and event actions. Search looks across all three tabs.
+4. Choose **Split** to see the HTML for the selected block. **Code** fills the workspace with the source. **Canvas** brings back the visual editor.
+5. Use **Ctrl+S** to save the editable project. **Export** (**Ctrl+Shift+E**) generates website files for a browser. Use the arrow beside the project name to find **Save as…** and **Close project**.
+
+![Prism highlights the Canvas, Split and Code switcher with the selected heading’s HTML visible](images/tutorial-views.png)
+
+## Preview your work
+
+Try the **Desktop**, **Tablet** and **Mobile** controls above the canvas. Click the zoom percentage for an exact scale or use the frame icon to see layout outlines. **Preview** lets you switch pages and widths without editing. Custom scripts and live navigation are disabled in this preview. Press **Esc** to return to the same lesson.
+
+The sun or moon beside **Settings** switches Amagon’s appearance. The device, sun and moon in the **status bar** preview the website’s color scheme. That choice is saved in the project. The motion controls beside it affect the editor preview.
+
+![Overprint highlights the workspace mode switch beside Settings](images/tutorial-appearance.png)
 
 ## Continue with another topic
 
@@ -41,7 +59,7 @@ The six lessons use a small simulation of Loopform, a festival website. The samp
 
 ![After detaching Visit, a footer change applies to Home and Program together](images/tutorial-footer.png)
 
-The example shows two linked pages after detaching Visit. In the background, the real inspector still shows all three pages linked.
+The two linked pages update together in the example. The open project behind the tutorial stays unchanged.
 
 ## Continue on a real site
 
@@ -51,7 +69,7 @@ Follow the [connection guide](mcp.md#start-with-read-only-access) to start a ses
 
 ## Leave or replay a tour
 
-- Use **Back** and **Next** or the left and right arrows. Use the arrow keys inside the access selector to change its value. Press **Enter** to activate a highlighted button. Press **Esc** to leave.
+- Use **Back** and **Next** or the left and right arrows. Use the arrow keys inside the access selector to change its value. Use **Tab** to reach interactive highlights and **Enter** to activate them. Press **Esc** to close help or Preview, or to leave the tour.
 - **Skip for now** dismisses the introduction. The MCP tour opens automatically only once. If you haven’t completed the editor’s welcome flow, the next project still offers the usual tour choices.
 - Finishing a first-run tour or choosing **Don’t show again** hides future welcomes. To bring the choice back, turn on **Show Tutorial on Startup** under **Global Settings → General** and reopen a project.
 - Replaying from Settings or the status bar preserves your startup choice. **Show Restart Tutorial Button** only controls the status bar shortcut.

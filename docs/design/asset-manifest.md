@@ -7,13 +7,18 @@ Claude prompts, docs, and visual regression setup.
 
 | Asset | Dimensions | Format | Recommended Use |
 |-------|------------|--------|-----------------|
-| `docs/images/welcome-2.png` | 1387 x 839 | PNG | Amagon 2 launcher and recent projects |
+| `docs/images/welcome-2.png` and `docs/images/welcome-2-light.png` | 1436 × 850 | PNG | Prism and Overprint launchers with four local projects |
+| `docs/images/editor-2.png` and `docs/images/editor-2-light.png` | 1436 × 850 | PNG | Split view with the same project and heading in both modes |
 | `docs/images/visual-editing.jpg` | 862 x 386 | JPEG | Canvas editing, drag/drop, inspector/sidebar workflow references |
 | `docs/images/code-editor.jpg` | 847 x 466 | JPEG | Monaco editor, code sync, split-view workflow references |
 | `docs/images/mcp-sharing.png` | 1387 x 839 | PNG | Local sharing controls with read-only access selected |
 | `docs/images/mcp-yolo.png` | 1387 x 839 | PNG | YOLO mode and its warning before sharing starts |
-| `docs/images/tutorial-2.0.png` | 1387 x 839 | PNG | First desktop project and the MCP introduction |
-| `docs/images/tutorial-topics.png` | 1387 x 839 | PNG | Topic selection with two completed tutorials |
+| `docs/images/tutorial-frameworks.png` | 1436 × 850 | PNG | Getting started with the three welcome screen frameworks |
+| `docs/images/tutorial-2.0.png` | 1436 × 850 | PNG | First desktop project with the editor tour and the offline MCP introduction |
+| `docs/images/tutorial-views.png` | 1436 × 850 | PNG | Prism tour highlighting the Canvas, Split and Code switcher |
+| `docs/images/tutorial-appearance.png` | 1436 × 850 | PNG | Overprint tour highlighting the workspace appearance control |
+| `docs/images/tutorial-topics.png` | 1436 × 850 | PNG | Topic selection with two completed tutorials |
+| `docs/images/tutorial-footer.png` | 1436 × 850 | PNG | Offline practice with linked and detached footers |
 | `docs/images/mcp-review.png` | 1387 x 839 | PNG | Native widget proposal and diff |
 | `docs/images/theme-editor.jpg` | 632 x 368 | JPEG | Theme editor and design-token editing references |
 
@@ -21,8 +26,11 @@ Claude prompts, docs, and visual regression setup.
 
 | Asset | Dimensions | Format | Recommended Use |
 |-------|------------|--------|-----------------|
-| `docs/images/logo.png` | 640 x 640 | JPEG data with `.png` extension | Brand mark in docs and design boards |
-| `assets/app.png` | 676 x 369 | PNG | App packaging and store-facing composition references |
+| `docs/images/logo.png` | 512 × 512 | PNG | Prism app icon for documentation |
+| `assets/app.png` | 1024 × 1024 | PNG | Prism master for packaging and Linux icon generation |
+| `assets/overprint.png` | 256 × 256 | PNG | Light mode window icon on Windows and Linux |
+| `src/renderer/brand/*.svg` | Scalable | SVG | Wordmarks, symbols and browser icons for both modes |
+| `src/renderer/brand/prism.png` and `src/renderer/brand/overprint.png` | 1774 × 887 | PNG | Decorative launcher illustrations |
 | `assets/app.ico` | Multi-size Windows icon | ICO | Windows package icon; do not use as design mock source |
 
 ## Notes For Claude Design Work
@@ -30,7 +38,7 @@ Claude prompts, docs, and visual regression setup.
 - Treat screenshots as references for current state, not as final design requirements.
 - Keep screenshot-relative language concrete: "toolbar", "left block library", "canvas", "right inspector", "bottom status bar".
 - When prompting visual redesign tasks, include the specific screenshot path so Claude can target the correct surface.
-- Do not assume `docs/images/logo.png` is a true PNG internally; tooling may report JPEG image data despite the file extension.
+- Capture the current app in a temporary profile with demonstration projects. Keep private filenames and credentials out of screenshots.
 
 ## Asset Gaps
 

@@ -297,7 +297,7 @@ See [the client guide](docs/mcp.md) for setup and the tool list. The editor make
 | `assets` | `selectImage`, `selectSingleImage`, `selectVideo`, `list`, `delete`, `readAsset`, `readFileAsBase64`, `import` |
 | `autosave` | `start`, `stop` + `auto-save-tick` event |
 | `menu` | `setProjectLoaded` + `menu:action` event |
-| `app` | `getVersion`, `isEncryptionSecure`, `getCredentials`, `getCredentialDefinitions`, `getCredentialValues`, `saveCredential`, `deleteCredential`, `getSettings`, `saveSettings` |
+| `app` | `getVersion`, `canvasPreview`, `isEncryptionSecure`, `getCredentials`, `getCredentialDefinitions`, `getCredentialValues`, `saveCredential`, `deleteCredential`, `getSettings`, `saveSettings` |
 | `mcp` | `status`, `start`, `stop`, `copy`, `reply`, `onStatus`, `onRequest` |
 | `mediaSearch` | `getConfig`, `setConfig`, `search`, `downloadAndImport` |
 | `publish` | `getProviders`, `getCredentials`, `saveCredentials`, `deleteCredentials`, `validate`, `publish` + `publish:progress` event |
@@ -489,12 +489,13 @@ Publish credentials are encrypted by `src/main/publishCredentials.ts` with `safe
 
 See the [tutorial implementation guide](src/renderer/components/Tutorial/DESIGN.md) and the [walkthrough for users](docs/tutorial.md).
 
+- **Welcome screen → Tutorials** starts Getting started or offers it alongside the offline sample on desktop. The welcome tour follows the visible framework choices or recent projects. Opening a project dismisses it without changing startup preferences.
 - **App** launches the desktop **What’s new in 2.0** sample once per profile when startup tours are enabled. `lastWhatsNewVersion` is independent of `tutorialCompleted`. **WelcomeTourDialog** offers the normal choices on later opens if onboarding is incomplete.
 - **`getTutorialSteps()`** chooses the desktop topics or the browser completion step at launch. Keep the browser free of actions that depend on a desktop bridge.
 - **`tutorialStore`** owns navigation and action listeners. **More topics** returns to the picker and **Finish** exits. Save completed topic IDs in App Settings, preserve startup preferences on replay and leave abandoned topics unmarked. Keep real edits and external actions optional.
-- **TutorialOverlay** uses `data-tutorial` markers to position the spotlight. **TutorialInfoBox** manages navigation, focus and optional React examples.
+- **TutorialOverlay** uses `data-tutorial` markers and `tutorialPlacement.ts` to position the spotlight. **TutorialInfoBox** manages navigation, focus and optional React examples. Use `panel` to reveal a tab or drawer for the current step. Use `highlightOnly` when the user should see the control without activating it.
 - **`branches/McpExamples.tsx`** demonstrates MCP using local state. Keep the exercises independent of project data, the clipboard and active sharing. The explicit settings link can navigate after completion.
-- Run the [desktop scenarios](tests/electron/tutorial.spec.ts) and [web scenarios](tests/browser/local-editor.spec.ts) after changing onboarding.
+- Run the [desktop scenarios](tests/electron/tutorial.spec.ts), [web scenarios](tests/browser/local-editor.spec.ts) and [responsive walkthroughs](tests/browser/tutorial-layout.spec.ts) after changing onboarding.
 
 ---
 
@@ -570,10 +571,16 @@ The shared inspector uses Content/Design/Advanced tabs and lazy collapsible `Ins
 
 ## Application appearance and code editing
 
-App Settings → Appearance provides six light/dark color families plus custom app themes with live preview, contrast feedback, and JSON sharing. These preferences never change the website’s project theme. The lazy code editor uses locally bundled Monaco, app-matched colors, page-specific drafts, a six-model LRU, HTML/CSS formatting, find/replace, editor preferences, clickable diagnostics, canvas navigation, and on-demand project suggestions. Minimap defaults off; no new dependencies or background indexing services. See [app appearance and code editor](docs/app-appearance-and-code-editor.md) for formats, memory limits, and draft lifetime.
+The default **Amagon 2** family (`amagon-2`) pairs Prism in dark mode with Overprint in light mode. The wordmark, symbol, and launcher artwork in `src/renderer/brand/` follow the mode. Existing custom and non-default selections survive upgrades. Settings from the previous release stored Classic by default. On upgrade, an unversioned Classic selection moves to Amagon 2. Choosing Amagon Classic again saves the preference with `appColorThemeVersion: 2`.
+
+The launcher offers framework shortcuts on first use, then a searchable gallery or list with pins. Desktop thumbnails come from the active, saved canvas. The isolated preload measures the visible iframe. The main process checks the calling frame, active session, and capture bounds. The renderer keeps up to ten JPEGs in local storage and drops a thumbnail when the project is removed from recents. Missing previews use initials. Opening and removing desktop recents always use their opaque IDs.
+
+Canvas, Split, and Code share the existing layout and draft controls. The responsive **Preview** dialog uses a sandboxed document with the project theme and a page selector. The status bar controls website color and motion previews independently of the app mode.
+
+App Settings → Appearance provides seven light/dark color families plus custom app themes with live preview, contrast feedback, and JSON sharing. These preferences never change the website’s project theme. The lazy code editor uses locally bundled Monaco, app-matched colors, page-specific drafts, a six-model LRU, HTML/CSS formatting, find/replace, editor preferences, clickable diagnostics, canvas navigation, and on-demand project suggestions. Minimap defaults off; no new dependencies or background indexing services. See [app appearance and code editor](docs/app-appearance-and-code-editor.md) for formats, memory limits, and draft lifetime.
 
 
-The **Canvas + Code** layout places a resizable canvas on the left and code editor on the right, with the sidebar and inspector hidden. Select it from Change Layout or as the default in App Settings → General. It opens code automatically; the code toggle switches between this layout and Canvas Only. App color themes remain in App Settings → Appearance; the toolbar color-theme shortcut has been removed.
+The **Canvas + Code** layout places a resizable canvas on the left and code editor on the right, with the sidebar and inspector hidden. Select it from Change Layout or as the default in App Settings → General. It opens code automatically; the code toggle switches between this layout and Canvas Only. The app mode shortcut sits next to Settings. It moves to the toolbar when the sidebar is hidden.
 
 
 Canvas widget clicks switch an open code editor to HTML, scroll to the widget’s opening tag, and highlight its complete markup. Re-clicking the same widget reveals it again. Source-only widget identities preserve export markup; a single-version source-range cache uses the existing HTML parser and preserves code drafts.
@@ -606,4 +613,4 @@ Asset maintenance is on demand and adds no dependency. The legacy conversion dia
 
 Autosave ticks received during an import or save acknowledgement coalesce into one session-scoped pending save. Flush it after the operation and caller metadata updates settle; discard it when its project is replaced or the controller is disposed. Keep controller-owned operations busy through their acknowledgement, and clear completed native progress without leaving a stale busy flag. There is no idle polling timer. The portable release gate includes asset-only and font-only autosave with real image/font fixtures; failures retain live UI, inventory and archive diagnostics.
 
-Linux launchers use `assets/icons/` with transparent square PNGs at 16, 22, 24, 32, 48, 64, 96, 128, 192, 256, 512, 1024 and 2048 pixels. Regenerate them with `npm run generate:icons`, which reuses the existing square artwork embedded in `assets/app.ico`; sizes above its 512px source are upscaled. Keep `desktopName` and `linux.syncDesktopName` aligned with the installed launcher for X11/Wayland window association. `npm run check:linux-package -- path/to/package.deb` validates the actual Debian desktop entry, installed icon dimensions, executable and packaged Electron identity; the release workflow runs this check for Linux packages.
+Linux launchers use `assets/icons/` with transparent square PNGs at 16, 22, 24, 32, 48, 64, 96, 128, 192, 256, 512, 1024 and 2048 pixels. Regenerate them with `npm run generate:icons`, which uses the 1024px Prism master in `assets/app.png`. The 2048px variant is upscaled. Keep `desktopName` and `linux.syncDesktopName` aligned with the installed launcher for X11/Wayland window association. `npm run check:linux-package -- path/to/package.deb` validates the actual Debian desktop entry, installed icon dimensions, executable and packaged Electron identity; the release workflow runs this check for Linux packages.

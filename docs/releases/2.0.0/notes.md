@@ -1,5 +1,11 @@
 # Amagon 2.0.0
 
+## Find your way around Amagon 2
+
+Choose **Tutorials → Getting started** on the welcome screen to explore framework choices or find recent projects. In the [editor walkthrough](../../tutorial.md#start-with-your-own-page), try Canvas, Split and Code, preview a page at different widths, and switch between **Prism** and **Overprint** without changing the site’s colors.
+
+**Ctrl+E** toggles Split view. **Ctrl+Shift+E** opens Export.
+
 ## Try 2.0 on a sample site
 
 **What’s new in 2.0** opens on your first desktop project in 2.0 unless you disabled startup tutorials. Practice testing a mobile FAQ, reviewing an edit on another page and detaching a shared footer without connecting a client. Choose **Explore the editor** to learn the canvas, saving and export.
