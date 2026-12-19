@@ -1,8 +1,10 @@
 import {useState} from 'react'
-import {ArrowUpRight, FolderOpen, Keyboard, Moon, Plus, Settings, Sun} from 'lucide-react'
+import {ArrowUpRight, FolderOpen, GraduationCap, Keyboard, Moon, Plus, Settings, Sun} from 'lucide-react'
 import {Brand} from '../../brand/Brand'
 import {OPEN_KEYBOARD_SHORTCUTS_EVENT} from '../../constants/tutorialEvents'
 import type {FrameworkChoice} from '../../store/types'
+import {startWelcomeTutorial} from '../Tutorial/tutorialSteps'
+import {useTutorialStore} from '../../store/tutorialStore'
 import {RecentProjects} from './RecentProjects'
 import {forgetPreview} from './recentPreviews'
 import {projectCommands, useProjectCommandState} from '../../project/projectCommands'
@@ -116,7 +118,8 @@ export default function WelcomeScreen(): JSX.Element {
                 <header className="welcome-hero">
                     <h1><Brand/></h1>
                     <p>Design visually. Own the HTML.</p>
-                    <div className="welcome-actions" aria-busy={busy !== null}>
+                    <div className="welcome-actions" aria-busy={busy !== null} data-tutorial="welcome-actions"
+                         onClickCapture={dismissWelcomeTour}>
                         <button type="button" className="welcome-btn primary-action" disabled={busy !== null}
                                 onClick={() => setNewProject('bootstrap-5')}>
                             <Plus size={20}/> New Project
@@ -136,7 +139,7 @@ export default function WelcomeScreen(): JSX.Element {
                 ) : (
                     <section className="welcome-starters" aria-labelledby="start-title">
                         <h2 id="start-title">Start with a framework</h2>
-                        <div className="starter-grid">
+                        <div className="starter-grid" data-tutorial="welcome-starters" onClickCapture={dismissWelcomeTour}>
                             {FRAMEWORK_OPTIONS.map(option => (
                                 <button key={option.id} type="button" className="starter" data-stack={option.id}
                                         disabled={busy !== null} onClick={() => setNewProject(option.id)}>
@@ -150,13 +153,17 @@ export default function WelcomeScreen(): JSX.Element {
                 ))}
 
                 <footer className="welcome-footer">
-                    <button type="button" disabled={busy !== null} title="Global Settings" aria-label="Settings · Global preferences and API keys"
+                    <button type="button" disabled={busy !== null} title="Global Settings" aria-label="Settings · Global preferences and API keys" data-tutorial="welcome-settings"
                             onClick={() => setShowSettings(true)}><Settings size={16}/> Settings</button>
-                    <button type="button" disabled={busy !== null} onClick={() => window.dispatchEvent(new Event(OPEN_KEYBOARD_SHORTCUTS_EVENT))}>
+                    <button type="button" disabled={busy !== null || loading} data-tutorial="welcome-tutorials"
+                            onClick={() => startWelcomeTutorial(recentProjects.length > 0)}>
+                        <GraduationCap size={18}/> Tutorials
+                    </button>
+                    <button type="button" disabled={busy !== null} data-tutorial="welcome-shortcuts" onClick={() => window.dispatchEvent(new Event(OPEN_KEYBOARD_SHORTCUTS_EVENT))}>
                         <Keyboard size={17}/> Keyboard shortcuts
                     </button>
                     <div className="welcome-appearance">
-                        <button type="button" className="welcome-mode" onClick={() => setTheme(mode === 'dark' ? 'light' : 'dark')}>
+                        <button type="button" className="welcome-mode" data-tutorial="welcome-mode" onClick={() => setTheme(mode === 'dark' ? 'light' : 'dark')}>
                             {mode === 'dark' ? <><Sun size={16}/> Light mode</> : <><Moon size={16}/> Dark mode</>}
                         </button>
                         {appVersion && <span className="welcome-version">v{appVersion}</span>}
@@ -167,4 +174,10 @@ export default function WelcomeScreen(): JSX.Element {
             {showSettings && <SettingsDialog open onClose={() => setShowSettings(false)}/>}
         </div>
     )
+}
+
+function dismissWelcomeTour(event: React.MouseEvent) {
+    if (event.target instanceof Element && event.target.closest('button') && useTutorialStore.getState().isActive) {
+        useTutorialStore.getState().skipTutorial()
+    }
 }

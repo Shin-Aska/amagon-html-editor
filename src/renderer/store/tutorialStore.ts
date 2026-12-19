@@ -6,6 +6,7 @@ import {useProjectStore} from './projectStore'
 import type {Block, EditorLayout} from './types'
 
 export type TutorialPlacement = 'top' | 'bottom' | 'left' | 'right'
+export type TutorialPanel = 'pages' | 'widgets' | 'layers' | 'inspector' | 'canvas'
 
 export type TutorialActionType =
     | 'click'
@@ -35,6 +36,12 @@ export interface TutorialAction {
 export interface TutorialStep {
     id: string
     target: string | null
+    /** Used when the normal control is hidden by a responsive breakpoint. */
+    fallbackTarget?: string
+    /** Reveal this part of the editor for the duration of the lesson. */
+    panel?: TutorialPanel
+    /** Highlight a control without inviting a project change or opening another dialog. */
+    highlightOnly?: boolean
     additionalTargets?: string[]
     dynamicTarget?: string
     title: string

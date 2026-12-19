@@ -44,6 +44,18 @@ async function expectFits(page: Page) {
   })).toBe(true);
 }
 
+async function expectDialogClear(page: Page, selector: string) {
+  await expectFits(page);
+  await expect.poll(() => page.locator(selector).evaluate(element => {
+    const modal = element.getBoundingClientRect();
+    const card = document.querySelector(".tutorial-info-box")!.getBoundingClientRect();
+    const clear = card.right <= modal.left || card.left >= modal.right ||
+      card.bottom <= modal.top || card.top >= modal.bottom;
+    return clear && modal.left >= 0 && modal.right <= innerWidth &&
+      element.scrollWidth <= element.clientWidth + 1;
+  })).toBe(true);
+}
+
 test("show the 2.0 sample once after an upgrade, even after completing the previous tutorial", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "amagon-upgrade-tour-"));
   await mkdir(path.join(root, "profile"));
@@ -78,6 +90,7 @@ test("show the 2.0 sample once after an upgrade, even after completing the previ
     await page.reload();
     await queueNativeDialogs(app, { opens: [[file]] });
     await page.getByRole("button", { name: /Open Project/ }).click();
+    await expect(page.getByRole("button", { name: "Save project", exact: true })).toBeEnabled();
     await page.getByTitle("Global Settings", { exact: true }).click();
     await page.getByRole("button", { name: "Tutorial topics" }).click();
     const topics = lesson(page, "branch-choice");
@@ -296,6 +309,17 @@ test("explore all editor lessons, change topic and replay without resetting star
     await page.keyboard.press("Escape");
     await expect(page.locator(".tutorial-info-box")).toHaveCount(0);
     await requestProjectClose(harness);
+    await page.getByRole("button", { name: "Tutorials", exact: true }).click();
+    await startTopic(page, "Getting started");
+    await next(page, "start-project");
+    const recent = lesson(page, "welcome-recents");
+    await expect(recent).toBeVisible();
+    await page.getByTitle("List view").click();
+    await expect(page.getByTitle("List view")).toHaveAttribute("aria-pressed", "true");
+    await next(page, "welcome-recents");
+    await next(page, "welcome-mode");
+    await lesson(page, "welcome-settings").getByRole("button", { name: "Finish", exact: true }).click();
+    await expect(page.locator(".tutorial-info-box")).toHaveCount(0);
     await page.getByRole("button", { name: /Settings.*Global preferences/ }).click();
     await expect(settings.getByRole("button", { name: "Restart Tutorial", exact: true })).toBeDisabled();
     await expect(settings.getByRole("button", { name: "Tutorial topics" })).toHaveCount(0);
@@ -324,7 +348,11 @@ test("visit all three topics in one tour without credentials, importing or deplo
     await expect(page.locator('[data-tutorial="publish-btn"]')).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(lesson(page, "publish-provider")).toBeVisible();
+    await expectDialogClear(page, ".publish-modal");
+    await page.setViewportSize({ width: 375, height: 520 });
+    await expectDialogClear(page, ".publish-modal");
     await page.locator(".publish-provider-card").first().click();
+    await page.setViewportSize({ width: 1280, height: 850 });
     await lesson(page, "publish-credentials").getByRole("button", { name: "Back" }).click();
     await expect(lesson(page, "publish-provider")).toBeVisible();
     await page.keyboard.press("ArrowRight");
@@ -343,6 +371,7 @@ test("visit all three topics in one tour without credentials, importing or deplo
     const assetManager = page.locator(".asset-manager-modal");
     const webSearchStep = lesson(page, "asset-manager-web-search");
     await expect(webSearchStep).toBeVisible();
+    await expectDialogClear(page, ".asset-manager-modal");
     // Leaving before finishing should dismiss Asset Manager without checking off the topic.
     await webSearchStep.getByRole("button", { name: "Back" }).click();
     await lesson(page, "open-asset-manager").getByRole("button", { name: "Back" }).click();
@@ -353,9 +382,11 @@ test("visit all three topics in one tour without credentials, importing or deplo
     await next(page, "web-media-intro");
     await page.locator('[data-tutorial="asset-manager-btn"]').click();
     await expect(webSearchStep).toBeVisible();
-    // The callout can cover the header. Click below it to verify that only Web Search advances the lesson.
+    // Only the highlighted Web Search tab should advance this lesson.
     await assetManager.getByText("No assets in this project yet.", { exact: true }).click();
     await expect(webSearchStep).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 520 });
+    await expectDialogClear(page, ".asset-manager-modal");
     await assetManager.getByRole("button", { name: "Web Search", exact: true }).click();
     await next(page, "media-search-key-check");
     for (const id of ["media-search-dog", "media-search-select"]) {
@@ -364,6 +395,7 @@ test("visit all three topics in one tour without credentials, importing or deplo
     await expect(lesson(page, "close-asset-manager")).toBeVisible();
     await expect(page.locator(".am-close-btn")).toBeFocused();
     await page.keyboard.press("Enter");
+    await page.setViewportSize({ width: 1280, height: 850 });
     await lesson(page, "drag-carousel-widget").getByRole("button", { name: "Skip step" }).click();
     await lesson(page, "completion").getByRole("button", { name: "More topics" }).click();
     await expect(picker.getByRole("button", { name: "Web Media Search" })).toContainText("Completed");

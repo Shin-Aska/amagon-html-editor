@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type Ref } from "react";
 import { ArrowRight, Cable, Compass, X } from "lucide-react";
+import { Brand } from "../../brand/Brand";
 import "./WelcomeTourDialog.css";
 
 interface WelcomeTourDialogProps {
@@ -8,6 +9,16 @@ interface WelcomeTourDialogProps {
   onStartMcpTour?: () => void;
   onSkipForNow: () => void;
   onDontShowAgain: () => void;
+}
+
+export function EditorTourOption({ onStart, ref }: { onStart: () => void, ref?: Ref<HTMLButtonElement> }) {
+  return (
+    <button type="button" ref={ref} onClick={onStart} className="editor-tour-option" aria-label="Explore the editor">
+      <Compass aria-hidden="true" />
+      <span><strong>Explore the editor</strong>Try Canvas, Split and Code. Preview your page at different widths.</span>
+      <ArrowRight aria-hidden="true" />
+    </button>
+  )
 }
 
 export default function WelcomeTourDialog({
@@ -36,14 +47,11 @@ export default function WelcomeTourDialog({
       <button type="button" className="welcome-tour-close" aria-label="Close welcome" onClick={onSkipForNow}>
         <X size={17} aria-hidden="true" />
       </button>
+      <Brand symbol/>
       <h2 id="welcome-tour-title">Welcome to Amagon 2.0</h2>
       <p>{onStartMcpTour ? "Choose a tour or jump straight into your project." : "Take a quick tour or jump straight into your project."}</p>
       <div className="welcome-tour-options">
-        <button type="button" ref={firstChoice} onClick={onStartTour} aria-label="Explore the editor">
-          <Compass aria-hidden="true" />
-          <span><strong>Explore the editor</strong>Work with widgets, preview layouts, save and export your site.</span>
-          <ArrowRight aria-hidden="true" />
-        </button>
+        <EditorTourOption ref={firstChoice} onStart={onStartTour} />
         {onStartMcpTour && (
           <button type="button" onClick={onStartMcpTour} aria-label="What’s new in 2.0">
             <Cable aria-hidden="true" />

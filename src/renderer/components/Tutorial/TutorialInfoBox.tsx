@@ -1,6 +1,8 @@
-import {CheckCircle2, ChevronLeft, ChevronRight, Compass, X} from 'lucide-react'
-import type {CSSProperties, KeyboardEvent} from 'react'
+import {CheckCircle2, ChevronLeft, ChevronRight, X} from 'lucide-react'
+import type {CSSProperties} from 'react'
 import {useEffect, useRef} from 'react'
+import {Brand} from '../../brand/Brand'
+import {EditorTourOption} from './WelcomeTourDialog'
 import type {TutorialChoice, TutorialStep} from '../../store/tutorialStore'
 import {useTutorialStore} from '../../store/tutorialStore'
 import {useAppSettingsStore} from '../../store/appSettingsStore'
@@ -36,7 +38,6 @@ export default function TutorialInfoBox({
                                         }: TutorialInfoBoxProps): JSX.Element {
     const isFirstStep = currentIndex === 0;
     const isLastStep = currentIndex === totalSteps - 1;
-    const isCompletion = step.id === 'completion';
     const isBranchChoice = !!step.choices?.length;
     const dialogRef = useRef<HTMLDivElement | null>(null);
     const primaryActionRef = useRef<HTMLButtonElement | null>(null);
@@ -55,6 +56,8 @@ export default function TutorialInfoBox({
     const total = isInBranch ? branch.choice.steps.length : totalSteps;
     const endOfTopic = isInBranch && isLastStep;
     const isExample = !!step.example;
+    const tourName = branch?.choice.label ?? (step.id.startsWith('welcome-') || step.id === 'start-project'
+        ? 'Getting started' : 'Editor tour')
 
     const handleChoiceSelect = (choice: TutorialChoice) => {
         onChoiceSelect?.(choice);
@@ -76,44 +79,35 @@ export default function TutorialInfoBox({
         focusTarget?.focus()
     }, [step, nextDisabled]);
 
-    const getFocusableElements = () => {
-        const root = dialogRef.current;
-        if (!root) return [] as HTMLElement[];
-        return Array.from(
-            root.querySelectorAll<HTMLElement>(
-                'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-            )
-        ).filter((element) => !element.hasAttribute('disabled') && element.tabIndex >= 0)
-    };
+    useEffect(() => {
+        // Keep Tab inside the lesson and its live controls. Native dialogs such
+        // as Preview own their keyboard navigation until they close.
+        const cycleFocus = (event: KeyboardEvent) => {
+            const dialog = dialogRef.current
+            if (!dialog || event.key !== 'Tab' || event.defaultPrevented || event.altKey ||
+                event.ctrlKey || event.metaKey || document.querySelector('dialog[open]')) return
 
-    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onSkip();
-            return
+            const roots: HTMLElement[] = [dialog]
+            if (step.target && !step.highlightOnly) {
+                for (const selector of [step.target, ...(step.additionalTargets ?? [])]) {
+                    const target = document.querySelector<HTMLElement>(selector)
+                    if (target) roots.push(target)
+                }
+            }
+            const selector = 'button, [href], input, select, textarea, [tabindex]'
+            const controls = roots.flatMap(root => [
+                root, ...root.querySelectorAll<HTMLElement>(selector),
+            ]).filter(element => element.tabIndex >= 0 && !element.matches(':disabled, input[type="radio"]:not(:checked)') &&
+                element.getClientRects().length > 0)
+            if (controls.length === 0) return
+            const index = controls.indexOf(document.activeElement as HTMLElement)
+            const next = index < 0 ? 0 : (index + (event.shiftKey ? -1 : 1) + controls.length) % controls.length
+            event.preventDefault()
+            controls[next].focus()
         }
-
-        if (event.key !== 'Tab') return;
-
-        const focusableElements = getFocusableElements();
-
-        if (focusableElements.length === 0) {
-            event.preventDefault();
-            return
-        }
-
-        const activeElement = document.activeElement as HTMLElement | null;
-        const currentFocusIndex = focusableElements.indexOf(activeElement ?? (document.body as HTMLElement));
-        const nextIndex = event.shiftKey
-            ? (currentFocusIndex <= 0 ? focusableElements.length - 1 : currentFocusIndex - 1)
-            : (currentFocusIndex === -1 || currentFocusIndex === focusableElements.length - 1 ? 0 : currentFocusIndex + 1);
-
-        if (currentFocusIndex === -1 || currentFocusIndex === 0 || currentFocusIndex === focusableElements.length - 1) {
-            event.preventDefault();
-            focusableElements[nextIndex]?.focus()
-        }
-    };
+        window.addEventListener('keydown', cycleFocus)
+        return () => window.removeEventListener('keydown', cycleFocus)
+    }, [step])
 
     return (
         <div
@@ -123,37 +117,39 @@ export default function TutorialInfoBox({
             }}
             className="tutorial-info-box"
             data-example={isExample || undefined}
+            data-intro={step.welcomeActions || undefined}
             data-choices={isBranchChoice || undefined}
+            data-lesson={step.id}
             role="dialog"
-            aria-modal={!step.target}
+            aria-modal={!step.target || !!step.highlightOnly}
             aria-labelledby={`tutorial-step-title-${step.id}`}
             aria-describedby={`tutorial-step-body-${step.id}`}
             style={style}
             tabIndex={-1}
-            onKeyDown={handleKeyDown}
         >
       <span className="tutorial-sr-only" aria-live="polite" aria-atomic="true">
         {isBranchChoice ? title : `Step ${position} of ${total}. ${title}`}
       </span>
-            {isCompletion && (
-                <div className="tutorial-confetti" aria-hidden="true">
-                    {Array.from({length: 8}).map((_, index) => (
-                        <span key={`confetti-${index}`} className="tutorial-confetti-dot"/>
-                    ))}
-                </div>
-            )}
             {!step.hideSkip && (
                 <button type="button" className="tutorial-close" aria-label="Skip tutorial" onClick={onSkip}>
                     <X size={16}/>
                 </button>
             )}
 
-            {isExample && (
-                <div className="tour-example-header" aria-hidden="true">
-                    <span>What’s new in 2.0 · MCP Server</span>
-                    <span>{position} of {total}</span>
+            {step.welcomeActions && <div className="tutorial-start">
+                <Brand/>
+                <div className="welcome-tour-options">
+                    <EditorTourOption onStart={onStartEditorTour}/>
                 </div>
-            )}
+            </div>}
+            <div className="tutorial-heading" aria-hidden="true">
+                {!step.welcomeActions && <Brand symbol/>}
+                <span>{isBranchChoice ? 'Amagon 2' : tourName}</span>
+                {!isBranchChoice && <span className="tutorial-step-counter">{position} of {total}</span>}
+            </div>
+            {!isBranchChoice && <div className="tutorial-progress" aria-hidden="true">
+                <div style={{width: (position * 100 / total) + '%'}}/>
+            </div>}
             <div className="tutorial-lesson-content">
                 <h3 id={`tutorial-step-title-${step.id}`} className="tutorial-title">{title}</h3>
                 <p id={`tutorial-step-body-${step.id}`} className="tutorial-body"
@@ -173,7 +169,7 @@ export default function TutorialInfoBox({
                             aria-label={choice.label}
                             aria-describedby={`topic-description-${choice.id}`}
                         >
-                            {choice.icon && <span className="tutorial-choice-icon">{choice.icon}</span>}
+                            {choice.icon && <span className="tutorial-choice-icon" aria-hidden="true">{choice.icon}</span>}
                             <span className="tutorial-choice-label">{choice.label}</span>
                             <span className="tutorial-choice-description" id={`topic-description-${choice.id}`}>
                                 {choice.description}
@@ -194,33 +190,11 @@ export default function TutorialInfoBox({
                 </div>
             ) : (
                 <>
-                    {!isExample && <div className="tutorial-progress-row">
-            <span className="tutorial-step-counter">
-              {isInBranch
-                  ? `${position} of ${total} — ${branch.choice.label}`
-                  : `${currentIndex + 1} of ${totalSteps}`}
-            </span>
-                        <div className="tutorial-progress-dots" aria-hidden="true">
-                            {Array.from({length: total}).map((_, index) => {
-                                const activeIndex = position - 1;
-                                return (
-                                    <span
-                                        key={`${step.id}-dot-${index}`}
-                                        className={`tutorial-progress-dot ${
-                                            index < activeIndex ? 'is-complete' : index === activeIndex ? 'is-current' : ''
-                                        }`}
-                                    />
-                                )
-                            })}
-                        </div>
-                    </div>}
-
                     <div className="tutorial-actions" data-end-of-topic={endOfTopic || undefined}>
-                        {step.welcomeActions ? (
-                            <button type="button" className="tutorial-btn tutorial-btn-secondary" onClick={onStartEditorTour}>
-                                <Compass size={15} aria-hidden/> Explore the editor
-                            </button>
-                        ) : <button type="button" className="tutorial-btn tutorial-btn-secondary" onClick={onBack}
+                        {step.welcomeActions ? <>
+                            <button type="button" className="tutorial-btn tutorial-btn-ghost" onClick={onDontShowAgain}>Don’t show again</button>
+                            <button type="button" className="tutorial-btn tutorial-btn-ghost" onClick={onSkip}>Skip for now</button>
+                        </> : <button type="button" className="tutorial-btn tutorial-btn-secondary" onClick={onBack}
                                 disabled={isFirstStep}>
                             <ChevronLeft size={14}/>
                             Back
@@ -242,16 +216,7 @@ export default function TutorialInfoBox({
                                 <ChevronRight size={14}/>
                             </button>
                         )}
-                        {!step.hideSkip && !isExample && !step.optionalAction && !endOfTopic && (
-                            <button type="button" className="tutorial-btn tutorial-btn-ghost" onClick={onSkip}>
-                                Skip tour
-                            </button>
-                        )}
                     </div>
-                    {step.welcomeActions && <div className="tour-welcome-options">
-                        <button type="button" className="tutorial-btn tutorial-btn-ghost" onClick={onDontShowAgain}>Don’t show again</button>
-                        <button type="button" className="tutorial-btn tutorial-btn-ghost" onClick={onSkip}>Skip for now</button>
-                    </div>}
                 </>
             )}
         </div>

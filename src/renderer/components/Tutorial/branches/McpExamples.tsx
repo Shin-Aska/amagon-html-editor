@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ArrowLeftRight, Check, ChevronDown, FileText, Link2, MessagesSquare, Monitor,
+import { ArrowLeftRight, Check, ChevronDown, FileText, Link2, MessagesSquare,
   Settings, Smartphone, Unlink2 } from "lucide-react";
 import { useProjectStore } from "../../../store/projectStore";
 import { accessLabels, accessModes, type AccessMode } from "../../../../shared/editor/access";
 import { useTutorialStore } from "../../../store/tutorialStore";
 import { openGlobalSettings } from "../../../utils/settingsNavigation";
+import { Brand } from "../../../brand/Brand";
 import "./McpExamples.css";
 
 // These practice controls own only local React state. They never call a bridge,
@@ -13,11 +14,11 @@ export function ConnectionExample() {
   return (
     <div className="tour-example">
       <div className="tour-connection">
-        <div><Monitor aria-hidden="true" /><strong>Amagon</strong><span>Your open project</span></div>
+        <div><Brand symbol/><strong>Amagon 2</strong><span>Your open project</span></div>
         <div><ArrowLeftRight aria-hidden="true" /><strong>MCP</strong></div>
         <div><MessagesSquare aria-hidden="true" /><strong>Your client</strong><span>Chat and models</span></div>
       </div>
-      <p className="tour-note">Practice on a sample festival site called <strong>Loopform</strong>. This tour leaves your project, clipboard and sharing settings untouched.</p>
+      <p className="tour-note">Choose <strong>Next</strong> to practice on <strong>Loopform</strong>, a sample site. Your project, clipboard and sharing settings stay untouched.</p>
     </div>
   );
 }

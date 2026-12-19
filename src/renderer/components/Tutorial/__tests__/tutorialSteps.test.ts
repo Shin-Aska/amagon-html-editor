@@ -1,7 +1,33 @@
 import {describe, expect, it} from 'vitest'
-import {tutorialSteps} from '../tutorialSteps'
+import {getTutorialSteps, tutorialSteps} from '../tutorialSteps'
 
 describe('main tutorial toolbar coverage', () => {
+    it('distinguishes workspace appearance, page schemes and motion', () => {
+        const appearance = tutorialSteps.find(step => step.id === 'app-mode')!
+        expect(appearance.body).toContain('Prism')
+        expect(appearance.body).toContain('Overprint')
+        expect(appearance.highlightOnly).not.toBe(true)
+        expect(tutorialSteps.find(step => step.id === 'page-color-scheme')).toMatchObject({
+            target: '[data-tutorial="page-color-scheme"]', highlightOnly: true,
+        })
+    })
+
+    it('covers all three views and the site preview independently of the canvas devices', () => {
+        const views = tutorialSteps.find(step => step.id === 'toolbar-code')!
+        expect(views.target).toBe('[data-tutorial="editor-views"]')
+        for (const name of ['Canvas', 'Split', 'Code']) expect(views.title).toContain(name)
+        expect(tutorialSteps.find(step => step.id === 'page-preview')?.target).toBe('[data-tutorial="page-preview"]')
+        expect(tutorialSteps.find(step => step.id === 'toolbar-undo-redo')?.fallbackTarget)
+            .toBe('[data-tutorial="project-actions"]')
+    })
+
+    it('explains the project format available on each platform', () => {
+        const saveLesson = (desktop: boolean) => getTutorialSteps(desktop).find(step => step.id === 'toolbar-save')!
+        expect(saveLesson(true).body).toContain('.amg')
+        expect(saveLesson(false).body).toContain('JSON')
+        expect(saveLesson(false).body).not.toContain('.amg')
+    })
+
     it('introduces export before the preview controls', () => {
         const stepIds = tutorialSteps.map((step) => step.id);
         const exportIndex = stepIds.indexOf('toolbar-export');

@@ -4,7 +4,8 @@ import SpotlightMask from './SpotlightMask'
 import TutorialArrow from './TutorialArrow'
 import TutorialInfoBox from './TutorialInfoBox'
 import {useEditorStore} from '../../store/editorStore'
-import {type TutorialPlacement, useTutorialStore} from '../../store/tutorialStore'
+import {type TutorialStep, useTutorialStore} from '../../store/tutorialStore'
+import {interactionGuards, padRect, placeLesson, type SpotlightRect} from './tutorialPlacement'
 import './Tutorial.css'
 
 interface TutorialOverlayProps {
@@ -13,32 +14,13 @@ interface TutorialOverlayProps {
     onDontShowAgain: () => void
 }
 
-interface SpotlightRect {
-    x: number
-    y: number
-    width: number
-    height: number
-}
-
-interface Coordinates {
-    left: number
-    top: number
-}
-
 interface TargetResolution {
     element: Element
     rect: SpotlightRect
 }
 
 const defaultQueryElement = (selector: string): Element | null => document.querySelector(selector);
-const INFOBOX_GAP = 16;
-const INFOBOX_DEFAULT_WIDTH = 320;
-const INFOBOX_DEFAULT_HEIGHT = 190;
-const VIEWPORT_PADDING = 12;
-
-function clamp(value: number, min: number, max: number): number {
-    return Math.min(Math.max(value, min), max)
-}
+const viewportSize = () => ({width: window.innerWidth, height: window.innerHeight})
 
 function areRectsEqual(a: SpotlightRect | null, b: SpotlightRect | null): boolean {
     if (a === b) return true;
@@ -57,66 +39,8 @@ function areRectListsEqual(a: SpotlightRect[], b: SpotlightRect[]): boolean {
     return true
 }
 
-function areCoordinatesEqual(a: Coordinates, b: Coordinates): boolean {
-    return a.left === b.left && a.top === b.top
-}
-
-function getOppositePlacement(placement: TutorialPlacement): TutorialPlacement {
-    if (placement === 'top') return 'bottom';
-    if (placement === 'bottom') return 'top';
-    if (placement === 'left') return 'right';
-    return 'left'
-}
-
-function getArrowDirection(placement: TutorialPlacement): TutorialPlacement {
-    if (placement === 'top') return 'bottom';
-    if (placement === 'bottom') return 'top';
-    if (placement === 'left') return 'right';
-    return 'left'
-}
-
-function calculatePosition(
-    targetRect: SpotlightRect,
-    placement: TutorialPlacement,
-    boxWidth: number,
-    boxHeight: number
-): Coordinates {
-    if (placement === 'right') {
-        return {
-            left: targetRect.x + targetRect.width + INFOBOX_GAP,
-            top: targetRect.y + targetRect.height / 2 - boxHeight / 2
-        }
-    }
-
-    if (placement === 'left') {
-        return {
-            left: targetRect.x - boxWidth - INFOBOX_GAP,
-            top: targetRect.y + targetRect.height / 2 - boxHeight / 2
-        }
-    }
-
-    if (placement === 'bottom') {
-        return {
-            left: targetRect.x + targetRect.width / 2 - boxWidth / 2,
-            top: targetRect.y + targetRect.height + INFOBOX_GAP
-        }
-    }
-
-    return {
-        left: targetRect.x + targetRect.width / 2 - boxWidth / 2,
-        top: targetRect.y - boxHeight - INFOBOX_GAP
-    }
-}
-
-function clampPosition(position: Coordinates, boxWidth: number, boxHeight: number): Coordinates {
-    return {
-        left: clamp(position.left, VIEWPORT_PADDING, window.innerWidth - boxWidth - VIEWPORT_PADDING),
-        top: clamp(position.top, VIEWPORT_PADDING, window.innerHeight - boxHeight - VIEWPORT_PADDING)
-    }
-}
-
 function isOutOfViewport(rect: SpotlightRect): boolean {
-    return rect.y + rect.height < 0 || rect.y > window.innerHeight || rect.x + rect.width < 0 || rect.x > window.innerWidth
+    return rect.y + rect.height <= 0 || rect.y >= window.innerHeight || rect.x + rect.width <= 0 || rect.x >= window.innerWidth
 }
 
 function findElementInWindow(selector: string, rootWindow: Window | null): Element | null {
@@ -173,11 +97,18 @@ function resolveElementRect(element: Element): SpotlightRect {
 
 function resolveTarget(selector: string, queryElement: (selector: string) => Element | null): TargetResolution | null {
     const element = queryElement(selector) ?? findElementInWindow(selector, window);
-    if (!element) return null;
-    return {
-        element,
-        rect: resolveElementRect(element)
+    if (!element) return null
+    const rect = resolveElementRect(element)
+    return rect.width > 0 && rect.height > 0 ? {element, rect} : null
+}
+
+function resolveStep(step: TutorialStep, query: (selector: string) => Element | null) {
+    for (const selector of [step.dynamicTarget, step.target, step.fallbackTarget]) {
+        if (!selector) continue
+        const target = resolveTarget(selector, query)
+        if (target) return target
     }
+    return null
 }
 
 export default function TutorialOverlay({queryElement = defaultQueryElement, onStartEditorTour, onDontShowAgain}: TutorialOverlayProps): JSX.Element | null {
@@ -192,13 +123,14 @@ export default function TutorialOverlay({queryElement = defaultQueryElement, onS
     const dragging = useEditorStore((s) => s.isDragging);
 
     const infoBoxElementRef = useRef<HTMLDivElement | null>(null);
+    const revealedTarget = useRef<Element | null>(null)
     const lastNavDirectionRef = useRef<'forward' | 'backward' | null>(null);
 
     const [targetRect, setTargetRect] = useState<SpotlightRect | null>(null);
+    const [dialogRect, setDialogRect] = useState<SpotlightRect | null>(null)
     const [additionalTargetRects, setAdditionalTargetRects] = useState<SpotlightRect[]>([]);
-    const [infoBoxPosition, setInfoBoxPosition] = useState<Coordinates>({left: 0, top: 0});
-    const [resolvedPlacement, setResolvedPlacement] = useState<TutorialPlacement>('bottom');
-    const [isDynamicTargetActive, setIsDynamicTargetActive] = useState(false);
+    const [box, setBox] = useState({width: 320, height: 190})
+    const [viewport, setViewport] = useState(viewportSize)
 
     const handleNext = useCallback(() => {
         lastNavDirectionRef.current = 'forward';
@@ -211,58 +143,21 @@ export default function TutorialOverlay({queryElement = defaultQueryElement, onS
     }, [prevStep]);
 
     const step = steps[currentStepIndex];
-    const cutoutRect = useMemo(() => {
-        if (!targetRect) return null;
-
-        const padding = isDynamicTargetActive ? 8 : (step?.spotlightPadding ?? 8);
-        const viewportWidth = window.innerWidth;
-        const viewportHeight = window.innerHeight;
-        const allRects = [targetRect, ...additionalTargetRects];
-
-        const paddedRects = allRects.map((rect) => ({
-            left: clamp(rect.x - padding, 0, viewportWidth),
-            top: clamp(rect.y - padding, 0, viewportHeight),
-            right: clamp(rect.x + rect.width + padding, 0, viewportWidth),
-            bottom: clamp(rect.y + rect.height + padding, 0, viewportHeight)
-        }));
-
-        const left = Math.min(...paddedRects.map((rect) => rect.left));
-        const top = Math.min(...paddedRects.map((rect) => rect.top));
-        const right = Math.max(...paddedRects.map((rect) => rect.right));
-        const bottom = Math.max(...paddedRects.map((rect) => rect.bottom));
-
-        return {
-            x: left,
-            y: top,
-            width: Math.max(0, right - left),
-            height: Math.max(0, bottom - top)
-        }
-    }, [additionalTargetRects, isDynamicTargetActive, step?.spotlightPadding, targetRect]);
+    const insideDialog = !!step?.target && !!dialogRect
+    const docked = insideDialog ? viewport.width < 940 : !!step?.panel && viewport.width <= 800
+    const cutouts = useMemo(() => step?.target && targetRect
+        ? [targetRect, ...additionalTargetRects].map(rect => padRect(rect, step.spotlightPadding ?? 8, viewport))
+        : [], [targetRect, additionalTargetRects, step, viewport])
+    const position = targetRect && step?.target && !docked
+        ? placeLesson(targetRect, dialogRect ? [dialogRect] : additionalTargetRects, step.placement, box, viewport) : null
 
     const recalculate = useCallback(() => {
         if (!isActive || !step) return;
 
-        if (!step.target) {
-            // Untargeted lessons center in CSS, including when their examples change height.
-            setTargetRect((previousRect) => (previousRect === null ? previousRect : null));
-            setAdditionalTargetRects((previousRects) => (previousRects.length === 0 ? previousRects : []));
-            return
-        }
-
-        // Check if a dynamicTarget exists and should override the primary target
-        let activeTargetSelector = step.target;
-        let dynamicActive = false;
-        if (step.dynamicTarget) {
-            const dynamicEl = queryElement(step.dynamicTarget) ?? findElementInWindow(step.dynamicTarget, window);
-            if (dynamicEl) {
-                activeTargetSelector = step.dynamicTarget;
-                dynamicActive = true
-            }
-        }
-        setIsDynamicTargetActive(dynamicActive);
-
-        const resolvedTarget = activeTargetSelector ? resolveTarget(activeTargetSelector, queryElement) : null;
+        const resolvedTarget = step.target && resolveStep(step, queryElement)
         if (!resolvedTarget) {
+            revealedTarget.current = null
+            setDialogRect(null)
             setTargetRect((previousRect) => (previousRect === null ? previousRect : null));
             setAdditionalTargetRects((previousRects) => (previousRects.length === 0 ? previousRects : []));
             return
@@ -270,71 +165,66 @@ export default function TutorialOverlay({queryElement = defaultQueryElement, onS
 
         const {element} = resolvedTarget;
         let elementRect = resolvedTarget.rect;
-        if (isOutOfViewport(elementRect)) {
-            if (typeof (element as HTMLElement).scrollIntoView === 'function') {
-                ;(element as HTMLElement).scrollIntoView({behavior: 'smooth', block: 'center', inline: 'center'})
-            }
+        // A page or search field may be inside the viewport but clipped by a
+        // scrolled library. Reveal it on entry, then respect scrolling within it.
+        if (revealedTarget.current !== element || isOutOfViewport(elementRect)) {
+            revealedTarget.current = element
+            element.scrollIntoView?.({behavior: 'instant', block: 'nearest', inline: 'nearest'})
             elementRect = resolveElementRect(element)
         }
-
-        const spotlightRect: SpotlightRect = {
-            x: elementRect.x,
-            y: elementRect.y,
-            width: elementRect.width,
-            height: elementRect.height
-        };
+        const dialog = element.closest('[data-tutorial="asset-manager-modal"], [data-tutorial="publish-modal"]')
+        const bounds = dialog ? resolveElementRect(dialog) : null
+        setDialogRect(previous => areRectsEqual(previous, bounds) ? previous : bounds)
 
         const resolvedAdditionalRects = (step.additionalTargets ?? [])
             .map((selector) => resolveTarget(selector, queryElement))
             .filter((resolved): resolved is TargetResolution => resolved !== null)
             .map((resolved) => resolved.rect);
 
-        setTargetRect((previousRect) => (areRectsEqual(previousRect, spotlightRect) ? previousRect : spotlightRect));
+        setTargetRect((previousRect) => (areRectsEqual(previousRect, elementRect) ? previousRect : elementRect));
         setAdditionalTargetRects((previousRects) => (
             areRectListsEqual(previousRects, resolvedAdditionalRects) ? previousRects : resolvedAdditionalRects
         ));
-
-        const infoBoxWidth = infoBoxElementRef.current?.offsetWidth ?? INFOBOX_DEFAULT_WIDTH;
-        const infoBoxHeight = infoBoxElementRef.current?.offsetHeight ?? INFOBOX_DEFAULT_HEIGHT;
-
-        const basePlacement = step.placement;
-        const primary = clampPosition(calculatePosition(spotlightRect, basePlacement, infoBoxWidth, infoBoxHeight), infoBoxWidth, infoBoxHeight);
-
-        const overflowX = primary.left <= VIEWPORT_PADDING || primary.left + infoBoxWidth >= window.innerWidth - VIEWPORT_PADDING;
-        const overflowY = primary.top <= VIEWPORT_PADDING || primary.top + infoBoxHeight >= window.innerHeight - VIEWPORT_PADDING;
-
-        const shouldFlip =
-            (basePlacement === 'left' || basePlacement === 'right') ? overflowX : overflowY;
-
-        // The widget list and the canvas must both remain reachable during a drop.
-        const finalPlacement = shouldFlip && step.action.type !== 'drag-to-canvas'
-            ? getOppositePlacement(basePlacement) : basePlacement;
-        const finalPosition = clampPosition(calculatePosition(spotlightRect, finalPlacement, infoBoxWidth, infoBoxHeight), infoBoxWidth, infoBoxHeight);
-
-        setResolvedPlacement((previousPlacement) => (previousPlacement === finalPlacement ? previousPlacement : finalPlacement));
-        setInfoBoxPosition((previousPosition) => (
-            areCoordinatesEqual(previousPosition, finalPosition) ? previousPosition : finalPosition
-        ))
     }, [isActive, queryElement, step]);
 
     useEffect(() => {
-        if (!isActive || !step?.target) return;
+        if (!isActive || !step?.target || targetRect) return;
 
-        if (resolveTarget(step.target, queryElement)) return;
+        if (resolveStep(step, queryElement)) return;
         // Opening a sidebar or dialog renders its target on a later frame.
         // Cancel the timer on navigation so it cannot skip an unrelated lesson.
         const timer = window.setTimeout(() => {
-            if (step.target && !resolveTarget(step.target, queryElement)) {
+            if (!resolveStep(step, queryElement)) {
                 if (lastNavDirectionRef.current === 'backward') prevStep();
                 else nextStep()
             }
         }, 700);
         return () => window.clearTimeout(timer)
-    }, [isActive, step, queryElement, nextStep, prevStep]);
+    }, [isActive, step, targetRect, queryElement, nextStep, prevStep]);
 
     useLayoutEffect(() => {
-        recalculate()
-    }, [recalculate, currentStepIndex, editorLayout]);
+        if (docked) document.body.dataset.tutorialDock = 'true'
+        if (insideDialog) document.body.dataset.tutorialDialog = 'true'
+        const element = infoBoxElementRef.current
+        const measure = () => {
+            const size = viewportSize()
+            setViewport(prev => prev.width === size.width && prev.height === size.height ? prev : size)
+            if (!element) return
+            const width = element.offsetWidth, height = element.offsetHeight
+            setBox(prev => prev.width === width && prev.height === height ? prev : {width, height})
+            recalculate()
+        }
+        measure()
+        const observer = new ResizeObserver(measure)
+        if (element && step?.target) observer.observe(element)
+        window.addEventListener('resize', measure)
+        return () => {
+            delete document.body.dataset.tutorialDock
+            delete document.body.dataset.tutorialDialog
+            observer.disconnect()
+            window.removeEventListener('resize', measure)
+        }
+    }, [recalculate, step, editorLayout, docked, dragging, insideDialog])
 
     useEffect(() => {
         if (isActive) {
@@ -350,10 +240,8 @@ export default function TutorialOverlay({queryElement = defaultQueryElement, onS
     useEffect(() => {
         if (!isActive || !step?.target) return;
 
-        const handleResize = () => recalculate();
         const handleScroll = () => recalculate();
 
-        window.addEventListener('resize', handleResize);
         window.addEventListener('scroll', handleScroll, true);
 
         const intervalId = window.setInterval(() => {
@@ -361,7 +249,6 @@ export default function TutorialOverlay({queryElement = defaultQueryElement, onS
         }, 250);
 
         return () => {
-            window.removeEventListener('resize', handleResize);
             window.removeEventListener('scroll', handleScroll, true);
             window.clearInterval(intervalId)
         }
@@ -394,102 +281,21 @@ export default function TutorialOverlay({queryElement = defaultQueryElement, onS
         return () => window.removeEventListener('keydown', handleKeyDown)
     }, [isActive, handleNext, handleBack, skipTutorial, step, isActionCompleted]);
 
-    const arrowStyle = useMemo(() => {
-        if (!targetRect || !infoBoxElementRef.current || !step?.target) return undefined;
-
-        const infoRect = infoBoxElementRef.current.getBoundingClientRect();
-        const targetCenterX = targetRect.x + targetRect.width / 2;
-        const targetCenterY = targetRect.y + targetRect.height / 2;
-
-        if (resolvedPlacement === 'right') {
-            return {
-                left: infoRect.left - 7,
-                top: clamp(targetCenterY - 7, infoRect.top + 14, infoRect.bottom - 20)
-            }
-        }
-
-        if (resolvedPlacement === 'left') {
-            return {
-                left: infoRect.right - 5,
-                top: clamp(targetCenterY - 7, infoRect.top + 14, infoRect.bottom - 20)
-            }
-        }
-
-        if (resolvedPlacement === 'bottom') {
-            return {
-                left: clamp(targetCenterX - 7, infoRect.left + 14, infoRect.right - 20),
-                top: infoRect.top - 7
-            }
-        }
-
-        return {
-            left: clamp(targetCenterX - 7, infoRect.left + 14, infoRect.right - 20),
-            top: infoRect.bottom - 5
-        }
-    }, [resolvedPlacement, step?.target, targetRect]);
-
     if (!isActive || !step || (dragging && step.action.type === 'drag-to-canvas')) return null;
 
-    const showFullScreenBlocker = !step.target || !cutoutRect;
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
+    const guards = interactionGuards(step.highlightOnly ? [] : cutouts, viewport)
 
     const overlay = (
         <>
-            <div className="tutorial-overlay">
-                {showFullScreenBlocker ? (
-                    <div className="tutorial-interaction-blocker" aria-hidden="true"/>
-                ) : (
-                    <>
-                        <div
-                            className="tutorial-interaction-guard"
-                            aria-hidden="true"
-                            style={{left: 0, top: 0, width: viewportWidth, height: cutoutRect.y}}
-                        />
-                        <div
-                            className="tutorial-interaction-guard"
-                            aria-hidden="true"
-                            style={{
-                                left: 0,
-                                top: cutoutRect.y + cutoutRect.height,
-                                width: viewportWidth,
-                                height: Math.max(0, viewportHeight - (cutoutRect.y + cutoutRect.height))
-                            }}
-                        />
-                        <div
-                            className="tutorial-interaction-guard"
-                            aria-hidden="true"
-                            style={{
-                                left: 0,
-                                top: cutoutRect.y,
-                                width: cutoutRect.x,
-                                height: cutoutRect.height
-                            }}
-                        />
-                        <div
-                            className="tutorial-interaction-guard"
-                            aria-hidden="true"
-                            style={{
-                                left: cutoutRect.x + cutoutRect.width,
-                                top: cutoutRect.y,
-                                width: Math.max(0, viewportWidth - (cutoutRect.x + cutoutRect.width)),
-                                height: cutoutRect.height
-                            }}
-                        />
-                    </>
-                )}
-
-                <SpotlightMask
-                    targetRect={targetRect}
-                    additionalRects={additionalTargetRects}
-                    padding={step.spotlightPadding ?? 8}
-                />
+            <div className="tutorial-overlay" data-step={step.id}>
+                {guards.map(({x, y, width, height}, index) => (
+                    <div key={index} className="tutorial-interaction-guard" aria-hidden="true"
+                         style={{left: x, top: y, width, height}}/>
+                ))}
+                <SpotlightMask cutouts={cutouts} viewport={viewport}/>
             </div>
 
-            <TutorialArrow
-                direction={step.target ? getArrowDirection(resolvedPlacement) : 'none'}
-                style={arrowStyle}
-            />
+            {position && <TutorialArrow direction={position.direction} style={position.arrow}/>}
 
             <TutorialInfoBox
                 key={step.id}
@@ -501,7 +307,8 @@ export default function TutorialOverlay({queryElement = defaultQueryElement, onS
                 onSkip={skipTutorial}
                 onStartEditorTour={onStartEditorTour}
                 onDontShowAgain={onDontShowAgain}
-                style={step.target ? infoBoxPosition : {left: "50%", top: "50%", translate: "-50% -50%"}}
+                style={docked ? {} : position ? {left: position.left, top: position.top}
+                    : {left: "50%", top: "50%", translate: "-50% -50%"}}
                 infoBoxRef={(element) => {
                     infoBoxElementRef.current = element
                 }}

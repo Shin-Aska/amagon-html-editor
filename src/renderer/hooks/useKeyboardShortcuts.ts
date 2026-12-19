@@ -249,9 +249,9 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void
 
     // Main keyboard handler
     const handleKeyDown = useCallback((e: KeyboardEvent) => {
-        // Keep editor shortcuts out of the welcome dialog and the practice site.
-        if (document.querySelector('dialog[open], .tutorial-info-box[aria-modal="true"]')) return;
-        if (e.target instanceof Element && e.target.closest('.tutorial-info-box')) return;
+        // A tour also owns Tab, Escape and the arrow keys when a highlighted
+        // control outside its card has focus.
+        if (document.querySelector('dialog[open], .tutorial-info-box')) return;
         // Leave input, select, textarea, contenteditable, resize-handle, and Monaco keys to their controls.
         const target = e.target as HTMLElement;
         // If e.target is the Window (e.g. from artificial window.dispatchEvent bubbling from Canvas), these properties will be undefined

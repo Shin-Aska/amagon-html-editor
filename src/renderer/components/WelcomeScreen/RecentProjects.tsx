@@ -70,7 +70,7 @@ export function RecentProjects({projects, failedId, busy, onOpen, onRemove}: Pro
         <section className="welcome-recent" aria-labelledby="recent-title">
             <div className="recent-header">
                 <h2 id="recent-title">Recent projects</h2>
-                <div className="recent-controls">
+                <div className="recent-controls" data-tutorial="welcome-recents">
                     {searching && (
                         <label className="recent-search">
                             <Search size={15}/>

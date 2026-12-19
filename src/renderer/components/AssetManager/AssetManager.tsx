@@ -174,7 +174,7 @@ export default function AssetManager({onClose, onSelect}: AssetManagerProps): JS
                  onClick={(e) => e.stopPropagation()}>
                 <div className="asset-manager-header">
                     <h2>Asset Manager</h2>
-                    <button className="am-close-btn" onClick={onClose}>&times;</button>
+                    <button className="am-close-btn" data-tutorial="asset-manager-close" aria-label="Close Asset Manager" onClick={onClose}>&times;</button>
                 </div>
 
                 <div className="am-tabs">

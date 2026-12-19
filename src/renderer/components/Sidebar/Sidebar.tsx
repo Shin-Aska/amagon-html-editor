@@ -9,6 +9,7 @@ import {useProjectStore} from '../../store/projectStore'
 import {type BlockDefinition, componentRegistry} from '../../registry/ComponentRegistry'
 import BlockTree from '../BlockTree/BlockTree'
 import {WorkspaceActions} from '../Toolbar/WorkspaceActions'
+import {useTutorialStore} from '../../store/tutorialStore'
 import {type MouseEvent, useMemo, useRef, useState} from 'react'
 import ContextMenu from '../ContextMenu/ContextMenu'
 import {useToastStore} from '../../store/toastStore'
@@ -27,7 +28,9 @@ function SidebarContent(): JSX.Element {
     const userBlocks = useProjectStore((s) => s.userBlocks);
     const removeUserBlock = useProjectStore((s) => s.removeUserBlock);
     const showToast = useToastStore((s) => s.showToast);
-    const [activeTab, setActiveTab] = useState<'widgets' | 'layers' | 'pages'>('widgets');
+    const [chosenTab, setActiveTab] = useState<'widgets' | 'layers' | 'pages'>('widgets');
+    const lesson = useTutorialStore(s => s.steps[s.currentStepIndex]?.panel)
+    const activeTab = lesson === 'pages' || lesson === 'widgets' || lesson === 'layers' ? lesson : chosenTab
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number; widget: BlockDefinition } | null>(null);
     const [widgetSearch, setWidgetSearch] = useState('');
 
@@ -474,7 +477,7 @@ function SidebarContent(): JSX.Element {
                         ))}
                     </div>
                 )}
-                {libraryMode === 'live' && <button type="button" className="page-menu-button"
+                {libraryMode === 'live' && <button type="button" className="page-menu-button" data-tutorial="page-options"
                     aria-label={`Page options for ${page.title}`} aria-haspopup="menu" aria-expanded={pageContextMenu?.pageId === page.id}
                     onClick={event => {
                         event.stopPropagation();
@@ -562,7 +565,7 @@ function SidebarContent(): JSX.Element {
                     Layers
                 </button>
             </div>
-            <div className="sidebar-content" style={{display: 'flex', flexDirection: 'column'}}>
+            <div className="sidebar-content" data-tutorial="sidebar-content" style={{display: 'flex', flexDirection: 'column'}}>
                 {activeTab === 'pages' && (
                     <div
                         className={`pages-panel${dropTargetFolderId === '__root__' ? ' root-drop-active' : ''}`}
@@ -679,7 +682,7 @@ function SidebarContent(): JSX.Element {
                 )}
                 {activeTab === 'widgets' && (
                     <>
-                        <div className="widget-search">
+                        <div className="widget-search" data-tutorial="widget-search">
                             <Search size={14} className="widget-search-icon"/>
                             <input
                                 type="text"

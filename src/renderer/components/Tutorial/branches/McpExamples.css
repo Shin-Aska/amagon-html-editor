@@ -18,45 +18,32 @@
     padding-right: 10px;
 }
 
-.tutorial-info-box[data-example] .tutorial-actions,
-.tour-welcome-options,
-.tutorial-info-box[data-example] .tour-example-header {
-    flex-shrink: 0;
-}
-
-.tour-welcome-options {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    margin-top: 8px;
-}
-
-.tour-welcome-options .tutorial-btn {
-    flex: 0 0 auto;
+.tutorial-start { flex: none; }
+.tutorial-start > img { display: block; width: 154px; height: auto; }
+.tutorial-start .welcome-tour-options { margin: 18px 0 22px; }
+.tutorial-info-box[data-intro] .tutorial-heading { padding-right: 0; }
+.tutorial-info-box[data-intro] .tutorial-btn-ghost:first-child {
+    border-color: transparent;
+    padding-inline: 4px;
     font-weight: 500;
-    padding-inline: 8px;
+}
+@media (max-height: 650px), (max-width: 440px) {
+    .tutorial-start > img { width: 118px; }
+    .tutorial-start .welcome-tour-options { margin: 12px 0; }
+    .tutorial-start .welcome-tour-options button { padding: 10px; font-size: 12px; }
+    .tutorial-start .welcome-tour-options strong { font-size: 14px; }
+    .tutorial-info-box[data-intro] .tutorial-btn { padding-inline: 6px; }
+}
+@media (max-height: 440px), (max-width: 340px) {
+    .tutorial-start .welcome-tour-options span { font-size: 0; }
+    .tutorial-info-box[data-intro] .tutorial-btn { font-size: 11px; padding-inline: 4px; }
+    .tutorial-info-box[data-intro] .tutorial-btn svg { display: none; }
 }
 
-.tour-example-header, .tour-sample-bar, .tour-example-actions, .tour-instances li {
+.tour-sample-bar, .tour-example-actions, .tour-instances li {
     display: flex;
     align-items: center;
     gap: 8px;
-}
-
-.tour-example-header {
-    justify-content: space-between;
-    margin: 0 26px 14px 0;
-    font-size: 0.8rem;
-    line-height: 1.3;
-    font-weight: 650;
-    color: var(--color-accent);
-}
-
-.tour-example-header span:last-child {
-    font-weight: 500;
-    color: var(--color-text-secondary);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
 }
 
 .tutorial-info-box[data-example] .tutorial-title { font-size: 1.25rem; padding: 0; }
@@ -108,6 +95,7 @@
     color: var(--color-text-secondary);
     font-size: 0.8rem;
 }
+.tour-connection img { width: 29px; height: 24px; margin-bottom: 5px; }
 .tour-connection svg { color: var(--color-accent); margin-bottom: 5px; }
 .tour-connection div:nth-child(2) svg { width: 32px; }
 .tour-connection div:nth-child(2) strong { font-size: 0.74rem; color: var(--color-text-secondary); }
@@ -211,7 +199,6 @@
 
 @media (max-width: 470px), (max-height: 600px) {
     .tutorial-info-box[data-example] { padding: 16px; }
-    .tour-example-header { margin-bottom: 10px; }
     .tour-example-actions { padding: 10px; }
     .tour-example-actions button { flex: 1 1 auto; }
 }

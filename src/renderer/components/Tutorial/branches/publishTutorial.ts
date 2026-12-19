@@ -1,16 +1,5 @@
 import type {TutorialStep} from '../../../store/tutorialStore'
 
-const ensureToolbarMenuOpen = () => {
-    if (!window.matchMedia('(max-width: 840px)').matches) return;
-
-    const toggleButton = document.querySelector('[aria-label="Toggle toolbar menu"]') as HTMLButtonElement | null;
-    const collapsible = document.querySelector('.toolbar-collapsible') as HTMLElement | null;
-    if (!toggleButton || !collapsible) return;
-
-    if (collapsible.classList.contains('open')) return;
-    toggleButton.click()
-};
-
 export const publishSteps: TutorialStep[] = [
     {
         id: 'publish-intro',
@@ -27,12 +16,11 @@ export const publishSteps: TutorialStep[] = [
         target: '[data-tutorial="publish-btn"]',
         dynamicTarget: '[data-tutorial="publish-modal"]',
         title: 'Open Publish',
-        body: 'Click the Publish button to open the Publish dialog.',
+        body: 'Choose the <strong>up arrow</strong> next to Export to open Publish to Web. Opening the dialog leaves your site unchanged.',
         placement: 'bottom',
         arrowDirection: 'bottom',
         action: {type: 'open-publish-modal'},
         autoAdvance: true,
-        onEnter: () => ensureToolbarMenuOpen()
     },
     {
         id: 'publish-provider',

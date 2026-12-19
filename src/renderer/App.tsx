@@ -95,7 +95,7 @@ function App(): JSX.Element {
     const blocks = useEditorStore((s) => s.blocks);
     const isTypingCode = useEditorStore((s) => s.isTypingCode);
     const setIsDragging = useEditorStore((s) => s.setIsDragging);
-    const editorLayout = useEditorStore((s) => s.editorLayout);
+    const chosenLayout = useEditorStore((s) => s.editorLayout);
     const setEditorLayout = useEditorStore((s) => s.setEditorLayout);
     const userBlocks = useProjectStore((s) => s.userBlocks);
     const isProjectLoaded = useProjectStore((s) => s.isProjectLoaded);
@@ -106,6 +106,8 @@ function App(): JSX.Element {
     const saveSettings = useAppSettingsStore((s) => s.saveSettings);
     const startTutorial = useTutorialStore((s) => s.startTutorial);
     const isTutorialActive = useTutorialStore((s) => s.isActive);
+    const tutorialPanel = useTutorialStore(s => s.steps[s.currentStepIndex]?.panel)
+    const editorLayout = tutorialPanel ? 'standard' : chosenLayout
     const choosingTopic = useTutorialStore(s => !!s.steps[s.currentStepIndex]?.choices);
     const syncTutorialEnabled = useTutorialStore((s) => s.setTutorialEnabled);
     const syncTutorialCompleted = useTutorialStore((s) => s.setTutorialCompleted);
@@ -181,12 +183,12 @@ function App(): JSX.Element {
         window.addEventListener('resize', measure)
         return () => window.removeEventListener('resize', measure)
     }, [])
-    useEffect(() => setDrawer(null), [compact, editorLayout, isProjectLoaded])
+    useEffect(() => setDrawer(null), [compact, chosenLayout, isProjectLoaded])
     const sideBySide = editorLayout === 'canvas-code' && !compact;
     const previousCanvasLayout = useRef<typeof editorLayout>('standard');
     useEffect(() => {
-        if (editorLayout !== 'code-focus') previousCanvasLayout.current = editorLayout
-    }, [editorLayout]);
+        if (chosenLayout !== 'code-focus') previousCanvasLayout.current = chosenLayout
+    }, [chosenLayout]);
 
     const showEditingView = useCallback((view: 'canvas' | 'split' | 'code') => {
         setDrawer(null)
@@ -306,8 +308,13 @@ function App(): JSX.Element {
 
     // Derived panel visibility from layout
     const panels = getLayoutPanels(editorLayout)
-    const showSidebar = compact ? drawer === 'sidebar' : panels.sidebar
-    const showInspector = compact ? drawer === 'inspector' : panels.inspector
+    // A lesson can reveal a drawer even if the viewport changes mid-tour.
+    // Keep the user's own drawer choice separate so it returns when the tour ends.
+    const visibleDrawer = !isTutorialActive ? drawer
+        : tutorialPanel === 'inspector' ? 'inspector'
+        : tutorialPanel && tutorialPanel !== 'canvas' ? 'sidebar' : null
+    const showSidebar = compact ? visibleDrawer === 'sidebar' : panels.sidebar
+    const showInspector = compact ? visibleDrawer === 'inspector' : panels.inspector
     const showCodeEditor = sideBySide || editorLayout === 'code-focus' || (editorLayout !== 'canvas-only' && codeEditorOpen);
     const showCanvas = editorLayout !== 'code-focus';  // Hide canvas in code-focus layout
     useKeyboardShortcuts({
@@ -360,7 +367,7 @@ function App(): JSX.Element {
             if (useUnsavedChangesPrompt.getState().prompt) return;
             // Native menu accelerators can bypass the renderer’s shortcut handler.
             // Closing still goes through the ordinary save/discard/cancel prompt.
-            if (action !== 'close-project' && document.querySelector('.welcome-tour-dialog, .tutorial-info-box[aria-modal="true"]')) return;
+            if (action !== 'close-project' && (useTutorialStore.getState().isActive || document.querySelector('.welcome-tour-dialog'))) return;
             switch (action) {
                 case 'new-project':
                     handleNewProject();
@@ -688,16 +695,17 @@ function App(): JSX.Element {
                                 </Panel>
                             </>
                         )}
-                        {compact && drawer && (
-                            <aside className={`editor-drawer drawer-${drawer}${activeWidget ? ' is-dragging' : ''}`}
-                                   aria-label={drawer === 'sidebar' ? 'Sidebar' : 'Inspector'}
+                        {compact && visibleDrawer && (
+                            <aside className={`editor-drawer drawer-${visibleDrawer}${activeWidget ? ' is-dragging' : ''}`}
+                                   aria-label={visibleDrawer === 'sidebar' ? 'Sidebar' : 'Inspector'}
                                    onKeyDown={event => {
-                                       if (event.key === 'Escape' && !event.defaultPrevented) {
+                                       // A lesson owns its drawer. Let Escape reach the tutorial.
+                                       if (!isTutorialActive && event.key === 'Escape' && !event.defaultPrevented) {
                                            event.stopPropagation()
                                            setDrawer(null)
                                        }
                                    }}>
-                                {drawer === 'sidebar' ? <Sidebar/> : <Inspector/>}
+                                {visibleDrawer === 'sidebar' ? <Sidebar/> : <Inspector/>}
                             </aside>
                         )}
                     </PanelGroup>

@@ -1,5 +1,6 @@
 .media-search-panel {
     display: flex;
+    min-width: 0;
     flex-direction: column;
     height: 100%;
     overflow: hidden;
@@ -14,12 +15,14 @@
 }
 
 .msp-search-form {
+    min-width: 0;
     display: flex;
     flex: 1;
     gap: 8px;
 }
 
 .msp-search-input {
+    min-width: 0;
     flex: 1;
     padding: 8px 12px;
     background-color: var(--color-bg-primary, #1e1e1e);

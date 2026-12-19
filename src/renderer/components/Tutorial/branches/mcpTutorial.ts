@@ -12,7 +12,7 @@ function lesson(id: string, title: string, body: string, example: ComponentType)
 
 export const mcpSteps: TutorialStep[] = [
   lesson("mcp-intro", "Bring your own assistant",
-    "Amagon’s new Model Context Protocol (MCP) server connects your project to a client such as Codex. Your chat and model settings stay in that client. Sharing starts only when you turn it on.",
+    "Amagon can share your project with a client such as Codex using Model Context Protocol (MCP). Your chat and model settings stay in the client. You decide when to share.",
     ConnectionExample),
   lesson("mcp-access", "Choose what a client can do",
     "Open <strong>Global Settings → MCP Server</strong> in a desktop project. A connected client can read unsaved work and may send it to its model provider.",

@@ -1,10 +1,9 @@
 import {createElement} from 'react'
-import {Cable, Image, Rocket} from 'lucide-react'
+import {Cable, Compass, Image, Rocket} from 'lucide-react'
 import {useTutorialStore, type TutorialChoice, type TutorialStep} from '../../store/tutorialStore'
 import {useAppSettingsStore} from '../../store/appSettingsStore'
 import {useProjectStore} from '../../store/projectStore'
 import {useEditorStore} from '../../store/editorStore'
-import {OPEN_KEYBOARD_SHORTCUTS_EVENT} from '../../constants/tutorialEvents'
 import {mcpSteps} from './branches/mcpTutorial'
 import {publishSteps} from './branches/publishTutorial'
 import {webMediaSearchSteps} from './branches/webMediaSearchTutorial'
@@ -15,268 +14,89 @@ const ensureStandardLayout = () => {
     }
 };
 
-const clickTarget = (selector: string) => {
-    const element = document.querySelector(selector) as HTMLElement | null;
-    if (element) element.click()
-};
-
-const openSidebarTab = (selector: string) => {
-    ensureStandardLayout();
-    window.setTimeout(() => clickTarget(selector), 0)
-};
-
-const ensureToolbarMenuOpen = () => {
-    if (!window.matchMedia('(max-width: 840px)').matches) return;
-
-    const toggleButton = document.querySelector('[aria-label="Toggle toolbar menu"]') as HTMLButtonElement | null;
-    const collapsible = document.querySelector('.toolbar-collapsible') as HTMLElement | null;
-    if (!toggleButton || !collapsible) return;
-
-    if (collapsible.classList.contains('open')) return;
-    toggleButton.click()
-};
-
-let keyboardShortcutsLinkCleanup: (() => void) | null = null;
-
-const clearKeyboardShortcutsLinkHandler = () => {
-    if (!keyboardShortcutsLinkCleanup) return;
-    keyboardShortcutsLinkCleanup();
-    keyboardShortcutsLinkCleanup = null
-};
-
-const installKeyboardShortcutsLinkHandler = () => {
-    clearKeyboardShortcutsLinkHandler();
-
-    const handler = (event: Event) => {
-        const target = event.target as HTMLElement | null;
-        const link = target?.closest('[data-action="open-shortcuts"]') as HTMLAnchorElement | null;
-        if (!link) return;
-        event.preventDefault();
-        window.dispatchEvent(new CustomEvent(OPEN_KEYBOARD_SHORTCUTS_EVENT))
-    };
-
-    document.addEventListener('click', handler);
-    keyboardShortcutsLinkCleanup = () => document.removeEventListener('click', handler)
-};
-
-const editorSteps: TutorialStep[] = [
-    {
-        id: 'welcome',
-        target: null,
-        title: 'Welcome to Amagon 2.0',
-        body: "Explore the canvas, edit a page and see how to save and export. Hands-on steps are optional. Press <kbd>Esc</kbd> to leave the tour.",
-        placement: 'bottom',
-        arrowDirection: 'none',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => {
-            ensureStandardLayout()
-        }
-    },
-    {
-        id: 'canvas-intro',
-        target: '[data-tutorial="canvas"]',
-        title: 'Your canvas',
-        body: "This is the page you’re editing. Drag widgets here, select blocks and see your changes as you work.",
-        placement: 'left',
-        arrowDirection: 'left',
-        action: {type: 'none'},
-        autoAdvance: false,
-        spotlightPadding: 0,
-        onEnter: () => ensureStandardLayout()
-    },
-    {
-        id: 'sidebar-pages',
-        target: '[data-tutorial="sidebar-tab-pages"]',
-        title: 'Pages',
-        body: "Manage your site's pages here. Create new pages, organize them into folders, and switch between them.",
-        placement: 'right',
-        arrowDirection: 'right',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => openSidebarTab('[data-tutorial="sidebar-tab-pages"]')
-    },
-    {
-        id: 'page-context-menu',
-        target: '[data-tutorial="page-list-item"]',
-        title: 'Page options',
-        body: 'Right-click a page to edit its title and URL slug in Page Properties, or move it to a folder.',
-        placement: 'right',
-        arrowDirection: 'right',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => openSidebarTab('[data-tutorial="sidebar-tab-pages"]')
-    },
-    {
-        id: 'sidebar-widgets',
-        target: '[data-tutorial="sidebar-tab-widgets"]',
-        title: 'Widgets',
-        body: 'Browse all available building blocks. Drag any widget onto the canvas to add it to your page.',
-        placement: 'right',
-        arrowDirection: 'right',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => openSidebarTab('[data-tutorial="sidebar-tab-widgets"]')
-    },
-    {
-        id: 'drag-widget',
-        target: '[data-tutorial="canvas"]',
-        additionalTargets: ['[data-tutorial="widget-grid"]'],
-        title: 'Drag a widget to the canvas',
-        body: "Drag a widget onto the canvas to add it to this page. This edits your project. Use <strong>Skip step</strong> to continue without adding anything.",
-        optionalAction: true,
-        placement: 'right',
-        arrowDirection: 'right',
-        action: {type: 'drag-to-canvas'},
-        autoAdvance: true,
-        onEnter: () => {
-            ensureStandardLayout();
-            openSidebarTab('[data-tutorial="sidebar-tab-widgets"]')
-        }
-    },
-    {
-        id: 'canvas-select',
-        target: '[data-tutorial="canvas"]',
-        title: 'Select a block',
-        body: 'Select a block on the canvas to see its settings. If the page is empty, skip this step.',
-        optionalAction: true,
-        placement: 'right',
-        arrowDirection: 'right',
-        action: {type: 'select-block'},
-        autoAdvance: true,
-        onEnter: () => {
-            ensureStandardLayout();
-            useEditorStore.getState().selectBlock(null)
-        }
-    },
-    {
-        id: 'inspector',
-        target: '[data-tutorial="inspector"]',
-        title: 'Edit properties',
-        body: 'Select a block to edit text, colors and spacing. New widgets are selected for you. For a shared component, check how many pages will update or choose <strong>Detach</strong> to edit just this copy.',
-        placement: 'left',
-        arrowDirection: 'left',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => ensureStandardLayout()
-    },
-    {
-        id: 'sidebar-layers',
-        target: '[data-tutorial="sidebar-tab-layers"]',
-        title: 'Layers panel',
-        body: 'The Layers panel shows a tree of all blocks on the page. Use it to select, reorder, and nest blocks.',
-        placement: 'right',
-        arrowDirection: 'right',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => openSidebarTab('[data-tutorial="sidebar-tab-layers"]')
-    },
-    {
-        id: 'toolbar-code',
-        target: '[data-tutorial="toolbar-code"]',
-        title: 'Edit the source',
-        body: 'Open the code editor to work on HTML and CSS alongside the canvas. Use Event Actions in the inspector for JavaScript.',
-        placement: 'bottom',
-        arrowDirection: 'bottom',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: ensureToolbarMenuOpen
-    },
-    {
-        id: 'toolbar-save',
-        target: '[data-tutorial="toolbar-save"]',
-        title: 'Save your project',
-        body: 'Save with <kbd>Ctrl+S</kbd>. When you close with unsaved changes, choose <strong>Save</strong> to keep them, <strong>Discard</strong> to close without them, or <strong>Cancel</strong> to keep working.',
-        placement: 'bottom',
-        arrowDirection: 'bottom',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: ensureToolbarMenuOpen
-    },
-    {
-        id: 'toolbar-export',
-        target: '[data-tutorial="toolbar-export"]',
-        title: 'Export your site',
-        body: 'Export generates the website files you can open in a browser. Keep your saved project for future edits.',
-        placement: 'bottom',
-        arrowDirection: 'bottom',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => ensureToolbarMenuOpen()
-    },
-    {
-        id: 'toolbar-viewport',
-        target: '[data-tutorial="toolbar-viewport"]',
-        title: 'Responsive preview',
-        body: 'Switch between Desktop, Tablet, and Mobile to check line breaks, spacing and navigation on different screen sizes.',
-        placement: 'bottom',
-        arrowDirection: 'bottom',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => ensureToolbarMenuOpen()
-    },
-    {
-        id: 'toolbar-motion-preview',
-        target: '[data-tutorial="toolbar-motion-preview"]',
-        title: 'Motion preview',
-        body: "Choose System, Full, or Reduced to preview motion on the canvas. Your exported sites still respect each visitor’s reduced-motion preference.",
-        placement: 'bottom',
-        arrowDirection: 'bottom',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => ensureToolbarMenuOpen()
-    },
-    {
-        id: 'toolbar-undo-redo',
-        target: '[data-tutorial="toolbar-undo-redo"]',
-        title: 'Undo and Redo',
-        body: 'Use <kbd>Ctrl+Z</kbd> to undo or <kbd>Ctrl+Y</kbd> to redo. One undo can reverse a shared edit across several pages.',
-        placement: 'bottom',
-        arrowDirection: 'bottom',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => ensureToolbarMenuOpen()
-    },
-    {
-        id: 'toolbar-layout',
-        target: '[data-tutorial="toolbar-layout"]',
-        title: 'Layout modes',
-        body: 'Hide the sidebar, inspector or both to give the canvas more room. Choose Standard to bring both panels back.',
-        placement: 'bottom',
-        arrowDirection: 'bottom',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => ensureToolbarMenuOpen()
-    },
-    {
-        id: 'toolbar-zoom',
-        target: '[data-tutorial="toolbar-zoom"]',
-        title: 'Zoom controls',
-        body: 'Use the zoom controls to get a closer look at your design, or zoom out to see the full page.',
-        placement: 'bottom',
-        arrowDirection: 'bottom',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => ensureToolbarMenuOpen()
-    },
-    {
-        id: 'keyboard-shortcuts',
-        target: '[data-tutorial="help-menu-btn"]',
-        title: 'Keyboard shortcuts',
-        body: "The Help button opens the list of keyboard shortcuts. <a href='#' data-action='open-shortcuts'>Open Keyboard Shortcuts</a>",
-        placement: 'bottom',
-        arrowDirection: 'bottom',
-        action: {type: 'none'},
-        autoAdvance: false,
-        onEnter: () => {
-            ensureToolbarMenuOpen();
-            installKeyboardShortcutsLinkHandler()
-        },
-        onExit: () => {
-            clearKeyboardShortcutsLinkHandler()
-        }
+// Keep all selectors on stable landmarks. Responsive layouts move these controls.
+type LessonOptions = Partial<Omit<TutorialStep, 'id' | 'target' | 'body' | 'title'>>
+function lesson(id: string, marker: string | null, title: string, body: string, options: LessonOptions = {}): TutorialStep {
+    return {
+        id, target: marker ? '[data-tutorial="' + marker + '"]' : null, title, body,
+        placement: 'bottom', arrowDirection: marker ? 'top' : 'none',
+        action: {type: 'none'}, autoAdvance: false, spotlightPadding: 4, ...options,
     }
-];
+}
+
+const sidebar = '[data-tutorial="sidebar-content"]'
+const workspaceMode = 'In the Amagon 2 theme, dark mode uses <strong>Prism</strong> and light mode uses <strong>Overprint</strong>. Try switching modes. Your page keeps its own colors.'
+
+function editorLessons(desktop: boolean): TutorialStep[] {
+    return [
+        lesson('welcome', null, 'Explore the editor',
+            'Follow the highlights to build, preview and export a page. You can skip the hands-on steps or press <kbd>Esc</kbd> to leave at any time.',
+            {onEnter: ensureStandardLayout}),
+        lesson('canvas-intro', 'canvas', 'Your canvas',
+            'This is the page you’re editing. Select a block to inspect it, or drag in a widget to add something new.',
+            {placement: 'left', panel: 'canvas', spotlightPadding: 0}),
+        lesson('sidebar-pages', 'sidebar-tab-pages', 'Find a page',
+            '<strong>Pages</strong> lists your pages and folders. You can also start a page from a template here.',
+            {placement: 'right', panel: 'pages', additionalTargets: [sidebar], highlightOnly: true}),
+        lesson('page-context-menu', 'page-list-item', 'Page options',
+            'The right-click menu includes <strong>Page Properties</strong>, where you can change the title or URL slug. In the visual library, <strong>…</strong> opens the same menu.',
+            {placement: 'right', panel: 'pages', dynamicTarget: '[data-tutorial="page-options"]', fallbackTarget: sidebar, highlightOnly: true}),
+        lesson('sidebar-widgets', 'sidebar-tab-widgets', 'Find a widget',
+            'Search <strong>Widgets</strong> for a heading, image or button. Clear the search to browse all categories.',
+            {placement: 'right', panel: 'widgets', additionalTargets: ['[data-tutorial="widget-search"]']}),
+        lesson('drag-widget', 'canvas', 'Drag a widget to the canvas',
+            'Search for <strong>Button</strong> and drag it onto the page. This edits your project. Choose <strong>Skip step</strong> to leave it unchanged.',
+            {placement: 'right', panel: 'widgets', additionalTargets: [sidebar], spotlightPadding: 0,
+                action: {type: 'drag-to-canvas'}, autoAdvance: true, optionalAction: true}),
+        lesson('canvas-select', 'canvas', 'Select a block',
+            'Click a heading, image or other block on the canvas to see its settings. If the page is empty, skip this step.',
+            {placement: 'right', panel: 'canvas', action: {type: 'select-block'}, autoAdvance: true, optionalAction: true,
+                onEnter: () => useEditorStore.getState().selectBlock(null)}),
+        lesson('inspector', 'inspector', 'Inspect a block',
+            'Select a block to see <strong>Content</strong> for text, <strong>Design</strong> for styles and <strong>Advanced</strong> for classes and events. Search covers all three tabs.',
+            {placement: 'left', panel: 'inspector', spotlightPadding: 0}),
+        lesson('sidebar-layers', 'sidebar-tab-layers', 'Trace the page structure',
+            '<strong>Layers</strong> shows how blocks nest. Selecting a row locates its block on the canvas. Dragging rows changes their order.',
+            {placement: 'right', panel: 'layers', additionalTargets: [sidebar], highlightOnly: true}),
+        lesson('toolbar-code', 'editor-views', 'Canvas, Split and Code',
+            'Try <strong>Split</strong> to see the selected block’s HTML alongside the canvas. <strong>Code</strong> shows just the source. <strong>Canvas</strong> returns to visual editing. After the tour, <kbd>Ctrl+E</kbd> toggles Split.'),
+        lesson('project-actions', 'project-actions', 'Project actions',
+            'The arrow beside the project name opens <strong>Save as…</strong> and <strong>Close project</strong>. The name is editable. The Amagon logo takes you back to the welcome screen.',
+            {highlightOnly: true}),
+        lesson('toolbar-save', 'toolbar-save', 'Save your project',
+            desktop
+                ? '<kbd>Ctrl+S</kbd> saves your editable <strong>.amg</strong> project. The status bar shows <strong>Saved</strong> or <strong>Unsaved</strong>.'
+                : '<kbd>Ctrl+S</kbd> saves your editable project. <strong>Save as…</strong> in Project actions downloads a JSON copy.',
+            {highlightOnly: true}),
+        lesson('toolbar-export', 'toolbar-export', 'Export your site',
+            'The download arrow opens <strong>Export</strong> (<kbd>Ctrl+Shift+E</kbd>). This generates website files for a browser. Keep the project file for future edits.',
+            {highlightOnly: true}),
+        lesson('toolbar-viewport', 'toolbar-viewport', 'Check screen widths',
+            'Try <strong>Desktop</strong>, <strong>Tablet</strong> and <strong>Mobile</strong> above the canvas. Watch how headings wrap and whether the navigation still fits.',
+            {panel: 'canvas'}),
+        lesson('toolbar-zoom', 'toolbar-zoom', 'Zoom and outlines',
+            'Use <strong>−</strong> and <strong>+</strong> or click the percentage to set a zoom level. The frame icon shows layout outlines on the canvas.',
+            {panel: 'canvas', additionalTargets: ['[data-tutorial="layout-outlines"]']}),
+        lesson('page-preview', 'page-preview', 'Preview a page',
+            'Open <strong>Preview</strong> to switch pages and screen widths without editing. Custom scripts and live navigation are disabled here. Press <kbd>Esc</kbd> to return to this lesson.'),
+        lesson('app-mode', 'app-mode', 'Change the editor appearance', workspaceMode, {placement: 'top'}),
+        lesson('page-color-scheme', 'page-color-scheme', 'Check the site’s colors',
+            'These controls preview the <strong>page</strong> using device, light or dark colors. The project remembers your choice. You can edit both palettes in <strong>Theme Editor</strong>.',
+            {placement: 'top', highlightOnly: true}),
+        lesson('toolbar-motion-preview', 'toolbar-motion-preview', 'Motion preview',
+            'Choose System, Full, or Reduced to test motion on the canvas. Your exported sites still respect each visitor’s reduced-motion preference.',
+            {placement: 'top'}),
+        lesson('toolbar-undo-redo', 'toolbar-undo-redo', 'Undo and redo',
+            '<kbd>Ctrl+Z</kbd> undoes an edit. <kbd>Ctrl+Y</kbd> restores it. On small screens, both commands are in <strong>Project actions</strong>.',
+            {fallbackTarget: '[data-tutorial="project-actions"]', highlightOnly: true}),
+        lesson('toolbar-layout', 'toolbar-layout', 'Arrange the workspace',
+            'The layout menu offers different workspaces. The two panel buttons show or hide the sidebar and inspector. On narrow screens, each opens as a drawer.',
+            {additionalTargets: ['[data-tutorial="toggle-sidebar"]', '[data-tutorial="toggle-inspector"]'], highlightOnly: true}),
+        lesson('keyboard-shortcuts', 'help-menu-btn', 'Keyboard shortcuts',
+            'Use the keyboard icon to look up shortcuts. Replay this tour from <strong>Settings → General → Restart Tutorial</strong>.',
+            {placement: 'top'}),
+    ]
+}
 
 export const whatsNewVersion = '2.0';
 const mcpTopic: TutorialChoice = {
@@ -317,7 +137,36 @@ export const topicPicker: TutorialStep = {
     ]
 };
 
-export const tutorialSteps = [...editorSteps, topicPicker];
+export const tutorialSteps = [...editorLessons(true), topicPicker];
+
+export function startWelcomeTutorial(recent: boolean) {
+    const basics = [
+        lesson('start-project', 'welcome-actions', 'Create or open a project',
+            window.api
+                ? 'Choose <strong>New Project</strong> to create a portable .amg file. <strong>Open Project</strong> accepts .amg files and older JSON projects.'
+                : 'Choose <strong>New Project</strong> to start in this browser. <strong>Open Project</strong> loads a saved JSON file.'),
+        recent
+            ? lesson('welcome-recents', 'welcome-recents', 'Find recent projects',
+                'Search by name, folder or framework. Switch between grid and list views. Use <strong>…</strong> on a project to pin it or remove it from this list.')
+            : lesson('welcome-starters', 'welcome-starters', 'Pick a starting point',
+                'Choose <strong>Bootstrap 5</strong> for ready-made components, <strong>Tailwind CSS</strong> for utility classes or <strong>Vanilla HTML/CSS</strong> for plain markup.',
+                {placement: 'top'}),
+        lesson('welcome-mode', 'welcome-mode', 'Choose your workspace', workspaceMode, {placement: 'top'}),
+        lesson('welcome-settings', 'welcome-settings', 'Keep learning',
+            'Open <strong>Tutorials</strong> here anytime. With a project open, choose <strong>Settings → General → Restart Tutorial</strong> to explore the editor.',
+            {placement: 'top', additionalTargets: ['[data-tutorial="welcome-tutorials"]', '[data-tutorial="welcome-shortcuts"]'], highlightOnly: true}),
+    ]
+    const steps: TutorialStep[] = window.api?.mcp ? [{
+        ...topicPicker, title: 'Tutorials', body: 'Choose a tour. You can start either one without a project.',
+        choices: [
+            {id: 'welcome-basics', label: 'Getting started', description: recent
+                ? 'Open a project, find recent work and switch modes.'
+                : 'Start a project, choose a framework and switch modes.', icon: createElement(Compass, {size: 22}), steps: basics},
+            mcpTopic,
+        ],
+    }] : basics
+    useTutorialStore.getState().startTutorial(steps, {rememberCompletion: false})
+}
 
 export function startMcpTour(source: 'startup' | 'welcome' | 'settings') {
     const {startTutorial, loadBranchSteps} = useTutorialStore.getState();
@@ -338,7 +187,7 @@ export const completionStep: TutorialStep = {
     id: 'completion',
     target: null,
     title: 'Tutorial complete!',
-    body: "You can restart the editor tour from Global Settings → General. Open a project in the desktop app to explore MCP sharing.",
+    body: "Replay this tour from Settings → General → Restart Tutorial. The desktop app also includes practice tours for sharing, media search and publishing.",
     placement: 'bottom',
     arrowDirection: 'none',
     action: {type: 'none'},
@@ -348,5 +197,5 @@ export const completionStep: TutorialStep = {
 // The browser build has no desktop sharing, publishing or provider credentials.
 // Resolve at launch so preloading this module cannot expose an unavailable tour.
 export function getTutorialSteps(desktop = Boolean(window.api?.mcp)): TutorialStep[] {
-    return desktop ? tutorialSteps : [...editorSteps, completionStep]
+    return desktop ? tutorialSteps : [...editorLessons(false), completionStep]
 }

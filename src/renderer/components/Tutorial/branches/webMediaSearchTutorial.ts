@@ -1,30 +1,4 @@
 import type {TutorialStep} from '../../../store/tutorialStore'
-import {useEditorStore} from '../../../store/editorStore'
-
-const ensureStandardLayout = () => {
-    useEditorStore.setState({editorLayout: 'standard'})
-};
-
-const clickTarget = (selector: string) => {
-    const element = document.querySelector(selector) as HTMLElement | null;
-    if (element) element.click()
-};
-
-const openSidebarTab = (selector: string) => {
-    ensureStandardLayout();
-    window.setTimeout(() => clickTarget(selector), 0)
-};
-
-const ensureToolbarMenuOpen = () => {
-    if (!window.matchMedia('(max-width: 840px)').matches) return;
-
-    const toggleButton = document.querySelector('[aria-label="Toggle toolbar menu"]') as HTMLButtonElement | null;
-    const collapsible = document.querySelector('.toolbar-collapsible') as HTMLElement | null;
-    if (!toggleButton || !collapsible) return;
-
-    if (collapsible.classList.contains('open')) return;
-    toggleButton.click()
-};
 
 export const webMediaSearchSteps: TutorialStep[] = [
     {
@@ -42,12 +16,11 @@ export const webMediaSearchSteps: TutorialStep[] = [
         target: '[data-tutorial="asset-manager-btn"]',
         dynamicTarget: '[data-tutorial="asset-manager-modal"]',
         title: 'Open Asset Manager',
-        body: 'Click to open the Asset Manager where you can browse and import media.',
+        body: 'Choose the <strong>image icon</strong> beside the palette to browse your project’s assets.',
         placement: 'bottom',
         arrowDirection: 'bottom',
         action: {type: 'open-asset-manager-modal'},
         autoAdvance: true,
-        onEnter: () => ensureToolbarMenuOpen()
     },
     {
         id: 'asset-manager-web-search',
@@ -93,7 +66,7 @@ export const webMediaSearchSteps: TutorialStep[] = [
     },
     {
         id: 'close-asset-manager',
-        target: '.am-close-btn',
+        target: '[data-tutorial="asset-manager-close"]',
         title: 'Close Asset Manager',
         body: 'Close the Asset Manager to return to the editor.',
         placement: 'left',
@@ -104,7 +77,8 @@ export const webMediaSearchSteps: TutorialStep[] = [
     {
         id: 'drag-carousel-widget',
         target: '[data-tutorial="canvas"]',
-        additionalTargets: ['[data-tutorial="widget-grid"]'],
+        additionalTargets: ['[data-tutorial="sidebar-content"]'],
+        spotlightPadding: 0,
         title: 'Add a Carousel',
         body: 'Drag a Carousel widget onto the canvas to add it to this page, or skip to keep the page unchanged.',
         placement: 'right',
@@ -112,7 +86,7 @@ export const webMediaSearchSteps: TutorialStep[] = [
         optionalAction: true,
         action: {type: 'drag-to-canvas'},
         autoAdvance: true,
-        onEnter: () => openSidebarTab('[data-tutorial="sidebar-tab-widgets"]')
+        panel: 'widgets'
     },
     {
         id: 'assign-carousel-images',
@@ -123,7 +97,7 @@ export const webMediaSearchSteps: TutorialStep[] = [
         arrowDirection: 'left',
         action: {type: 'none'},
         autoAdvance: false,
-        onEnter: () => ensureStandardLayout()
+        panel: 'inspector'
     },
     {
         id: 'completion',

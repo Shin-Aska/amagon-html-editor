@@ -7,6 +7,7 @@
 .tutorial-overlay {
     position: fixed;
     inset: 0;
+    z-index: 20001;
     pointer-events: none;
     animation: tutorial-overlay-enter 250ms ease;
 }
@@ -20,21 +21,16 @@
     pointer-events: none;
 }
 
-.tutorial-spotlight-cutout {
-    transition: x 300ms ease, y 300ms ease, width 300ms ease, height 300ms ease;
-}
+.tutorial-scrim { fill: rgb(22 17 9 / 51%); }
+.dark .tutorial-scrim { fill: rgb(1 5 13 / 68%); }
+.tutorial-outline { stroke: var(--color-accent); stroke-width: 3px; }
+/* Keep the result visible while a user tries a view, size or theme. */
+.tutorial-overlay:is([data-step="toolbar-code"], [data-step="toolbar-viewport"],
+    [data-step="toolbar-zoom"], [data-step="app-mode"], [data-step="toolbar-motion-preview"],
+    [data-step="welcome-mode"]) .tutorial-scrim { opacity: .52; }
 
 .tutorial-interaction-guard {
     position: fixed;
-    z-index: 20001;
-    background: transparent;
-    pointer-events: auto;
-    cursor: default;
-}
-
-.tutorial-interaction-blocker {
-    position: fixed;
-    inset: 0;
     z-index: 20001;
     background: transparent;
     pointer-events: auto;
@@ -49,6 +45,35 @@ body[data-tutorial-active] .cred-modal-overlay,
 body[data-tutorial-active] .asset-manager-overlay,
 body[data-tutorial-active] .publish-overlay {
     z-index: 20002;
+}
+
+/* Leave the full dialog reachable, including its title and close button. */
+body[data-tutorial-dialog] :is(.asset-manager-overlay, .publish-overlay) {
+    padding: 12px 12px 12px 366px;
+    backdrop-filter: none;
+    background: transparent;
+}
+
+body[data-tutorial-dialog] :is(.asset-manager-modal, .publish-modal) {
+    width: 100%;
+    max-height: 100%;
+}
+
+body[data-tutorial-dialog] .asset-manager-modal { max-height: min(600px, 100%); }
+body[data-tutorial-dialog][data-tutorial-dock] :is(.asset-manager-overlay, .publish-overlay) {
+    padding: 8px;
+    bottom: var(--lesson-height);
+}
+body[data-tutorial-dialog][data-tutorial-dock] .asset-manager-modal { height: 100%; }
+body[data-tutorial-dialog][data-tutorial-dock] :is(.asset-manager-modal, .publish-modal) {
+    overflow-y: auto;
+}
+
+body:has(.tutorial-overlay[data-step="asset-manager-web-search"]) [data-tutorial="am-web-search-tab"],
+body:has(.tutorial-overlay[data-step="close-asset-manager"]) [data-tutorial="asset-manager-close"] {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+    background: var(--color-selection);
 }
 
 body[data-tutorial-active] .panel-resize-handle,
@@ -67,7 +92,6 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     z-index: 20003;
     transform: rotate(45deg);
     pointer-events: none;
-    transition: left 300ms ease, top 300ms ease, opacity 200ms ease, background-color 200ms ease, border-color 200ms ease;
 }
 
 .tutorial-arrow-left {
@@ -92,7 +116,7 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 
 .tutorial-info-box,
 .tutorial-arrow {
-    --tutorial-bg: var(--color-bg-secondary);
+    --tutorial-bg: var(--color-bg-surface);
     --tutorial-fg: var(--color-text-primary);
     --tutorial-border: var(--color-border);
     --tutorial-body: var(--color-text-secondary);
@@ -100,22 +124,21 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 
 .tutorial-info-box {
     position: fixed;
-    width: min(320px, calc(100vw - 24px));
-    min-height: min(140px, calc(100dvh - 24px));
+    width: min(334px, calc(100vw - 24px));
+    display: flex;
+    flex-direction: column;
     max-height: calc(100dvh - 24px);
     border-radius: 12px;
     border: 1px solid var(--tutorial-border, #d9dee6);
     background: var(--tutorial-bg, #ffffff);
     color: var(--tutorial-fg, #111827);
-    box-shadow: 0 20px 44px rgba(16, 24, 40, 0.2);
+    box-shadow: 0 8px 36px #0003, 0 2px 5px #0001;
     z-index: 20004;
-    padding: 16px;
+    padding: 18px;
     pointer-events: auto;
     animation: tutorial-infobox-enter 200ms ease;
     overflow: auto;
     overscroll-behavior: contain;
-    will-change: opacity, transform;
-    transition: left 300ms ease, top 300ms ease, opacity 200ms ease, transform 200ms ease, box-shadow 200ms ease;
 }
 
 .tutorial-info-box :focus-visible {
@@ -129,8 +152,8 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 
 .tutorial-close {
     position: absolute;
-    top: 10px;
-    right: 10px;
+    top: 12px;
+    right: 12px;
     width: 28px;
     height: 28px;
     border: none;
@@ -147,19 +170,65 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     background: var(--color-bg-hover, rgba(148, 163, 184, 0.16));
 }
 
+.tutorial-heading {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 19px;
+    padding-right: 30px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -.015em;
+    flex: none;
+}
+
+.tutorial-heading img { width: 21px; height: auto; }
+.tutorial-step-counter {
+    margin-left: auto;
+    font-size: 11px;
+    white-space: nowrap;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+}
+
+.tutorial-progress {
+    margin: 13px 0 15px;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--color-border);
+    overflow: hidden;
+    flex: none;
+}
+
+.tutorial-progress > div { height: 100%; background: var(--color-accent); }
+.tutorial-lesson-content { overflow: auto; overscroll-behavior: contain; }
 .tutorial-title {
     margin: 0;
-    padding-right: 24px;
-    font-size: 1rem;
-    font-weight: 700;
-    line-height: 1.35;
+    font-size: 16px;
+    letter-spacing: -.035em;
+    font-weight: 660;
+    line-height: 1.3;
 }
 
 .tutorial-body {
-    margin: 10px 0 14px;
-    font-size: 0.9rem;
-    line-height: 1.5;
-    color: var(--tutorial-body, #465066);
+    margin: 7px 0 0;
+    font-size: 13px;
+    line-height: 1.52;
+    letter-spacing: -.007em;
+    color: var(--tutorial-body);
+}
+
+.tutorial-body strong { color: var(--color-text-primary); font-weight: 620; }
+.tutorial-body kbd, .tutorial-body code {
+    font: 12px var(--font-mono);
+    background: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    white-space: nowrap;
+    padding: 1px 4px;
 }
 
 .tutorial-sr-only {
@@ -174,120 +243,21 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     border: 0;
 }
 
-.tutorial-progress-row {
+.tutorial-actions {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 14px;
-}
-
-.tutorial-step-counter {
-    font-size: 0.8rem;
-    color: var(--color-text-secondary, #5f6979);
-}
-
-.tutorial-progress-dots {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex: none;
+    margin-top: 17px;
     gap: 6px;
 }
 
-.tutorial-progress-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: transparent;
-    border: 1px solid var(--color-border, #c5ccda);
+.tutorial-info-box[data-lesson="welcome"], .tutorial-info-box[data-lesson="completion"] {
+    width: min(398px, calc(100vw - 24px));
 }
 
-.tutorial-progress-dot.is-current {
-    width: 8px;
-    height: 8px;
-    background: var(--color-accent, #3b82f6);
-    border-color: var(--color-accent, #3b82f6);
-}
-
-.tutorial-progress-dot.is-complete {
-    background: color-mix(in srgb, var(--color-accent, #3b82f6) 65%, #ffffff);
-    border-color: transparent;
-}
-
-.tutorial-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-}
-
-.tutorial-confetti {
-    position: absolute;
-    top: 6px;
-    left: 0;
-    right: 0;
-    height: 0;
-    pointer-events: none;
-}
-
-.tutorial-confetti-dot {
-    position: absolute;
-    top: -6px;
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    opacity: 0;
-    animation: tutorial-confetti-fall 1.5s ease-in forwards;
-}
-
-.tutorial-confetti-dot:nth-child(1) {
-    left: 10%;
-    background: #f97316;
-    animation-delay: 0s;
-}
-
-.tutorial-confetti-dot:nth-child(2) {
-    left: 22%;
-    background: #22c55e;
-    animation-delay: 0.15s;
-}
-
-.tutorial-confetti-dot:nth-child(3) {
-    left: 34%;
-    background: #38bdf8;
-    animation-delay: 0.3s;
-}
-
-.tutorial-confetti-dot:nth-child(4) {
-    left: 46%;
-    background: #facc15;
-    animation-delay: 0.45s;
-}
-
-.tutorial-confetti-dot:nth-child(5) {
-    left: 58%;
-    background: #ef4444;
-    animation-delay: 0.6s;
-}
-
-.tutorial-confetti-dot:nth-child(6) {
-    left: 70%;
-    background: #0ea5e9;
-    animation-delay: 0.75s;
-}
-
-.tutorial-confetti-dot:nth-child(7) {
-    left: 82%;
-    background: #84cc16;
-    animation-delay: 0.9s;
-}
-
-.tutorial-confetti-dot:nth-child(8) {
-    left: 92%;
-    background: #a855f7;
-    animation-delay: 1.05s;
-}
+.tutorial-info-box[data-lesson="welcome"] .tutorial-title,
+.tutorial-info-box[data-lesson="completion"] .tutorial-title { font-size: 20px; }
+.tutorial-info-box[data-lesson="welcome"] .tutorial-btn:disabled { display: none; }
 
 .tutorial-btn {
     min-height: 34px;
@@ -301,7 +271,7 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
-    transition: all 180ms ease;
+    transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .tutorial-btn:disabled {
@@ -312,11 +282,11 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 .tutorial-btn-primary {
     margin-left: auto;
     background: var(--color-accent, #3b82f6);
-    color: var(--color-bg-primary, #ffffff);
+    color: var(--color-on-accent);
 }
 
 .tutorial-btn-primary:hover:not(:disabled) {
-    filter: brightness(0.95);
+    background: var(--color-accent-hover);
 }
 
 .tutorial-btn-secondary {
@@ -345,6 +315,8 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     padding: clamp(16px, 4vw, 24px);
 }
 
+.tutorial-info-box[data-choices] .tutorial-heading { margin-bottom: 14px; }
+.tutorial-info-box[data-choices] .tutorial-lesson-content { flex: none; overflow: visible; }
 .tutorial-info-box[data-choices] .tutorial-title {
     font-size: 1.25rem;
     padding: 0;
@@ -355,6 +327,7 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     flex-direction: column;
     gap: 10px;
     margin: 18px 0 0;
+    flex: none;
 }
 
 .tutorial-choice-card {
@@ -459,25 +432,71 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     }
 }
 
-@media (max-width: 720px) {
-    .tutorial-info-box {
-        width: min(320px, calc(100vw - 24px));
-        padding: 14px;
-    }
+/* On narrow screens a card over the canvas would cover the drag source or
+   the block being selected. Set aside a strip below the actual editor. */
+body[data-tutorial-dock] { --lesson-height: min(202px, 44dvh); }
+body[data-tutorial-dock]:not([data-tutorial-dialog]) .app-container { height: calc(100dvh - var(--lesson-height)); }
+body[data-tutorial-dock] .tutorial-info-box {
+    inset: auto 0 0;
+    width: 100%;
+    height: var(--lesson-height);
+    border-radius: 0;
+    border-width: 1px 0 0;
+    padding: 12px max(16px, calc((100vw - 560px) / 2));
+    animation: none;
+}
 
-    .tutorial-actions {
-        flex-wrap: wrap;
-    }
+body[data-tutorial-dock] .tutorial-heading { min-height: 16px; }
+body[data-tutorial-dock] .tutorial-progress { margin: 8px 0 10px; }
+body[data-tutorial-dock] .tutorial-actions { margin-top: auto; padding-top: 9px; }
+body[data-tutorial-dock] .tutorial-close { top: 6px; }
+body[data-tutorial-dock] .tutorial-body { margin-top: 4px; line-height: 1.4; }
 
-    .tutorial-btn {
-        flex: 1 1 calc(50% - 6px);
+/* Keep the active preview group beside the live sharing indicator. */
+@media (max-width: 650px) {
+    body:has([data-lesson="page-color-scheme"]) .status-bar:has(.mcp-indicator) [data-tutorial="page-color-scheme"],
+    body:has([data-lesson="toolbar-motion-preview"]) .status-bar:has(.mcp-indicator) [data-tutorial="toolbar-motion-preview"] {
+        display: flex;
     }
+    body:has([data-lesson="page-color-scheme"], [data-lesson="toolbar-motion-preview"]) .status-bar:has(.mcp-indicator) .status-project {
+        display: none;
+    }
+}
 
-    .tutorial-btn-primary {
-        margin-left: 0;
-        order: 3;
-        width: 100%;
+/* Let the pages and actions scroll together instead of shrinking the page
+   list to zero when the lesson takes the lower part of a short window. */
+body[data-tutorial-dock] .editor-drawer .sidebar-content:has(.pages-panel) { overflow-y: auto; }
+body[data-tutorial-dock] .editor-drawer .pages-panel { height: auto; flex: 1 0 auto; }
+body[data-tutorial-dock] .editor-drawer .pages-list { flex: 1 0 auto; overflow: visible; }
+@media (max-height: 660px) {
+    body[data-tutorial-dock] .editor-drawer .page-item .library-preview { display: none; }
+}
+
+@media (min-width: 801px) {
+    .tutorial-info-box:is([data-lesson="canvas-intro"], [data-lesson="canvas-select"],
+        [data-lesson="drag-widget"], [data-lesson="drag-carousel-widget"]) {
+        width: clamp(242px, 16vw, 314px);
+        padding: 15px;
     }
+}
+
+@media (max-width: 450px), (max-height: 560px) {
+    .tutorial-info-box { padding: 14px; }
+    .tutorial-progress { margin: 10px 0; }
+    .tutorial-btn { padding-inline: 9px; font-size: 12px; }
+    .tutorial-actions { gap: 5px; margin-top: 12px; }
+    .tutorial-btn svg { width: 12px; }
+    .tutorial-close { top: 9px; right: 8px; }
+    .tutorial-choice-done { display: inline-flex; margin-left: 4px; }
+    .tutorial-info-box[data-choices] .tutorial-heading { margin-bottom: 8px; }
+    .tutorial-choice-description { font-size: 12px; }
+    .tutorial-choice-label { font-size: 13px; }
+    .tutorial-choice-icon svg { width: 20px; height: 20px; }
+}
+
+@media (max-width: 360px) {
+    .tutorial-actions[data-end-of-topic] .tutorial-btn { padding-inline: 6px; gap: 2px; }
+    .tutorial-actions[data-end-of-topic] svg { display: none; }
 }
 
 @keyframes tutorial-overlay-enter {
@@ -500,23 +519,9 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     }
 }
 
-@keyframes tutorial-confetti-fall {
-    0% {
-        opacity: 0;
-        transform: translateY(0);
-    }
-    10% {
-        opacity: 1;
-    }
-    100% {
-        opacity: 0;
-        transform: translateY(60px);
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .tutorial-overlay, .tutorial-info-box, .tutorial-spotlight-cutout,
-    .tutorial-btn, .tutorial-arrow, .tutorial-confetti-dot, .tutorial-choice-card {
+    .tutorial-btn, .tutorial-arrow, .tutorial-choice-card {
         animation: none;
         transition: none;
     }
