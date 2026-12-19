@@ -4,7 +4,11 @@ Welcome to **Amagon** (internal codename: *Hoarses*). This guide will get you fr
 
 Amagon is a desktop HTML editor built with Electron, React, and TypeScript. You can drag blocks onto a canvas, edit properties in the inspector, switch to Monaco for code editing, and export standalone sites. The desktop app also serves [MCP tools](mcp.md) for the open project.
 
-For MCP changes, start with `src/shared/editor/tools.ts`. Follow a call through `src/main/mcp/registerMcpIpc.ts` to `src/renderer/editor/session.ts`. Keep the editor functional with sharing off and keep credentials and publishing out of the tool catalog. Build the desktop app and run `npm run test:e2e:electron -- mcp-server.spec.ts` to exercise the real client, change review, saving, and revocation in a temporary profile.
+For MCP changes, start with `src/shared/editor/access.ts` and `src/shared/editor/tools.ts`. Follow a call through `src/main/mcp/registerMcpIpc.ts` to `src/renderer/editor/session.ts`. Read only exposes inspection tools. Review edits and [YOLO mode](mcp.md#edit-without-review-in-yolo-mode) share validation, revision checks and history. YOLO skips the review for that session. Keep the editor functional with sharing off and keep credentials and publishing out of the tool catalog.
+
+Build the desktop app and run `npm run test:e2e:electron -- mcp-server.spec.ts tutorial.spec.ts` to exercise all three modes, startup after an upgrade and returning to [tutorial topics](tutorial.md#continue-with-another-topic) in temporary profiles. The desktop sample uses local state. Keep its access selector independent of live sharing. App Settings stores the last introduction shown and the completed topic IDs separately from the startup preference.
+
+[Project widget types](mcp.md#define-a-project-widget-type) use the schema in `src/shared/editor/widgetTypes.ts`. The project store registers them on load and clears them on close. Check the sidebar, inspector, canvas, code round trip and exported markup when changing a binding. [App UI palettes](mcp.md#customize-amagons-ui-colors) use `src/renderer/editor/uiThemes.ts` and the same app settings store as Appearance. They persist independently of the open website.
 
 > **For AI assistants:** read `.aiassistant/rules/project-context.md` first, then come back here for the human-friendly tour.
 

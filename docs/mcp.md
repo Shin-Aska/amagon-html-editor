@@ -6,7 +6,7 @@ The server runs inside the desktop app. It starts off and stays off until you tu
 
 ## Try the tour
 
-Choose **Global Settings → General → What’s new in 2.0** or **MCP Server → Take the MCP tour** in the desktop app. The [six sample lessons](tutorial.md#try-the-new-tools-on-loopform) use a festival site to demonstrate permissions, a mobile FAQ test, a change to another page, shared footers and revoking access. You can practice before opening a project. The lessons leave live connections and the clipboard untouched.
+The first desktop project you open in 2.0 starts the sample tour once, unless you’ve disabled startup tutorials. Replay it from **Global Settings → General → What’s new in 2.0** or **MCP Server → Take the MCP tour**. The [six sample lessons](tutorial.md#try-the-new-tools-on-loopform) cover all three access modes, a mobile FAQ test, a change to another page, shared footers and revoking access. You can practice before opening a project. The lessons leave live connections and the clipboard untouched.
 
 ## Start with read-only access
 
@@ -15,9 +15,22 @@ Choose **Global Settings → General → What’s new in 2.0** or **MCP Server �
 3. Click **Start sharing**. Copy the configuration for your client, then click **Done**. The MCP button in the status bar shows the current access mode and opens the sharing controls.
 4. Connect your client using the instructions below. Ask it to “Use Amagon to list the pages, check for missing image descriptions, and show the mobile preview of the home page.”
 
-![MCP Server with Read only selected and sharing off](images/mcp-sharing.png)
+The client can read unsaved content, including code, project widget definitions and Amagon’s saved UI color palettes. It may send that information to a model provider. Only connect a client you trust. Keep secrets out of page content and theme names. The tools do not expose saved app credentials, project file paths, the recent-project list, or publishing controls.
 
-The client can read unsaved content, including code, and may send it to a model provider. Only connect a client you trust. Keep secrets out of page content. The tools do not expose saved app credentials, project file paths, the recent-project list, or publishing controls.
+## Edit without review in YOLO mode
+
+Use **YOLO mode** when you want a trusted client to build or revise a site without waiting for each approval. **The client can change or remove content across linked pages. It can also change and delete app-wide UI themes, which save immediately outside project undo.**
+
+1. In **Global Settings → MCP Server**, stop any current session, select **YOLO mode** and choose **Start sharing in YOLO mode**.
+2. Copy the new configuration and reconnect the client. The status bar shows **MCP · YOLO mode**. The client sees `mode: "yolo"` in `get_project`.
+3. Ask for a change. For example, “Make a pricing section with three editable cards. Check the mobile layout.” You can keep editing on the canvas. The client must read again if your edits make its revision stale.
+4. Click the status bar indicator and **Stop sharing** to revoke access. The selector returns to **Read only**. Save project edits as usual.
+
+![YOLO mode selected before starting a sharing session](images/mcp-yolo.png)
+
+Both editing modes use the same tools, input checks, revision guard and project history. In YOLO mode a successful edit returns `status: "applied"`, `proposalId`, the new `revision` and any result fields such as `added`, `componentId`, `widgetType` or `themeId`. Use that revision for the next write. With **Review edits**, wait for local approval and read those fields from `get_change_status`.
+
+File choices stay with you. In YOLO mode, `import_asset` opens the native picker and returns `status: "applying"`. Poll `get_change_status` with the returned `proposalId` until it finishes. An applied `export_project` opens the export dialog. You still choose the destination and confirm export.
 
 ## Connect Codex
 
@@ -82,6 +95,95 @@ An example `edit_blocks` call uses a local reference to put a new heading inside
 }
 ```
 
+## Define a project widget type
+
+Choose **Review edits** and ask the client to “Create a project widget called Price card with an editable title, price and call to action. After I approve it, add two cards with different prices.”
+
+Use `create_widget_type` for the definition. It appears in **Widgets → Project widgets** after approval and stays available when sharing stops. Save the project to keep the type alongside its instances. Each instance has its own values. For synchronized content across multiple pages, use [shared components](#share-a-footer-across-pages).
+
+The review shows the definition beside a preview using the default field values. This example shows a Spotlight widget with three editable fields. The preview blocks scripts and network requests, so Tailwind utilities, external fonts and images can look different on the canvas.
+
+![Review of a Spotlight widget with a live example of its default content](images/mcp-widget-review.png)
+
+For the Price card, send the following definition.
+
+```json
+{
+  "revision": "CURRENT_REVISION",
+  "widget": {
+    "type": "custom-price-card",
+    "label": "Price card",
+    "classes": ["price-card"],
+    "styles": { "padding": "1.5rem", "borderRadius": "1rem", "backgroundColor": "var(--theme-surface)" },
+    "props": {
+      "title": { "type": "text", "label": "Plan name", "default": "Starter" },
+      "price": { "type": "text", "label": "Monthly price", "default": "$12" },
+      "action": { "type": "text", "label": "Link text", "default": "View details" },
+      "destination": { "type": "url", "label": "Link target", "default": "#details" }
+    },
+    "parts": [
+      { "tag": "h3", "textProp": "title" },
+      { "tag": "p", "textProp": "price", "styles": { "fontSize": "2rem" } },
+      { "tag": "a", "textProp": "action", "hrefProp": "destination" }
+    ]
+  }
+}
+```
+
+Wait for `get_change_status` to return `applied`. Use the returned `revision` and `widgetType` for `add_block` or `edit_blocks`.
+
+```json
+{
+  "revision": "REVISION_AFTER_APPROVAL",
+  "changes": [
+    { "op": "add", "type": "custom-price-card" },
+    { "op": "add", "type": "custom-price-card", "props": { "title": "Team", "price": "$39" } }
+  ]
+}
+```
+
+- Use a unique `custom-` type followed by a lowercase letter, then lowercase letters, digits or hyphens. A project can hold 100 definitions. Each definition supports up to 40 fields, 64 parts and 64,000 serialized characters.
+- Each field has a `label`, `type` and typed `default`. Supported controls are `text`, `textarea`, `number`, `boolean`, `select`, `color`, `url` and `image`. A select takes `options` of the form `{ "label": "Small", "value": "sm" }`. Assign an empty string as the default for an image, then use an asset from `list_assets` on an instance.
+- Parts render in order. Nest a part inside an earlier container by setting `parent` to its zero-based index. Use `text` for a fixed label or `textProp` for a bound field. Links use `hrefProp`. Bind colors with `colorProp` or `backgroundProp`. Use `"visibleWhen": { "prop": "featured", "equals": true }` to show a part conditionally. Native child widgets follow the parts.
+- Images use `srcProp` and `altProp`. Omit `altProp` only for decorative images. `validate_project` checks visible headings and flags empty image descriptions in bound fields.
+- Use self-contained styles and classes. Parts support a fixed set of HTML elements, including headings, paragraphs, links, images and expandable `details`. The server rejects scripts, raw markup and invalid bindings. Exports contain the rendered HTML and omit the editor’s field metadata.
+- Discover definitions with `list_block_types` and read the complete `widget` with `get_block_schema`. Submit a full replacement to `update_widget_type`. Keep existing property types and accepted values. Changed parts render on all instances. Root styles, classes and property defaults initialize new instances. Use `update_block` for individual overrides.
+- `delete_widget_type` accepts `revision` and `type`. Remove all instances and saved copies first. If the editor clipboard holds a copy, copy another block. Undo and redo follow the page’s history.
+
+## Customize Amagon’s UI colors
+
+Try “Make a custom Amagon UI theme called Orchid with purple accents in both modes. Show me the proposed palettes, then activate it if I approve.”
+
+`list_ui_themes` returns the active theme ID, current mode and available themes. `get_ui_theme` reads the active theme, or accepts `themeId` for a specific theme. Its `theme.light` and `theme.dark` contain the editable colors, including sidebar, text, selection, status and syntax highlighting. Website styling uses `get_theme` and `update_theme` separately.
+
+In **Review edits**, submit `create_ui_theme` with a name and any color overrides. Both palettes inherit unspecified colors from `baseThemeId`, which defaults to the current theme. Use six-digit hex values. Omit `activate` to save a theme for later.
+
+```json
+{
+  "revision": "CURRENT_REVISION",
+  "name": "Orchid",
+  "baseThemeId": "classic",
+  "light": { "accent": "#7330aa" },
+  "dark": { "bgPrimary": "#20142d", "accent": "#dbadef" },
+  "activate": true
+}
+```
+
+Review the two palettes, text contrast and diff before accepting. **These changes save immediately in App Settings and apply across projects.** They leave website colors, project files and page undo history unchanged. A project must stay open for the local MCP connection.
+
+![Review of the Orchid theme with light and dark color samples and contrast ratios](images/mcp-ui-theme-review.png)
+
+After approval, use `themeId` and the new `revision` from `get_change_status` for further proposals. For example, ask the client to change Orchid’s dark-mode HTML tag color with `update_ui_theme` and `"dark": { "syntaxTag": "#ee9cf7" }`. The other colors stay in place. Each operation needs its own review.
+
+| Tool | Arguments in addition to `revision` |
+| --- | --- |
+| `update_ui_theme` | `themeId` and any combination of `name`, `light` and `dark` to patch a custom theme. |
+| `apply_ui_theme` | `themeId` and an optional `mode` of `light` or `dark`. Omitting it preserves the active mode. |
+| `set_ui_mode` | `mode` switches the active family between `light` and `dark`. |
+| `delete_ui_theme` | `themeId` removes a custom theme. Removing the active one restores Amagon Classic. |
+
+The six built-in families remain available. Make a copy with `create_ui_theme` to customize one. Amagon keeps up to 50 custom themes in [App Settings → Appearance](app-appearance-and-code-editor.md).
+
 ## Build a multi-page site
 
 Use MCP for responsive pages, reusable styles, native components and local assets. The client can assemble a detailed schedule, for example, and visitors can expand an FAQ in the exported site. Accounts, payments and live data need application code and services outside this toolset.
@@ -138,7 +240,7 @@ Use `create_component` to link an existing block and its children. This example 
 
 ### Test an interaction
 
-`test_page` works in both access modes. Each call starts with a fresh, offline Chromium window and leaves the canvas and project unchanged. Here a visitor opens the program from Loopform’s home page and jumps to the Sunday schedule.
+`test_page` works in all three access modes. Each call starts with a fresh, offline Chromium window and leaves the canvas and project unchanged. Here a visitor opens the program from Loopform’s home page and jumps to the Sunday schedule.
 
 ```json
 {
@@ -175,25 +277,28 @@ Tests allow the bundled Bootstrap runtime and local styles. They block authored 
 
 ## Available tools
 
-**Read only** provides 14 tools. **Review edits** adds 16 tools for a total of 30.
+**Read only** provides 16 tools. **Review edits** and **YOLO mode** each add the same 24 tools for a total of 40.
 
 | Task | Read-only tools |
 | --- | --- |
 | Inspect project and pages | `get_project`, `list_pages`, `get_blocks`, `get_selection`, `list_components` |
-| Discover native widgets | `list_block_types`, `get_block_schema` |
+| Discover built-in and project widgets | `list_block_types`, `get_block_schema` |
+| Inspect app color themes | `list_ui_themes`, `get_ui_theme` |
 | Inspect styles and project assets | `get_theme`, `list_assets` |
 | Check output and pending requests | `get_page_html`, `capture_preview`, `test_page`, `validate_project`, `get_change_status` |
 
-| Task | Additional tools in Review edits |
+| Task | Additional tools in Review edits and YOLO mode |
 | --- | --- |
 | Highlight a widget immediately | `select_block` |
-| Propose edits on any page | `add_block`, `update_block`, `move_block`, `remove_block`, `edit_blocks` |
+| Edit any page | `add_block`, `update_block`, `move_block`, `remove_block`, `edit_blocks` |
 | Link or detach widgets | `create_component`, `insert_component`, `detach_component` |
-| Propose a page or style change | `create_page`, `update_theme`, `update_css` |
-| Review a history step | `undo`, `redo` |
+| Define project widget types | `create_widget_type`, `update_widget_type`, `delete_widget_type` |
+| Customize app-wide appearance | `create_ui_theme`, `update_ui_theme`, `apply_ui_theme`, `set_ui_mode`, `delete_ui_theme` |
+| Create a page or change styles | `create_page`, `update_theme`, `update_css` |
+| Move through history | `undo`, `redo` |
 | Request a local picker or dialog | `import_asset`, `export_project` |
 
-- All review-mode tools require a current revision. Selection affects only the editor highlight. Every other action in the second table requires local approval.
+- All tools in the second table require a current revision. Selection changes the highlight immediately. **Review edits** requires approval for every other action. **YOLO mode** applies those actions without a review.
 - Undo and redo use the visible page’s history. Apply them before switching pages. A multi-page undo stops if a target page has a newer edit.
 - Use `outline: true`, an `id`, or pagination for large documents. Batches accept up to 100 changes. The request body limit is 512 KiB. For oversized diffs, split the work into smaller proposals.
 - Use references from `list_assets` such as `assets/cover%20photo.jpg`. Imports open the native file picker. The client cannot supply a filesystem path.
@@ -212,7 +317,7 @@ Select the MCP status bar button and click **Stop sharing**. Closing or switchin
 | Connection refused or port in use | Keep the desktop project open, choose an available port, and copy the new endpoint. |
 | HTTP 401 | Replace the old token and reconnect. Use the raw token in a bearer-token field and include the `Bearer ` prefix in a header. |
 | HTTP 403 or 405 | Use the displayed `127.0.0.1` host and a local Streamable HTTP client. Browser origins are restricted. Opening the URL in a browser does not perform an MCP tool call. |
-| Only inspection tools appear | Restart sharing in Review edits and refresh the client's tool list and token. |
+| Only inspection tools appear | Restart sharing in Review edits or YOLO mode and refresh the client's tool list and token. |
 | Editor busy, draft errors or stale revision | Finish the current edit, resolve invalid HTML, exit tab editing, then read the current project before trying again. |
 
 ## Upgrading from 1.x

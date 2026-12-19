@@ -14,6 +14,8 @@ export interface AppSettings {
     showTabChildSelectionWarning: boolean
     tutorialEnabled: boolean
     tutorialCompleted: boolean
+    lastWhatsNewVersion: string
+    completedTopicIds: string[]
     showRestartTutorialButton: boolean
     libraryPreviewMode: 'live' | 'classic'
     libraryPreviewCacheSlots: number
@@ -26,7 +28,7 @@ interface AppSettingsState extends AppSettings {
 
 interface AppSettingsActions {
     loadSettings: () => Promise<void>
-    saveSettings: (patch: Partial<AppSettings>) => Promise<boolean>
+    saveSettings: (patch: Partial<AppSettings>, options?: {rollbackOnFailure?: boolean}) => Promise<boolean>
     setTheme: (theme: 'light' | 'dark') => void
     setDefaultLayout: (layout: EditorLayout) => void
     setShowTabChildSelectionWarning: (show: boolean) => void
@@ -47,6 +49,8 @@ const DEFAULT_SETTINGS: AppSettings = {
     showTabChildSelectionWarning: true,
     tutorialEnabled: true,
     tutorialCompleted: false,
+    lastWhatsNewVersion: '',
+    completedTopicIds: [],
     showRestartTutorialButton: true,
     libraryPreviewMode: 'live',
     libraryPreviewCacheSlots: 64,
@@ -76,7 +80,10 @@ export const useAppSettingsStore = create<AppSettingsStore>((set, get) => ({
                 const appColorTheme = resolveAppTheme(result.settings.appColorTheme, customAppThemes).id;
                 const theme = result.settings.theme === 'light' ? 'light' : 'dark';
                 const codePreferences = normalizeCodePreferences(result.settings.codePreferences);
-                set({...DEFAULT_SETTINGS, ...result.settings, theme, customAppThemes, appColorTheme, codePreferences, motionPreviewMode, libraryPreviewMode, libraryPreviewCacheSlots, loaded: true})
+                const completedTopicIds = Array.isArray(result.settings.completedTopicIds)
+                    ? result.settings.completedTopicIds.filter((id: unknown) => typeof id === 'string') : [];
+                set({...DEFAULT_SETTINGS, ...result.settings, theme, customAppThemes, appColorTheme, codePreferences,
+                    completedTopicIds, motionPreviewMode, libraryPreviewMode, libraryPreviewCacheSlots, loaded: true})
             } else {
                 set({...DEFAULT_SETTINGS, loaded: true})
             }
@@ -88,7 +95,7 @@ export const useAppSettingsStore = create<AppSettingsStore>((set, get) => ({
         }
     },
 
-    saveSettings: async (patch: Partial<AppSettings>) => {
+    saveSettings: async (patch: Partial<AppSettings>, options) => {
         const current = get();
         const nextSettings: AppSettings = {
             theme: patch.theme ?? current.theme,
@@ -99,6 +106,8 @@ export const useAppSettingsStore = create<AppSettingsStore>((set, get) => ({
             showTabChildSelectionWarning: patch.showTabChildSelectionWarning ?? current.showTabChildSelectionWarning,
             tutorialEnabled: patch.tutorialEnabled ?? current.tutorialEnabled,
             tutorialCompleted: patch.tutorialCompleted ?? current.tutorialCompleted,
+            lastWhatsNewVersion: patch.lastWhatsNewVersion ?? current.lastWhatsNewVersion,
+            completedTopicIds: patch.completedTopicIds ?? current.completedTopicIds,
             showRestartTutorialButton: patch.showRestartTutorialButton ?? current.showRestartTutorialButton,
             libraryPreviewMode: patch.libraryPreviewMode ?? current.libraryPreviewMode,
             libraryPreviewCacheSlots: normalizePreviewCacheSlots(patch.libraryPreviewCacheSlots ?? current.libraryPreviewCacheSlots),
@@ -106,6 +115,7 @@ export const useAppSettingsStore = create<AppSettingsStore>((set, get) => ({
         };
         nextSettings.appColorTheme = resolveAppTheme(nextSettings.appColorTheme,nextSettings.customAppThemes).id;
         set({...nextSettings});
+        const optimistic = get();
         applyAppPalette(nextSettings.theme,resolveAppTheme(nextSettings.appColorTheme,nextSettings.customAppThemes)[nextSettings.theme]);
 
         try {
@@ -114,6 +124,12 @@ export const useAppSettingsStore = create<AppSettingsStore>((set, get) => ({
             if (!result.success) throw new Error(result.error || 'Could not persist app settings');
             return true
         } catch (err) {
+            // A reviewed change must not remain active if writing preferences failed.
+            // Never revert a newer user action while a save was in flight.
+            if (options?.rollbackOnFailure && get() === optimistic) {
+                set(current);
+                applyAppPalette(current.theme, resolveAppTheme(current.appColorTheme, current.customAppThemes)[current.theme]);
+            }
             console.error('Failed to save app settings', err);
             return false
         }

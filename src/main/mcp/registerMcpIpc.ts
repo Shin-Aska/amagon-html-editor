@@ -4,12 +4,13 @@ import { join } from "node:path";
 import { app, clipboard, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/server";
+import { accessModes } from "../../shared/editor/access";
 import type { EditorReply, EditorRequest, McpStatus } from "../../shared/editor/tools";
 import type { ProjectSessionRegistry } from "../projects/projectSession";
 import type { startServer } from "./server";
 
 const startOptions = z.strictObject({
-  mode: z.enum(["read", "review"]), port: z.int().min(1024).max(65535), sessionId: z.string().min(1),
+  mode: z.enum(accessModes), port: z.int().min(1024).max(65535), sessionId: z.string().min(1),
 });
 const inactive = { running: false } as const;
 

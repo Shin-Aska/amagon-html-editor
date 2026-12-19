@@ -278,12 +278,14 @@ Component tokens are per-theme design parameters that control shadows, button st
 
 See [the client guide](docs/mcp.md) for setup and the tool list. The editor makes no model requests. Client configuration, model credentials and conversations belong to the external client.
 
-- `src/shared/editor/tools.ts` defines strict Zod inputs, tool descriptions and bridge types. Read-only sessions register only inspection tools.
+- `src/shared/editor/tools.ts` defines strict Zod inputs, tool descriptions and bridge types. `src/shared/editor/access.ts` lists the three session modes. Default to **Read only** and register only inspection tools in that mode. Never persist a YOLO selection.
+- `src/shared/editor/widgetTypes.ts` validates project-defined widget types at both the MCP and project-file boundaries. Store these in `projectSettings.widgetTypes` and refresh the project registry on each replacement. Render declarative parts as escaped HTML and keep editor metadata out of exports.
+- `src/renderer/editor/uiThemes.ts` limits application settings access to UI color families and light/dark mode. Check the live revision and persist through `useAppSettingsStore`. Keep app changes separate from project theme updates and page history.
 - `src/main/mcp/` serves Streamable HTTP at `127.0.0.1`, verifies the Host, Origin and bearer token, and routes calls to the current editor session. Keep the token in main-process memory. Copy it only on an explicit user action. Never log a config or include it in a test trace.
-- `src/renderer/editor/` uses native block definitions and editor state. Require the live revision for writes and recheck it on acceptance. Selection is immediate in review mode. Document changes, file pickers and the export dialog require local approval.
+- `src/renderer/editor/` uses native block definitions and editor state. Require the live revision for writes and recheck it before applying. **Review edits** requires local approval except for selection. **YOLO mode** uses the same validation, history and result fields, applies directly and returns the current revision. File pickers return `applying` while waiting for the user. Export still opens the normal dialog.
 - Keep credentials, arbitrary file paths, publishing, raw code execution, and server controls outside the tool catalog. Static captures disable scripting. Interactive tests use a sandboxed window, [Electron’s isolated world](https://www.electronjs.org/docs/latest/api/web-contents#contentsexecutejavascriptinisolatedworldworldid-scripts-usergesture) for fixed actions, a nonced Bootstrap runtime and a separate session with [permissions denied](https://www.electronjs.org/docs/latest/api/session#sessetpermissioncheckhandlerhandler). Keep arbitrary client code, project scripts and external requests disabled.
 - `src/renderer/editor/sharedComponents.ts` plans changes to native block trees. Use `preparePageChange` for reviewed changes across pages and keep local block identities stable. Store link metadata only on project block roots. Keep it out of exported markup.
-- Test both modes with `src/main/mcp/server.test.ts`, `src/renderer/editor/session.test.ts`, and `tests/electron/mcp-server.spec.ts`. Include rollback or rejection, stale proposals, and session revocation.
+- Test all three modes with `src/main/mcp/server.test.ts`, `src/renderer/editor/session.test.ts`, and `tests/electron/mcp-server.spec.ts`. Include rollback or rejection, stale proposals, and session revocation.
 
 ---
 
@@ -307,7 +309,7 @@ See [the client guide](docs/mcp.md) for setup and the tool list. The editor make
 
 ## 9. Block Registry
 
-Defined in `src/renderer/registry/registerBlocks.ts`. There are **63 block types** organized into 7 categories:
+`src/renderer/registry/registerBlocks.ts` defines **63 built-in block types** in 7 categories. Project-defined types appear separately in **Project widgets**.
 
 **Layout (6):** `container`, `row`, `column`, `section`, `divider`, `spacer`
 
@@ -487,9 +489,9 @@ Publish credentials are encrypted by `src/main/publishCredentials.ts` with `safe
 
 See the [tutorial implementation guide](src/renderer/components/Tutorial/DESIGN.md) and the [walkthrough for users](docs/tutorial.md).
 
-- **WelcomeTourDialog** offers the editor tour and a desktop-only **What’s new in 2.0** shortcut. Respect the startup preference when adding replay controls.
+- **App** launches the desktop **What’s new in 2.0** sample once per profile when startup tours are enabled. `lastWhatsNewVersion` is independent of `tutorialCompleted`. **WelcomeTourDialog** offers the normal choices on later opens if onboarding is incomplete.
 - **`getTutorialSteps()`** chooses the desktop topics or the browser completion step at launch. Keep the browser free of actions that depend on a desktop bridge.
-- **`tutorialStore`** owns step navigation, branch history, completion and action listeners. Keep real edits and external actions optional.
+- **`tutorialStore`** owns navigation and action listeners. **More topics** returns to the picker and **Finish** exits. Save completed topic IDs in App Settings, preserve startup preferences on replay and leave abandoned topics unmarked. Keep real edits and external actions optional.
 - **TutorialOverlay** uses `data-tutorial` markers to position the spotlight. **TutorialInfoBox** manages navigation, focus and optional React examples.
 - **`branches/McpExamples.tsx`** demonstrates MCP using local state. Keep the exercises independent of project data, the clipboard and active sharing. The explicit settings link can navigate after completion.
 - Run the [desktop scenarios](tests/electron/tutorial.spec.ts) and [web scenarios](tests/browser/local-editor.spec.ts) after changing onboarding.

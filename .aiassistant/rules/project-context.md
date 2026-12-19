@@ -34,7 +34,7 @@ src/
 │   │                        # ThemeGallery/ThemeMiniPreview (live theme previews),
 │   │                        # PublishDialog, Tutorial (interactive onboarding overlay)
 │   ├── hooks/            # Custom React hooks
-│   ├── registry/         # Block definitions (63 types across 7 categories)
+│   ├── registry/         # 63 built-in types and the active project's widget definitions
 │   ├── store/            # Zustand stores (EditorStore, ProjectStore,
 │   │                     # TutorialStore, AppSettingsStore, ToastStore)
 │   ├── themes/           # Theme packs, gallery registry, component tokens, preview blocks
@@ -47,7 +47,7 @@ src/
 ## Key Systems
 
 - **Publish-to-web** (`src/publish/`): Versioned `PublisherExtension` API with built-in GitHub Pages, Cloudflare Pages, Neocities, and AWS S3 providers. IPC namespace: `publish`. Credentials stored encrypted via `src/main/publishCredentials.ts`.
-- **Tutorial system** (`src/renderer/components/Tutorial/` + `src/renderer/store/tutorialStore.ts`): Spotlight-driven onboarding with branching paths (MCP Server, Publish Workflow, Web Media Search). Steps auto-advance via `dispatchTutorialAction()`. UI elements are marked with `data-tutorial="<marker>"` attributes.
+- The **tutorial system** in `src/renderer/components/Tutorial/` and `src/renderer/store/tutorialStore.ts` uses `data-tutorial` markers. Desktop startup offers the MCP sample once per `lastWhatsNewVersion` unless the user opted out. More topics returns to the picker. Keep `completedTopicIds` independent of startup preferences, project data and live MCP access.
 - **Credential catalog** (`src/main/credentialCatalog.ts`): Central registry of credential field definitions for all providers; drives the new credential edit modal in Settings.
 - **Font management system**: `FontAsset` model stored in `projectStore.fonts` with `source` field (`'system'`, `'imported'`, or `'google-fonts'`). `FontManager.tsx` handles file import AND Google Fonts browsing via `GoogleFontBrowser.tsx` (search, filter, download). `TypographyFontPicker.tsx` (theme-wide) and `FontPickerField.tsx` (per-block) provide visual button-trigger dropdowns with portal rendering. `themeToCSS()` generates `@font-face` rules; `exportEngine.ts` bundles font files automatically. **Export behavior**: Downloaded Google Fonts are self-hosted (no CDN); typed-only fonts use CDN links. IPC namespace: `fonts` (`listSystem`, `importFile`, `copySystemFont`, `deleteFont`, `listProject`, `downloadGoogleFont`). Static catalog at `src/renderer/data/google-fonts-catalog.json`. See section 13a of GUIDELINES.md for full details.
 - **Theme gallery & theme packs**: Browsable gallery of pre-built themes with categories, tags, and dark variants. `ThemePack` definitions in `src/renderer/themes/themePacks.ts`, gallery registry in `themeGalleryRegistry.ts`, live mini preview via `ThemeMiniPreview.tsx`. Themes include `ComponentTokens` for consistent button/card/heading/form styling. Applied through `ThemeEditor`.
@@ -55,7 +55,9 @@ src/
 
 ## MCP integration
 
-Read `docs/mcp.md` and `src/shared/editor/tools.ts` for the client contract. `src/renderer/editor/` builds changes from native widgets against a session revision. Keep read-only as the initial mode. Require local review before changing a document or opening file pickers. Keep copied tokens out of logs, traces, and project data. Preserve manual workflows without an MCP client. Cover changes in `src/main/mcp/server.test.ts`, `src/renderer/editor/session.test.ts`, and `tests/electron/mcp-server.spec.ts`.
+`create_widget_type`, `update_widget_type` and `delete_widget_type` manage declarative definitions in `projectSettings.widgetTypes`. Keep discovery, inspector defaults, markup and project validation in sync. UI theme tools manage paired light/dark palettes in App Settings. Show both palettes for review, and keep website theme tools and page undo independent of app settings.
+
+Read `docs/mcp.md` and `src/shared/editor/tools.ts` for the client contract. `src/renderer/editor/` builds changes from native widgets against a session revision. Keep Read only as the default. Review edits requires approval for changes. YOLO mode applies the same validated operations immediately for one session, including app-wide theme changes. Retain user control over file selection and export. Keep copied tokens out of logs, traces, and project data. Preserve manual workflows without an MCP client. Cover changes in `src/main/mcp/server.test.ts`, `src/renderer/editor/session.test.ts`, and `tests/electron/mcp-server.spec.ts`.
 
 ## Hard Constraints
 
@@ -68,7 +70,7 @@ Read `docs/mcp.md` and `src/shared/editor/tools.ts` for the client contract. `sr
 
 ## Widget customization
 
-All 63 widget types share a searchable Content/Design/Advanced inspector with lazy collapsible sections. `registry/inspectorSchema.ts` owns control metadata; `registry/widgetDesigns.ts` maps every type to a preset profile. New design controls use existing block styles; resets preserve content and classes. Verify each registered type in inspector and preview/export tests across all three frameworks. See `docs/widget-enhancement-goal.md` for scope and coverage.
+Built-in and project widget types share a searchable Content/Design/Advanced inspector with lazy collapsible sections. `registry/inspectorSchema.ts` owns control metadata. `registry/widgetDesigns.ts` maps built-in types to preset profiles and uses the surface profile for project widgets. New design controls use existing block styles. Resets preserve content and classes. Verify each registered type in inspector and preview/export tests across all three frameworks. See `docs/widget-enhancement-goal.md` for scope and coverage.
 
 
 ## Application appearance and code editing

@@ -78,8 +78,8 @@ describe("local editor server", () => {
   it("does not register any write tools in read-only mode", async () => {
     const { client, run } = await setup();
     const list = await client.listTools();
-    expect(list.tools).toHaveLength(14);
-    expect(list.tools.map(t => t.name)).toEqual(expect.arrayContaining(["get_project", "list_components", "test_page"]));
+    expect(list.tools).toHaveLength(16);
+    expect(list.tools.map(t => t.name)).toEqual(expect.arrayContaining(["get_project", "list_components", "test_page", "get_ui_theme", "list_ui_themes"]));
     expect(list.tools.map(t => t.name)).not.toContain("create_component");
     expect(list.tools.every(t => t.annotations?.readOnlyHint)).toBe(true);
     const result = await client.callTool({ name: "remove_block", arguments: { revision: "1", id: "x" } })
@@ -87,10 +87,24 @@ describe("local editor server", () => {
     expect(result.isError).toBe(true);
     expect(run).not.toHaveBeenCalled();
   });
+  it("advertises automatic edits only in YOLO mode and keeps the same scoped tools and schemas", async () => {
+    const { client: reviewed } = await setup("review");
+    const { client, run } = await setup("yolo");
+    expect(reviewed.getInstructions()).toContain("requires local approval");
+    expect(client.getInstructions()).toContain("YOLO mode applies edits immediately");
+    expect((await client.listTools()).tools).toEqual((await reviewed.listTools()).tools);
+    for (const args of [{ type: "heading" }, { revision: "r", type: "heading", mode: "yolo" }]) {
+      expect((await client.callTool({ name: "add_block", arguments: args })).isError).toBe(true);
+    }
+    expect(run).not.toHaveBeenCalled();
+    const args = { type: "heading", revision: "r" };
+    await client.callTool({ name: "add_block", arguments: args });
+    expect(run).toHaveBeenCalledWith({ name: "add_block", args });
+  });
   it("accepts scoped page actions and blocks arbitrary scripts or URLs at the tool boundary", async () => {
     const { client, run } = await setup("review");
     const names = (await client.listTools()).tools.map(t => t.name);
-    expect(names).toHaveLength(30);
+    expect(names).toHaveLength(40);
     expect(names).toEqual(expect.arrayContaining(["create_component", "insert_component", "detach_component"]));
     const step = { action: "click", selector: "button" };
     for (const args of [
@@ -111,6 +125,31 @@ describe("local editor server", () => {
     const patch = { pageId: "account", revision: "revision", id: "heading", props: { text: "Login" } };
     await client.callTool({ name: "update_block", arguments: patch });
     expect(run).toHaveBeenCalledWith({ name: "update_block", args: patch });
+  });
+  it("validates definitions and paired application palettes before forwarding a proposal", async () => {
+    const { client, run } = await setup("review");
+    const invoke = (name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: { revision: "r", ...args } });
+    const widget = {
+      type: "custom-notice", label: "Notice", props: { title: { type: "text", label: "Title", default: "Hello" } },
+      parts: [{ tag: "strong", textProp: "title" }],
+    };
+    for (const invalid of [
+      { type: "heading" }, { script: "alert(1)" }, { styles: { background: "url(https://example.org)" } },
+      { parts: [{ tag: "script" }] }, { parts: [{ tag: "a", hrefProp: "title" }] },
+      { parts: [{ tag: "span", textProp: "missing" }] }, { parts: [{ tag: "div", parent: 0 }] },
+      { props: { onclick: widget.props.title } }, { props: { token: widget.props.title } },
+      { props: { title: { ...widget.props.title, default: "<script>" } } },
+    ]) expect((await invoke("create_widget_type", { widget: { ...widget, ...invalid } })).isError).toBe(true);
+    for (const invalid of [
+      { light: { accent: "url(x)" } }, { dark: { bgPrimary: "#123" } }, { light: { other: "#ff0000" } },
+      { theme: "dark" }, { codePreferences: {} },
+    ]) expect((await invoke("create_ui_theme", { name: "Ocean", ...invalid })).isError).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    expect((await invoke("create_widget_type", { widget })).isError).toBeFalsy();
+    expect(run).toHaveBeenCalledWith({ name: "create_widget_type", args: { revision: "r", widget } });
+    const colors = { name: "Ocean", light: { accent: "#3333ff" }, dark: { textPrimary: "#ffffee" } };
+    expect((await invoke("create_ui_theme", colors)).isError).toBeFalsy();
+    expect(run).toHaveBeenCalledWith({ name: "create_ui_theme", args: { revision: "r", ...colors } });
   });
   it("validates strict input before calling the editor and accepts references in batches", async () => {
     const { client, run } = await setup("review");

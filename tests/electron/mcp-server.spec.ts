@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { z } from "zod";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { once } from "node:events";
 import os from "node:os";
@@ -193,6 +193,204 @@ test("share only the open project, review native changes and revoke access", asy
     await settings.getByRole("button", { name: "Stop sharing" }).click();
     await settings.getByRole("button", { name: "Done" }).click();
     await closeProjectThroughUi(harness);
+    expect(harness.pageErrors).toEqual([]);
+  } finally {
+    for (const client of clients) await client.close();
+    await stopPortableEditor(harness);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("YOLO applies validated edits without a review and resets to read only after sharing stops", async ({}, info) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "amagon-yolo-"));
+  const site = path.join(root, "automatic.amg");
+  const harness = await launchPortableEditor(root);
+  const { page, clients, settings, start, url } = await fixture(harness);
+  try {
+    await createProjectThroughUi({ harness, filePath: site, name: "Design Studio" });
+    await page.getByTitle("Global Settings", { exact: true }).click();
+    await settings.getByRole("button", { name: "MCP Server" }).click();
+    await expect(settings.getByRole("radio", { name: /Read only/ })).toBeChecked();
+    await settings.getByRole("radio", { name: /YOLO mode/ }).check();
+    await expect(settings.getByRole("button", { name: "Start sharing in YOLO mode" })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("yolo-settings.png"), scale: "css", animations: "disabled" });
+    const { client, token } = await start();
+    expect(client.getInstructions()).toContain("YOLO mode");
+    await expect(settings.getByText(/apply immediately without review/)).toBeVisible();
+    await settings.getByRole("button", { name: "Done" }).click();
+    const indicator = page.locator(".mcp-indicator");
+    await expect(indicator).toContainText("YOLO mode");
+    const read = reader(client);
+    const project = await read("get_project");
+    expect(project.mode).toBe("yolo");
+    const edit = await read("edit_blocks", { revision: project.revision, changes: [
+      { op: "add", type: "container", ref: "box" },
+      { op: "add", type: "heading", parentId: "$box", props: { text: "Studio news" } },
+    ] });
+    expect(edit).toMatchObject({ status: "applied", added: [expect.any(String), expect.any(String)] });
+    expect(edit.revision).not.toBe(project.revision);
+    expect(await read("get_change_status", { proposalId: edit.proposalId })).toMatchObject({ status: "applied", revision: edit.revision });
+    await expect(page.locator(".canvas-iframe").contentFrame().getByText("Studio news")).toBeVisible();
+    await expect(page.locator(".mcp-prompt, .mcp-review")).toHaveCount(0);
+    expect((await client.callTool({ name: "undo", arguments: { revision: project.revision } })).isError).toBe(true);
+    expect((await client.callTool({ name: "add_block", arguments: { type: "raw-html", revision: edit.revision } })).isError).toBe(true);
+    const undo = await read("undo", { revision: edit.revision });
+    expect((await read("get_page_html")).html).not.toContain("Studio news");
+    const redo = await read("redo", { revision: undo.revision });
+    expect((await read("get_page_html")).html).toContain("Studio news");
+    const css = await read("update_css", { revision: redo.revision, css: "h2 { color: navy }" });
+    expect(css.status).toBe("applied");
+    const definition = await read("create_widget_type", { revision: css.revision, widget: {
+      type: "custom-hours", label: "Opening hours",
+      props: { hours: { type: "text", label: "Hours", default: "Weekdays" } },
+      parts: [{ tag: "strong", textProp: "hours" }],
+    } });
+    expect(definition).toMatchObject({ status: "applied", widgetType: "custom-hours" });
+    const instance = await read("add_block", { revision: definition.revision, type: definition.widgetType });
+    expect((await read("get_page_html")).html).toContain("Weekdays");
+    const palette = await read("create_ui_theme", { revision: instance.revision, name: "Studio", activate: true });
+    expect(palette).toMatchObject({ status: "applied", themeId: expect.any(String) });
+    expect((await read("get_ui_theme")).activeThemeId).toBe(palette.themeId);
+    const picture = path.join(root, "poster.png");
+    await writeFile(picture, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64"));
+    await queueNativeDialogs(harness.app, { opens: [[picture]] });
+    const picker = await read("import_asset", { revision: palette.revision, kind: "images" });
+    expect(picker.status).toBe("applying");
+    await expect.poll(async () => (await read("get_change_status", { proposalId: picker.proposalId })).status).toBe("applied");
+    expect((await read("list_assets")).items).toContain("assets/poster.png");
+    await expect(page.locator(".mcp-prompt, .mcp-review")).toHaveCount(0);
+    await indicator.click();
+    await settings.getByRole("button", { name: "Stop sharing" }).click();
+    await expect(indicator).toHaveCount(0);
+    await expect(settings.getByRole("radio", { name: /Read only/ })).toBeChecked();
+    const restarted = await start();
+    expect((await fetch(url, { headers: { Authorization: token } })).status).toBe(401);
+    expect((await reader(restarted.client)("get_project")).mode).toBe("read");
+    expect((await restarted.client.listTools()).tools.every(tool => tool.annotations?.readOnlyHint)).toBe(true);
+    await settings.getByRole("button", { name: "Stop sharing" }).click();
+    // Stopping without leaving Settings must also clear the automatic access choice.
+    await settings.getByRole("radio", { name: /YOLO mode/ }).check();
+    await start();
+    await settings.getByRole("button", { name: "Stop sharing" }).click();
+    await expect(settings.getByRole("radio", { name: /Read only/ })).toBeChecked();
+    await settings.getByRole("button", { name: "Done" }).click();
+    await closeProjectThroughUi(harness);
+    expect(harness.pageErrors).toEqual([]);
+  } finally {
+    for (const client of clients) await client.close();
+    await stopPortableEditor(harness);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("review project widget types and app-wide palettes independently through MCP", async ({}, testInfo) => {
+  test.setTimeout(240000);
+  const root = await mkdtemp(path.join(os.tmpdir(), "amagon-mcp-design-"));
+  const site = path.join(root, "studio.amg");
+  const harness = await launchPortableEditor(root);
+  const { page, clients, settings, start } = await fixture(harness);
+  try {
+    await createProjectThroughUi({ harness, filePath: site, name: "Design tools" });
+    await page.getByTitle("Global Settings", { exact: true }).click();
+    await settings.getByRole("button", { name: "MCP Server" }).click();
+    await settings.getByRole("radio", { name: /Review edits/ }).check();
+    const { client } = await start();
+    await settings.getByRole("button", { name: "Done", exact: true }).click();
+    const read = reader(client);
+    const apply = async (name: string, args: Record<string, unknown>) => {
+      const { revision } = await read("get_project");
+      const { proposalId } = await read(name, { revision, ...args });
+      await page.getByRole("button", { name: "Review changes" }).click();
+      await expect(page.locator(".mcp-review .monaco-diff-editor")).toBeVisible();
+      if (name === "create_ui_theme") {
+        await expect(page.locator(".mcp-theme-preview")).toHaveCount(2);
+        await expect(page.locator(".mcp-summary")).toContainText("across all projects");
+        await page.screenshot({ path: testInfo.outputPath("review-ui-theme.png"), scale: "css" });
+      }
+      if (name === "create_widget_type") {
+        const preview = page.frameLocator(".mcp-widget-preview iframe");
+        await expect(preview.locator(".featured-story h2")).toHaveText("Night market");
+        await expect(page.locator('.widget-item[aria-label="Spotlight"]')).toHaveCount(0);
+        await page.screenshot({ path: testInfo.outputPath("review-widget.png"), scale: "css" });
+      }
+      await page.locator(".mcp-review .settings-btn-primary").click();
+      await expect.poll(async () => (await read("get_change_status", { proposalId })).status).toBe("applied");
+      return read("get_change_status", { proposalId });
+    };
+    const siteTheme = (await read("get_theme")).theme;
+    const oldMode = (await read("list_ui_themes")).mode;
+    const theme = await apply("create_ui_theme", {
+      name: "Orchid", baseThemeId: "classic", activate: true,
+      light: { accent: "#7330aa" }, dark: { accent: "#dbadef", bgPrimary: "#20142d" },
+    });
+    const mode = oldMode === "dark" ? "light" : "dark";
+    await apply("set_ui_mode", { mode });
+    await expect(page.locator("body")).toHaveCSS("color-scheme", mode);
+    await apply("update_ui_theme", { themeId: theme.themeId, dark: { syntaxTag: "#ee9cf7" } });
+    await apply("apply_ui_theme", { themeId: theme.themeId, mode: oldMode });
+    expect(await read("get_ui_theme")).toMatchObject({
+      activeThemeId: theme.themeId, mode: oldMode, theme: { name: "Orchid", dark: { syntaxTag: "#ee9cf7" } },
+    });
+    expect(await page.evaluate(() => window.api.app.getSettings())).toMatchObject({
+      success: true, settings: { appColorTheme: theme.themeId, theme: oldMode,
+        customAppThemes: [expect.objectContaining({ name: "Orchid", dark: expect.objectContaining({ syntaxTag: "#ee9cf7" }) })] },
+    });
+    expect((await read("get_theme")).theme).toEqual(siteTheme);
+    expect((await read("get_project")).dirty).toBe(false);
+
+    const widget = {
+      type: "custom-spotlight", label: "Spotlight", classes: ["featured-story"],
+      styles: { padding: "24px", borderRadius: "16px", backgroundColor: "var(--theme-surface)", border: "1px solid var(--theme-border)" },
+      props: {
+        headline: { type: "text", label: "Story headline", default: "Night market" },
+        detail: { type: "textarea", label: "Description", default: "Local makers, live music and late bites at the riverfront." },
+        accent: { type: "color", label: "Accent", default: "#7330aa" },
+      },
+      parts: [
+        { tag: "small", text: "CITY GUIDE", colorProp: "accent", styles: { letterSpacing: "0.15em", fontWeight: "700" } },
+        { tag: "h2", textProp: "headline", styles: { marginTop: "8px" } },
+        { tag: "p", textProp: "detail", styles: { marginBottom: "0" } },
+      ],
+    };
+    await apply("create_widget_type", { widget });
+    await page.locator('[data-tutorial="sidebar-tab-widgets"]').click();
+    await page.getByPlaceholder("Search widgets...").fill("Spotlight");
+    await expect(page.locator('.widget-item[aria-label="Spotlight"]')).toBeVisible();
+    expect((await read("get_block_schema", { type: widget.type })).widget).toEqual(widget);
+    const placed = await apply("add_block", { type: widget.type, props: { headline: "Latest story" }, index: 0 });
+    const [id] = z.array(z.string()).parse(placed.added);
+    await read("select_block", { revision: placed.revision, id });
+    const inspector = page.locator(".inspector");
+    await inspector.getByRole("textbox", { name: "Story headline", exact: true }).fill("From the inspector");
+    const canvas = page.frameLocator(".canvas-iframe");
+    await expect(canvas.locator(".featured-story h2")).toHaveText("From the inspector");
+    await apply("update_widget_type", { widget: { ...widget, parts: widget.parts.map(p => p.tag === "h2" ? { ...p, tag: "h3" } : p) } });
+    await expect(canvas.locator(".featured-story h3")).toHaveText("From the inspector");
+    await page.screenshot({ path: testInfo.outputPath("custom-widget.png") });
+    expect(await read("test_page", { viewport: "mobile", steps: [
+      { action: "assert_text", selector: ".featured-story h3", text: "From the inspector" },
+    ] })).toMatchObject({ passed: true });
+    expect((await client.callTool({ name: "delete_widget_type", arguments: { type: widget.type, revision: (await read("get_project")).revision } })).isError).toBe(true);
+    await page.getByRole("button", { name: "Save project", exact: true }).click();
+    await expect.poll(async () => (await inspectAmgArchive(site, "widget.json")).projectText).toContain("From the inspector");
+    const saved = (await inspectAmgArchive(site, "widget.json")).projectText;
+    expect(saved).toContain("custom-spotlight");
+    expect(saved).not.toMatch(/Orchid|#dbadef|customAppThemes/);
+    await closeProjectThroughUi(harness);
+    await openProjectThroughUi({ harness, filePath: site });
+    await expect(canvas.locator(".featured-story h3")).toHaveText("From the inspector");
+    await page.getByRole("button", { name: "Export project", exact: true }).click();
+    await queueNativeDialogs(harness.app, { opens: [[root]] });
+    await page.locator(".export-modal").getByRole("button", { name: "Export", exact: true }).click();
+    await expect(page.getByText("Export complete", { exact: true })).toBeVisible();
+    const html = await readFile(path.join(root, "Design tools", "index.html"), "utf8");
+    expect(html).toContain("From the inspector");
+    expect(html).toContain("CITY GUIDE");
+    expect(html).not.toMatch(/data-widget-props|data-widget-part|custom-spotlight|customAppThemes|#dbadef/);
+    await page.locator(".export-modal").getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByTitle("Global Settings", { exact: true }).click();
+    await settings.getByRole("button", { name: "Appearance" }).click();
+    await expect(settings.getByRole("button", { name: "Orchid", exact: true })).toBeVisible();
     expect(harness.pageErrors).toEqual([]);
   } finally {
     for (const client of clients) await client.close();

@@ -13,7 +13,9 @@ import { projectCommands } from "../project/projectCommands";
 import { hasInvalidHtmlDraft } from "../utils/codeEditingSession";
 import { projectFontUrl } from "../utils/projectFontUrl";
 import { pageToHtml } from "../utils/blockToHtml";
+import { visibleWidgetParts } from "../utils/projectWidget";
 import { acceptsChildren, canEditType } from "./blockChanges";
+import { readUiTheme } from "./uiThemes";
 import { componentList, sameComponentContents } from "./sharedComponents";
 import { findBlockById, isFormBlock } from "./blockTree";
 
@@ -69,6 +71,11 @@ function validate(pages: Page[], customCss: string, paths: readonly string[]) {
         }
         if (b.type === "heading" && Number(b.props.level) === 1) headings++;
         if (b.type === "image" && !b.props.decorative && !String(b.props.alt ?? "").trim()) report("Image needs alternative text");
+        const widget = componentRegistry.get(b.type)?.widget;
+        if (widget) for (const { part, alt } of visibleWidgetParts(widget, b.props)) {
+          if (part.tag === "h1") headings++;
+          if (part.altProp && !alt.trim()) report("Image needs alternative text in " + part.altProp);
+        }
         if (b.type === "button" && !String(b.props.text ?? "").trim()) report("Button needs a visible label");
         visit(b.children, inForm || isFormBlock(b), inComponent || !!b.sharedComponent);
       }
@@ -118,15 +125,18 @@ export function readProject(request: EditorRequest, revision: string, paths: rea
       return result({ pageId, block: id ? editor.getBlockById(id) : null, path: id ? editor.getBlockPath(id) : [] });
     }
     case "list_block_types":
-      return result({ types: componentRegistry.getAll().map(({ type, category, label }) => ({
-        type, category, label, editable: canEditType(type), acceptsChildren: acceptsChildren(type),
+      return result({ types: componentRegistry.getAll().map(({ type, category, label, widget }) => ({
+        type, category, label, custom: !!widget, editable: canEditType(type), acceptsChildren: acceptsChildren(type),
       })) });
     case "get_block_schema": {
       const def = componentRegistry.get(request.args.type);
       if (!def) throw new Error("Unknown widget. Use list_block_types.");
       return result({ type: def.type, editable: canEditType(def.type), acceptsChildren: acceptsChildren(def.type),
-        props: def.propsSchema, defaultProps: buildDefaultBlockProps(def), classes: def.defaultClasses, styles: def.defaultStyles });
+        props: def.propsSchema, defaultProps: buildDefaultBlockProps(def), classes: def.defaultClasses, styles: def.defaultStyles,
+        widget: def.widget });
     }
+    case "list_ui_themes": case "get_ui_theme":
+      return result(readUiTheme(request));
     case "get_theme":
       return result({
         theme: settings.theme, variants: settings.themes, customCss: editor.customCss,

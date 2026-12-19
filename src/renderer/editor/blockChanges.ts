@@ -1,5 +1,6 @@
 import type { BlockChange } from "../../shared/editor/tools";
-import { isSensitiveProjectKey } from "../../shared/projects/projectSensitiveKey";
+import { checkCss, checkKey, checkText } from "../../shared/editor/validation";
+import { validWidgetUrl } from "../../shared/editor/widgetTypes";
 import { buildRuntimeAssetUrl, decodeDurableAssetReference, isRelativePathTraversalReference } from "../../shared/projects/assetReference";
 import { componentRegistry, type PropSchema } from "../registry/ComponentRegistry";
 import type { Block } from "../store/types";
@@ -14,22 +15,7 @@ const containers = new Set(["container", "section", "row", "column", "form", "ca
 const restricted = new Set(["raw-html", "iframe", "map-embed"]);
 export const canEditType = (type: string) => !restricted.has(type);
 export const acceptsChildren = (type: string) =>
-  containers.has(type) || !!componentRegistry.get(type)?.defaultChildren?.length;
-
-export function checkText(value: string) {
-  if (/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value) ||
-      /\b(?:javascript|vbscript|file|data|app-media|app-framework|blob):/i.test(value.replace(/[\t\r\n]/g, "")) ||
-      /(?:^|\s)(?:[a-z]:[\\/]|\\\\|\.\.[\\/])|https?:\/\/[^/@\s]+@/i.test(value)) {
-    throw new Error("Use plain text and project asset references. Markup, executable URLs and local paths are not supported.");
-  }
-}
-
-export function checkCss(css: string) {
-  const clean = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  checkText(clean.replace(/>/g, ""));
-  if (css.includes("<") || /@import|(?:url|image-set|expression)\s*\(|\\|\/\*/i.test(clean))
-    throw new Error("Use self-contained CSS without imports, URLs or escapes.");
-}
+  containers.has(type) || !!componentRegistry.get(type)?.widget || !!componentRegistry.get(type)?.defaultChildren?.length;
 
 function validProp(type: string, key: string, field: PropSchema, value: unknown) {
   const strings = (items: unknown) => Array.isArray(items) && items.every(item => typeof item === "string");
@@ -49,18 +35,17 @@ function validProp(type: string, key: string, field: PropSchema, value: unknown)
   }
 }
 
-export function checkKey(key: string) {
-  if (["__proto__", "prototype", "constructor", "events", "blocks", "children"].includes(key) ||
-      isSensitiveProjectKey(key) || /^on[a-z]+$/i.test(key)) throw new Error("Unsupported property name.");
-}
-
-function propValue(value: unknown, sessionId: string, assets: ReadonlySet<string>, key: string, depth = 0): unknown {
+function propValue(value: unknown, sessionId: string, assets: ReadonlySet<string>, key: string, depth = 0, widgetField?: PropSchema): unknown {
   if (depth > 6) throw new Error("Property nesting is too deep.");
   if (typeof value === "string") {
     checkText(value);
     if (/["']\s*[\w:-]+\s*=|(?:^|\s)on\w+\s*=|&#(?:x[\da-f]+|\d+)|&(?:colon|tab|newline);/i.test(value))
       throw new Error("Use plain text without HTML attributes or character references.");
-    if (/(?:src|href|url|image|poster|action|video)$/i.test(key) && (
+    if (widgetField) {
+      if (widgetField.type === "color" && !/^#[0-9a-f]{6}$/i.test(value)) throw new Error("Use a six-digit hex color.");
+      if (widgetField.type !== "url" && widgetField.type !== "image") return value;
+      if (!validWidgetUrl(value, widgetField.type === "image")) throw new Error("Use a project reference or a valid URL.");
+    } else if (/(?:src|href|url|image|poster|action|video)$/i.test(key) && (
       /^(?:[\\/]|(?!https?:|mailto:|tel:)[a-z][\w+.-]*:)/i.test(value.trim()) ||
       /[\\\r\n\t"'()]/.test(value) || isRelativePathTraversalReference(value)
     )) throw new Error("Use a project reference, relative link or web URL without credentials.");
@@ -94,7 +79,7 @@ function patchFor(block: Block, change: Extract<BlockChange, { op: "add" | "upda
     const field = def.propsSchema[key];
     if (!Object.prototype.hasOwnProperty.call(def.propsSchema, key) || !validProp(block.type, key, field, value))
       throw new Error(`Invalid ${block.type} property "${key}". Check get_block_schema.`);
-    props[key] = propValue(value, sessionId, assets, key);
+    props[key] = propValue(value, sessionId, assets, key, 0, def.widget?.props[key]);
   }
   for (const [key, value] of Object.entries(change.styles ?? {})) {
     checkKey(key);

@@ -1,9 +1,16 @@
 import { useState } from "react";
-import { Compass, Copy, LockKeyhole, Play, Square } from "lucide-react";
+import { Compass, Copy, LockKeyhole, Play, Square, Zap } from "lucide-react";
+import { accessLabels, accessModes } from "../../../shared/editor/access";
 import type { AccessMode, CopyKind } from "../../../shared/editor/tools";
 import { useProjectCommandState } from "../../project/projectCommands";
 import { useProjectStore } from "../../store/projectStore";
 import { useSharing } from "./McpConnection";
+
+const descriptions: Record<AccessMode, string> = {
+  read: "Inspect pages, capture previews and test controls offline.",
+  review: "You approve or reject each change before it takes effect.",
+  yolo: "Clients can edit or delete content and save app-wide UI themes without asking. Use only with a client you trust.",
+};
 
 export default function McpSettings({ onStartTour }: { onStartTour: () => void }) {
   const { session } = useProjectCommandState();
@@ -56,15 +63,16 @@ export default function McpSettings({ onStartTour }: { onStartTour: () => void }
         <span className={status.running ? "mcp-live" : ""}>{status.running ? "Sharing" : "Off"}</span>
       </div>
       <p className="settings-subcopy">
-        Trusted clients can read unsaved pages, code, theme, asset names and previews. A client may send this content to its model provider.
+        Trusted clients can read unsaved pages, code, widgets, website and app color themes, asset names and previews. A client may send this content to its model provider.
         Publishing and saved credentials stay private.
       </p>
       {status.running ? (
         <>
           <div className="settings-row">
             <div>
-              <h3>{status.mode === "read" ? "Read only" : "Review edits"}</h3>
+              <h3>{accessLabels[status.mode]}</h3>
               <code>{status.url}</code>
+              {status.mode === "yolo" && <small className="mcp-warning">Changes apply immediately without review.</small>}
             </div>
             <button type="button" className="settings-btn-danger" disabled={busy} onClick={() => run(() => api.stop())}>
               <Square size={13} aria-hidden />Stop sharing
@@ -83,18 +91,21 @@ export default function McpSettings({ onStartTour }: { onStartTour: () => void }
       ) : (
         <form onSubmit={event => {
           event.preventDefault();
-          void run(() => api.start({ sessionId: session.sessionId, port: Number(port), mode }));
+          void run(async () => {
+            await api.start({ sessionId: session.sessionId, port: Number(port), mode });
+            if (mode === "yolo") setMode("read");
+          });
         }}>
           <fieldset disabled={busy}>
             <legend>Client access</legend>
-            <label>
-              <input type="radio" name="access" checked={mode === "read"} onChange={() => setMode("read")} />
-              <span>Read only<small>Inspect pages, capture previews and test controls offline.</small></span>
-            </label>
-            <label>
-              <input type="radio" name="access" checked={mode === "review"} onChange={() => setMode("review")} />
-              <span>Review edits<small>Clients can also propose edits across pages and link shared components. You review each change.</small></span>
-            </label>
+            {accessModes.map(value => (
+              <label key={value}>
+                <input type="radio" name="access" value={value} checked={mode === value} onChange={() => setMode(value)} />
+                <span>{accessLabels[value]}{value === "yolo" && <Zap size={14} className="mcp-warning" aria-hidden />}
+                  <small>{descriptions[value]}</small>
+                </span>
+              </label>
+            ))}
           </fieldset>
           <div className="mcp-actions">
             <label className="mcp-port">Local port
@@ -102,7 +113,7 @@ export default function McpSettings({ onStartTour }: { onStartTour: () => void }
                 onChange={e => setPort(e.target.value)} disabled={busy} />
             </label>
             <button className="settings-btn-primary" disabled={busy} type="submit">
-              <Play size={14} aria-hidden />Start sharing
+              <Play size={14} aria-hidden />{mode === "yolo" ? "Start sharing in YOLO mode" : "Start sharing"}
             </button>
           </div>
         </form>

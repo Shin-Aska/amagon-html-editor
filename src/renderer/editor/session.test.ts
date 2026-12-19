@@ -10,6 +10,12 @@ import { createEditorSession, type Review } from "./session";
 import { proposeBlocks } from "./blockChanges";
 import { portableText } from "./readProject";
 import { setInvalidHtmlDraft } from "../utils/codeEditingSession";
+import { useAppSettingsStore } from "../store/appSettingsStore";
+import { BUILTIN_APP_THEMES } from "../themes/appThemes";
+import { blockToHtml } from "../utils/blockToHtml";
+import { htmlToBlocks } from "../utils/htmlToBlocks";
+import { widgetTypeSchema } from "../../shared/editor/widgetTypes";
+import { LegacyProjectDocumentSchema } from "../../shared/projects/projectDocumentSchema";
 
 const commandState = vi.hoisted(() => ({
   session: { sessionId: "a".repeat(32), kind: "amg" }, busy: null as string | null,
@@ -134,6 +140,12 @@ describe("live editor connection", () => {
   it("rejects the wrong project, busy state and writes when read-only", async () => {
     connection.dispose();
     connection = createEditorSession({ ...context, mode: "read" });
+    const { revision: base } = await read({ name: "list_ui_themes", args: {} });
+    expect(await read({ name: "get_ui_theme", args: { themeId: "classic" } })).toMatchObject({
+      builtin: true, theme: BUILTIN_APP_THEMES[0], revision: base,
+    });
+    expect(await connection.run({ name: "set_ui_mode", args: { revision: String(base), mode: "light" } })).toHaveProperty("error");
+    expect(await connection.run({ name: "delete_widget_type", args: { revision: String(base), type: "custom-offer" } })).toHaveProperty("error");
     expect(await connection.run({ name: "export_project", args: { revision: await revision() } })).toHaveProperty("error");
     commandState.busy = "save";
     await expect(revision()).rejects.toThrow(/busy/);
@@ -331,6 +343,354 @@ describe("live editor connection", () => {
       expect(() => proposeBlocks(tree, [{ op: "add", type: "button" }, operation], sessionId, new Set())).toThrow();
       expect(JSON.stringify(tree)).toBe(before);
     }
+  });
+});
+
+describe("YOLO mode", () => {
+  beforeEach(() => {
+    connection.dispose();
+    connection = createEditorSession({ ...context, mode: "yolo" });
+  });
+
+  it("returns the applied result immediately and preserves status, undo and redo", async () => {
+    const projectInfo = await read({ name: "get_project", args: {} });
+    expect(projectInfo.mode).toBe("yolo");
+    const base = String(projectInfo.revision);
+    const batch = await read({ name: "edit_blocks", args: { revision: base, changes: [
+      { op: "add", type: "container", ref: "box" },
+      { op: "add", type: "heading", parentId: "$box", props: { text: "Sunday" } },
+    ] } });
+    const [box] = editor().blocks;
+    expect(review).toBeNull();
+    expect(batch).toMatchObject({ status: "applied", revision: await revision(), added: [box.id, box.children[0].id], pageIds: ["p"] });
+    expect(batch.revision).not.toBe(base);
+    const status = await read({ name: "get_change_status", args: { proposalId: String(batch.proposalId) } });
+    expect(status).toMatchObject({ status: "applied", revision: batch.revision, added: batch.added });
+    await expect(read({ name: "undo", args: { revision: base } })).rejects.toThrow(/Stale revision/);
+    const undone = await read({ name: "undo", args: { revision: String(batch.revision) } });
+    expect(editor().blocks).toEqual([]);
+    await read({ name: "redo", args: { revision: String(undone.revision) } });
+    expect(editor().blocks).toEqual([box]);
+    const linked = await read({ name: "create_component", args: { id: box.id, name: "Title", revision: await revision() } });
+    expect(linked).toMatchObject({ status: "applied", componentId: expect.any(String) });
+    expect(review).toBeNull();
+  });
+
+  it("rejects invalid, busy, disconnected and conflicting writes without applying partial changes", async () => {
+    const base = await revision();
+    const insert: EditorRequest = { name: "add_block", args: { type: "heading", revision: base } };
+    await expect(read({ name: "edit_blocks", args: { revision: base, changes: [
+      { op: "add", type: "paragraph" }, { op: "add", type: "raw-html" },
+    ] } })).rejects.toThrow();
+    setInvalidHtmlDraft("p", true);
+    await expect(read(insert)).rejects.toThrow(/draft errors/);
+    setInvalidHtmlDraft("p", false);
+    commandState.busy = "save";
+    await expect(read(insert)).rejects.toThrow(/busy/);
+    commandState.busy = null;
+    expect(editor().blocks).toEqual([]);
+    const writes = await Promise.all([connection.run(insert), connection.run(insert)]);
+    expect(writes.filter(r => "error" in r)).toHaveLength(1);
+    expect(editor().blocks).toHaveLength(1);
+    const pending = connection.run({ name: "add_block", args: { type: "paragraph", revision: await revision() } });
+    connection.dispose();
+    expect(await pending).toHaveProperty("error");
+    expect(editor().blocks).toHaveLength(1);
+    expect(review).toBeNull();
+  });
+
+  it("opens native dialogs without a review and keeps a slow file picker pollable", async () => {
+    const base = await revision();
+    let finish!: () => void;
+    commands.importFonts.mockReturnValueOnce(new Promise(resolve => { finish = () => resolve({ ok: true, value: [] }); }));
+    const response = await read({ name: "import_asset", args: { kind: "fonts", revision: base } });
+    expect(response.status).toBe("applying");
+    expect(commands.importFonts).toHaveBeenCalledOnce();
+    const status = () => read({ name: "get_change_status", args: { proposalId: String(response.proposalId) } });
+    expect((await status()).status).toBe("applying");
+    await expect(read({ name: "export_project", args: { revision: base } })).rejects.toThrow(/in progress/);
+    finish();
+    await vi.waitFor(async () => expect((await status()).status).toBe("applied"));
+    expect(await read({ name: "export_project", args: { revision: base } })).toMatchObject({ status: "applied" });
+    expect(openExport).toHaveBeenCalledOnce();
+    expect(review).toBeNull();
+  });
+});
+
+async function approve(request: EditorRequest) {
+  const { proposalId } = await read(request);
+  await decide();
+  const outcome = await read({ name: "get_change_status", args: { proposalId: String(proposalId) } });
+  expect(outcome.status).toBe("applied");
+  return outcome;
+}
+
+describe("project widget types", () => {
+  const type = "custom-offer";
+  const widget = widgetTypeSchema.parse({
+    type, label: "Offer", classes: ["offer"], styles: { padding: "1rem" },
+    props: {
+      title: { type: "text", label: "Offer title", default: "A & B" },
+      price: { type: "number", label: "Price", min: 1, default: 29 },
+      badge: { type: "select", label: "Badge", default: "New", options: [{ label: "New", value: "New" }] },
+      showBadge: { type: "boolean", label: "Display badge", default: false },
+      tint: { type: "color", label: "Tint", default: "#023456" },
+      picture: { type: "image", label: "Product image", default: "" },
+      destination: { type: "url", label: "Link", default: "shop.html" },
+    },
+    parts: [
+      { tag: "article", styles: { backgroundColor: "var(--theme-surface)" } },
+      { parent: 0, tag: "h3", textProp: "title", colorProp: "tint" },
+      { parent: 0, tag: "span", textProp: "price" },
+      { parent: 0, tag: "small", textProp: "badge", visibleWhen: { prop: "showBadge", equals: true } },
+      { parent: 0, tag: "img", srcProp: "picture", altProp: "title" },
+      { parent: 0, tag: "a", hrefProp: "destination", text: "Shop" },
+    ],
+  });
+  const create = async () => approve({ name: "create_widget_type", args: { revision: await revision(), widget } });
+
+  it("prevents malformed project files from defining executable layouts or overriding built-ins", () => {
+    const snapshot = project().getProjectData();
+    for (const widgetTypes of [
+      [widget, widget], [{ ...widget, type: "heading" }],
+      [{ ...widget, parts: [{ tag: "script", text: "invalid" }] }],
+      [{ ...widget, parts: [{ tag: "img", srcProp: "title" }] }],
+      [{ ...widget, parts: [{ tag: "span", visibleWhen: { prop: "showBadge", equals: "yes" } }] }],
+      [{ ...widget, styles: { color: "red; display: none" } }],
+    ]) {
+      const projectSettings = { ...snapshot.projectSettings, widgetTypes };
+      expect(LegacyProjectDocumentSchema.safeParse({ ...snapshot, projectSettings }).success).toBe(false);
+    }
+  });
+
+  it("registers after review, instantiates defaults, and preserves types and children in HTML and project round trips", async () => {
+    const args = { revision: await revision(), widget };
+    await read({ name: "create_widget_type", args });
+    expect(componentRegistry.get(type)).toBeUndefined();
+    await decide(false);
+    expect(componentRegistry.get(type)).toBeUndefined();
+    expect(await create()).toMatchObject({ widgetType: type });
+    expect((await read({ name: "list_block_types", args: {} })).types).toContainEqual(
+      expect.objectContaining({ type, editable: true, custom: true, acceptsChildren: true }));
+    expect(await read({ name: "get_block_schema", args: { type } })).toMatchObject({ widget, defaultProps: { price: 29 } });
+    await approve({ name: "edit_blocks", args: { revision: await revision(), changes: [
+      { op: "add", type, ref: "card", props: { picture: "assets/a%20b.png" } },
+      { op: "add", type: "paragraph", props: { text: "Details" }, parentId: "$card" },
+      { op: "add", type, props: { showBadge: true, price: 45 } },
+    ] } });
+    const [first, second] = editor().blocks;
+    expect(first.id).not.toBe(second.id);
+    expect(first.props).toMatchObject({ price: 29, showBadge: false });
+    expect(second.props).toMatchObject({ price: 45, showBadge: true });
+    for (const framework of ["bootstrap-5", "tailwind", "vanilla"] as const) {
+      const html = blockToHtml(editor().blocks, { framework });
+      expect(html).toContain('style="color: #023456">A &amp; B</h3>');
+      expect(html).toContain('<a href="shop.html">Shop</a>');
+      expect(html).toContain("<span>45</span>");
+      expect(html.match(/<small>New/g)).toHaveLength(1);
+      expect(html).not.toMatch(/data-widget-|data-block-/);
+      const code = blockToHtml([first], { framework, includeEditorMetadata: true });
+      const parsed = htmlToBlocks(code.replace("A &amp; B</h3>", "Updated</h3>"));
+      expect(parsed.diagnostics).toEqual([]);
+      expect(parsed.blocks[0]).toMatchObject({ type, id: first.id, props: { ...first.props, title: "Updated" } });
+      expect(parsed.blocks[0].children.map(child => child.type)).toEqual(["paragraph"]);
+    }
+    expect((await read({ name: "get_page_html", args: {} })).html).toContain('src="assets/a%20b.png"');
+    const snapshot = structuredClone(project().getProjectData());
+    expect(LegacyProjectDocumentSchema.parse(snapshot).projectSettings.widgetTypes).toEqual([widget]);
+    project().closeProject();
+    expect(componentRegistry.get(type)).toBeUndefined();
+    project().setProject(snapshot);
+    expect(componentRegistry.get(type)?.widget).toEqual(widget);
+  });
+
+  it("validates headings and bound image descriptions only for rendered widget parts", async () => {
+    const banner = widgetTypeSchema.parse({ ...widget, parts: [
+      { tag: "section", visibleWhen: { prop: "showBadge", equals: true } },
+      { tag: "h1", parent: 0, text: "Offers" },
+      { tag: "img", parent: 0, srcProp: "picture", altProp: "title" },
+    ] });
+    await approve({ name: "create_widget_type", args: { revision: await revision(), widget: banner } });
+    await approve({ name: "add_block", args: { revision: await revision(), type,
+      props: { title: "", picture: "assets/a%20b.png" } } });
+    const findings = async () => (await read({ name: "validate_project", args: {} })).findings;
+    expect(await findings()).toEqual([{ page: "p", message: expect.stringContaining("Found 0 level-one headings") }]);
+    const id = editor().blocks[0].id;
+    await approve({ name: "update_block", args: { revision: await revision(), id, props: { showBadge: true } } });
+    expect(await findings()).toEqual([{ page: "p", block: id, message: "Image needs alternative text in title" }]);
+    await approve({ name: "update_block", args: { revision: await revision(), id, props: { title: "Two gift boxes" } } });
+    expect(await findings()).toEqual([]);
+  });
+
+  it("updates layouts with undo, rejects incompatible fields, and protects used and saved types", async () => {
+    await create();
+    await expect(create()).rejects.toThrow(/exists/);
+    await approve({ name: "add_block", args: { revision: await revision(), type } });
+    const instance = editor().blocks[0];
+    const remove = async () => approve({ name: "delete_widget_type", args: { revision: await revision(), type } });
+    await expect(remove()).rejects.toThrow(/in use/);
+    const replacement = { ...widget, parts: [...widget.parts, { tag: "strong" as const, text: "Sale" }] };
+    const patch = await approve({ name: "update_widget_type", args: { revision: await revision(), widget: replacement } });
+    expect(patch.pageIds).toEqual(["p"]);
+    expect(blockToHtml(editor().blocks)).toContain("<strong>Sale");
+    editor().undo();
+    expect(blockToHtml(editor().blocks)).not.toContain("<strong>Sale");
+    editor().redo();
+    expect(blockToHtml(editor().blocks)).toContain("<strong>Sale");
+    await expect(approve({ name: "update_widget_type", args: { revision: await revision(),
+      widget: { ...widget, props: {}, parts: [{ tag: "p", text: "New" }] } } })).rejects.toThrow(/existing property/);
+    for (const props of [{ price: -2 }, { badge: "Other" }, { tint: "red" }, { destination: "ftp://example.com" }]) {
+      expect(await connection.run({ name: "update_block", args: { revision: await revision(), id: instance.id, props } })).toHaveProperty("error");
+    }
+    await approve({ name: "remove_block", args: { revision: await revision(), id: instance.id } });
+    project().addUserBlock({ id: "saved", label: "Saved", content: instance });
+    await expect(remove()).rejects.toThrow(/in use/);
+    project().removeUserBlock("saved");
+    await remove();
+    expect(componentRegistry.get(type)).toBeUndefined();
+    editor().undo();
+    expect(componentRegistry.get(type)?.widget).toEqual(replacement);
+    editor().undo();
+    expect(editor().blocks[0].type).toBe(type);
+  });
+
+  it("restores the original library order when undoing a deletion", async () => {
+    await create();
+    const second = { ...widget, type: "custom-second", label: "Second offer" };
+    await approve({ name: "create_widget_type", args: { revision: await revision(), widget: second } });
+    await approve({ name: "delete_widget_type", args: { revision: await revision(), type } });
+    expect(project().settings.widgetTypes).toEqual([second]);
+    editor().undo();
+    expect(project().settings.widgetTypes).toEqual([widget, second]);
+    editor().redo();
+    expect(project().settings.widgetTypes).toEqual([second]);
+  });
+
+  it("checks inactive pages, tab documents, locks and edits made during review", async () => {
+    await create();
+    const updated = { ...widget, label: "Plans" };
+    const page = project().getCurrentPage()!;
+    const card = createBlock(type);
+    const tab = createBlock("tabs", { props: { tabs: [{ label: "Plans", blocks: [card] }] } });
+    const other = { ...page, id: "other", slug: "more", title: "More", blocks: [tab] };
+    useProjectStore.setState({ pages: [page, other] });
+    await expect(approve({ name: "delete_widget_type", args: { type, revision: await revision() } })).rejects.toThrow(/in use/);
+    const update = async () => read({ name: "update_widget_type", args: { revision: await revision(), widget: updated } });
+    setInvalidHtmlDraft(other.id, true);
+    try { await expect(update()).rejects.toThrow(/draft/); }
+    finally { setInvalidHtmlDraft(other.id, false); }
+    const pending = await update();
+    expect(pending.pageIds).toEqual([other.id]);
+    project().updatePage(other.id, { blocks: [{ ...tab, locked: true }] });
+    await decide();
+    expect(await read({ name: "get_change_status", args: { proposalId: String(pending.proposalId) } })).toMatchObject({ status: "stale" });
+    expect(componentRegistry.get(type)?.label).toBe("Offer");
+    await expect(update()).rejects.toThrow(/locked/);
+  });
+});
+
+describe("app-wide UI themes", () => {
+  const app = useAppSettingsStore.getState;
+  const saveSettings = vi.fn(async () => ({ success: true }));
+  beforeEach(() => {
+    useAppSettingsStore.setState({ theme: "light", appColorTheme: "classic", customAppThemes: [], loaded: true });
+    Object.assign(window.api, { app: { saveSettings } });
+  });
+  afterEach(() => useAppSettingsStore.setState(useAppSettingsStore.getInitialState(), true));
+  const colors = { light: { accent: "#36128a" }, dark: { bgPrimary: "#19112e", syntaxTag: "#de94ef" } };
+
+  it("waits for YOLO appearance changes to save and reports a failure instead of claiming success", async () => {
+    connection.dispose();
+    connection = createEditorSession({ ...context, mode: "yolo" });
+    const created = await read({ name: "create_ui_theme", args: { revision: await revision(), name: "Plum", ...colors, activate: true } });
+    expect(created).toMatchObject({ status: "applied", themeId: app().appColorTheme, revision: await revision() });
+    expect(saveSettings).toHaveBeenCalledOnce();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      saveSettings.mockResolvedValueOnce({ success: false });
+      await expect(read({ name: "set_ui_mode", args: { revision: String(created.revision), mode: "dark" } })).rejects.toThrow(/did not complete/);
+      expect(app().theme).toBe("light");
+      expect(review).toBeNull();
+    } finally { log.mockRestore(); }
+  });
+
+  it("inherits both palettes from a chosen base and flags low contrast without activating the new theme", async () => {
+    const base = BUILTIN_APP_THEMES.find(theme => theme.id !== "classic")!;
+    const light = { textPrimary: base.light.bgPrimary };
+    const pending = await read({ name: "create_ui_theme", args: {
+      revision: await revision(), name: "Base copy", baseThemeId: base.id, light,
+    } });
+    expect(review?.summary).toContainEqual(expect.stringMatching(/Low text contrast in light/));
+    await decide();
+    const { themeId } = await read({ name: "get_change_status", args: { proposalId: String(pending.proposalId) } });
+    expect(app().appColorTheme).toBe("classic");
+    expect(await read({ name: "get_ui_theme", args: { themeId: String(themeId) } })).toMatchObject({
+      builtin: false, theme: { name: "Base copy", light: { ...base.light, ...light }, dark: base.dark },
+    });
+    await expect(read({ name: "get_ui_theme", args: { themeId: "missing" } })).rejects.toThrow(/Unknown UI theme/);
+  });
+
+  it("reviews, saves, edits, switches and deletes paired palettes independently of project themes", async () => {
+    const site = project().settings;
+    const history = editor().history;
+    const list = await read({ name: "list_ui_themes", args: {} });
+    expect(list.themes).toHaveLength(BUILTIN_APP_THEMES.length);
+    expect(list).not.toHaveProperty("codePreferences");
+    const args = { revision: await revision(), name: "Plum", ...colors, activate: true };
+    await read({ name: "create_ui_theme", args });
+    expect(review?.uiTheme).toMatchObject(colors);
+    expect(saveSettings).not.toHaveBeenCalled();
+    await decide(false);
+    expect(app().customAppThemes).toHaveLength(0);
+    const created = await approve({ name: "create_ui_theme", args });
+    const themeId = String(created.themeId);
+    expect(created.revision).not.toBe(args.revision);
+    expect(await read({ name: "get_ui_theme", args: {} })).toMatchObject({
+      activeThemeId: themeId, mode: "light", builtin: false, theme: { id: themeId, ...colors },
+    });
+    expect(document.body.style.getPropertyValue("--color-accent")).toBe(colors.light.accent);
+    await approve({ name: "set_ui_mode", args: { revision: await revision(), mode: "dark" } });
+    expect(document.body.style.getPropertyValue("--color-bg-primary")).toBe(colors.dark.bgPrimary);
+    await approve({ name: "update_ui_theme", args: { revision: await revision(), themeId, name: "Aubergine", light: { border: "#583291" } } });
+    expect(app().customAppThemes[0]).toMatchObject({ id: themeId, name: "Aubergine", light: { ...colors.light, border: "#583291" }, dark: colors.dark });
+    await approve({ name: "apply_ui_theme", args: { revision: await revision(), themeId: "classic", mode: "light" } });
+    expect(app()).toMatchObject({ theme: "light", appColorTheme: "classic" });
+    await approve({ name: "apply_ui_theme", args: { revision: await revision(), themeId } });
+    await approve({ name: "delete_ui_theme", args: { revision: await revision(), themeId } });
+    expect(app()).toMatchObject({ appColorTheme: "classic", customAppThemes: [] });
+    expect(saveSettings).toHaveBeenCalledTimes(6);
+    expect(project().settings).toBe(site);
+    expect(editor().history).toBe(history);
+  });
+
+  it("can change app appearance without touching an invalid website draft", async () => {
+    setInvalidHtmlDraft("p", true);
+    try {
+      await approve({ name: "set_ui_mode", args: { revision: await revision(), mode: "dark" } });
+      expect(app().theme).toBe("dark");
+      expect(await read({ name: "get_project", args: {} })).toHaveProperty("hasInvalidDraft", true);
+      await expect(read({ name: "update_theme", args: { revision: await revision(), colors: { primary: "#ffffff" } } }))
+        .rejects.toThrow(/draft/);
+    } finally { setInvalidHtmlDraft("p", false); }
+  });
+
+  it("protects built-ins, rejects stale appearance edits and rolls back failed preference saves", async () => {
+    for (const name of ["update_ui_theme", "delete_ui_theme"] as const) {
+      expect(await connection.run({ name, args: { revision: await revision(), themeId: "classic" } })).toHaveProperty("error");
+    }
+    const pending = await read({ name: "create_ui_theme", args: { revision: await revision(), name: "Night" } });
+    useAppSettingsStore.setState({ theme: "dark" });
+    await decide();
+    expect(await read({ name: "get_change_status", args: { proposalId: String(pending.proposalId) } })).toMatchObject({ status: "stale" });
+    expect(saveSettings).not.toHaveBeenCalled();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      saveSettings.mockResolvedValueOnce({ success: false });
+      const failure = await read({ name: "create_ui_theme", args: { revision: await revision(), name: "Plum", ...colors, activate: true } });
+      await decide();
+      expect(await read({ name: "get_change_status", args: { proposalId: String(failure.proposalId) } })).toMatchObject({ status: "failed" });
+      expect(app()).toMatchObject({ appColorTheme: "classic", theme: "dark", customAppThemes: [] });
+    } finally { log.mockRestore(); }
   });
 });
 

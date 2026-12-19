@@ -6,7 +6,7 @@ Amagon is an offline visual HTML editor for desktop. It combines drag-and-drop p
 
 - Visual editing for non-linear page assembly.
 - Monaco code editing for direct HTML/CSS control.
-- Optional MCP access to the open project with local approval of proposed edits.
+- Optional MCP access to the open project with read-only, reviewed and automatic editing modes.
 - Static export and direct publishing for finished sites.
 
 The design should feel like a capable desktop creative tool, closer to an IDE or design
@@ -50,9 +50,9 @@ experience should frame theme changes as system-level decisions that cascade thr
 
 ### 5. Share the open project
 
-Users enable the local MCP server in App Settings and choose read-only access or review of
-proposed edits. The status bar identifies active sharing. Users inspect a summary and diff
-before applying changes to their work. Stop sharing revokes access immediately.
+Users enable the local MCP server in App Settings. Read only is the default. Review edits
+shows a summary and diff for approval. YOLO mode applies changes without review for the
+current session. The status bar identifies the active mode. Stop sharing revokes access.
 
 ### 6. Export Or Publish
 

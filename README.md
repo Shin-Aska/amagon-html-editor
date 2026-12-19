@@ -12,7 +12,7 @@ Amagon is an offline desktop HTML editor for building block-based pages visually
 
 ## Features
 
-- **Local MCP server** — Connect a trusted client to test navigation and forms, edit any page by ID, and keep shared sections in sync across pages. Review document changes in the editor.
+- **Local MCP server** — Connect a trusted client to define project widgets, customize Amagon’s palettes, edit pages, link shared sections and test navigation or forms. Choose read-only access, review each change or allow immediate edits for one session.
 - **Visual editing**: Build pages with drag and drop, inline text editing, reusable blocks, and responsive preview modes.
 - **Code integration**: Switch to Monaco at any time and keep the visual canvas and HTML in sync in both directions.
 - **Theme system**: Edit colors, typography, spacing, borders, and custom CSS from one place, backed by CSS variables.
@@ -46,21 +46,23 @@ Amagon targets standard Windows 10/11 and mainstream Linux distributions. See [d
 
 ## Take the Amagon 2.0 tour
 
-Open a project and choose **Explore the editor** to learn the canvas, inspector, responsive previews, saving and export. On desktop, choose **What’s new in 2.0** to practice an FAQ test, an edit on another page and a shared footer on a sample site. The sample works offline and leaves your project and sharing settings untouched.
+The first time you open a desktop project in 2.0, **What’s new in 2.0** introduces the MCP server on a sample site. The tour runs offline and leaves sharing off. If you disabled startup tutorials, you can open it from **Global Settings → General**.
 
-Replay either tour from **Global Settings → General**. The [illustrated tutorial](docs/tutorial.md) walks through each exercise.
+Choose **Explore the editor** to learn the canvas, inspector, responsive previews, saving and export. At the end of a desktop topic, choose **More topics** to try another. **Global Settings → General → Tutorial topics** takes you straight to the list and shows which ones you’ve completed. See the [illustrated tutorial](docs/tutorial.md).
 
 ## Connect an MCP client
 
 The desktop editor works offline on its own. For assistance from a client such as Codex, open a project and go to **Global Settings → MCP Server**.
 
-1. Choose **Read only** to inspect pages and run offline browser checks, or **Review edits** to allow proposals.
+1. Choose **Read only** to inspect pages and run offline browser checks, or **Review edits** to approve changes individually. [YOLO mode](docs/mcp.md#edit-without-review-in-yolo-mode) lets a trusted client edit or delete content and save app-wide UI themes without review.
 2. Select **Start sharing**. Copy the Codex or JSON configuration into your local client and reconnect it.
 3. Ask the client to inspect the project. In review mode, Amagon shows a diff before applying a proposed change. Save your project as usual.
 
 Try asking your client to “Test the mobile navigation and tell me where the page overflows.” In review mode, try “Link the footer across the site, then update its text on every page in one review.” The [MCP guide](docs/mcp.md#share-a-footer-across-pages) includes examples and browser test limits.
 
-Sharing is off by default. The endpoint listens on `127.0.0.1`. Stopping sharing or closing the project revokes the token. Copy a fresh configuration each time you start sharing. A connected client can read unsaved content and may send it to its model provider.
+You can also [create a new widget type](docs/mcp.md#define-a-project-widget-type) with its own inspector fields and reusable layout. Save the project to keep it in **Widgets → Project widgets**. [Custom UI themes](docs/mcp.md#customize-amagons-ui-colors) pair light and dark palettes for Amagon and its code editor. Approving an appearance change saves it across projects and leaves website styling unchanged.
+
+Sharing is off by default. The endpoint listens on `127.0.0.1`. Stopping sharing or closing the project revokes the token. Copy a fresh configuration each time you start sharing. A connected client can read unsaved content and saved UI palettes and may send them to its model provider.
 
 Version 2 replaces in-app chat, model setup, and generation shortcuts with [the MCP integration](docs/mcp.md). Manual HTML, CSS, JavaScript, and visual editing remain available without a client.
 
@@ -137,7 +139,7 @@ The canvas runs in an isolated iframe. Blocks are rendered to HTML, sent with `p
 
 ### MCP requests
 
-The main process authenticates each request and checks its input against the [tool schemas](src/shared/editor/tools.ts). The [editor commands](src/renderer/editor/) read the live project or prepare a proposed change. Applying a proposal rechecks the project revision and uses the same stores as manual editing. The client can check the outcome with `get_change_status`.
+The main process authenticates each request and checks its input against the [tool schemas](src/shared/editor/tools.ts). The [editor commands](src/renderer/editor/) recheck the revision before applying either a reviewed or automatic change. YOLO returns the result and current revision directly. For pending reviews and file selections, check `get_change_status`.
 
 ## Export
 

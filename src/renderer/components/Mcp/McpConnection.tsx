@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Cable } from "lucide-react";
+import { Cable, Zap } from "lucide-react";
+import { accessLabels } from "../../../shared/editor/access";
 import { create } from "zustand";
 import type { McpStatus } from "../../../shared/editor/tools";
 import { createEditorSession, type Review } from "../../editor/session";
@@ -86,10 +87,12 @@ export function McpConnection({ openExport }: { openExport: () => void }) {
 export function McpIndicator() {
   const status = useSharing(s => s.status);
   if (!status.running) return null;
+  const automatic = status.mode === "yolo";
+  const Icon = automatic ? Zap : Cable;
   return (
-    <button className="mcp-indicator" type="button" onClick={() => openGlobalSettings({ tab: "mcp" })}
-      title="Manage local project sharing">
-      <Cable size={13} aria-hidden /> MCP · {status.mode === "read" ? "Read only" : "Review edits"}
+    <button className={automatic ? "mcp-indicator mcp-warning" : "mcp-indicator"} type="button" onClick={() => openGlobalSettings({ tab: "mcp" })}
+      title={automatic ? "Edits apply without review. Open MCP settings to stop sharing." : "Manage local project sharing"}>
+      <Icon size={13} aria-hidden /> MCP · {accessLabels[status.mode]}
     </button>
   );
 }

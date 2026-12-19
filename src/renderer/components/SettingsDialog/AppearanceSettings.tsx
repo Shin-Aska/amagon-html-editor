@@ -3,6 +3,7 @@ import { useAppSettingsStore } from "../../store/appSettingsStore";
 import {
   APP_TOKEN_LABELS,
   BUILTIN_APP_THEMES,
+  MAX_CUSTOM_APP_THEMES,
   applyAppPalette,
   contrastRatio,
   parseAppTheme,
@@ -53,7 +54,7 @@ export default function AppearanceSettings(): JSX.Element {
       setMessage("Give your theme a name.");
       return;
     }
-    if (!custom.some((t) => t.id === draft.id) && custom.length >= 50) {
+    if (!custom.some((t) => t.id === draft.id) && custom.length >= MAX_CUSTOM_APP_THEMES) {
       setMessage(
         "You can save up to 50 custom themes. Delete one before adding another.",
       );
@@ -210,7 +211,7 @@ export default function AppearanceSettings(): JSX.Element {
           </div>
           <div className="appearance-heading">
             <h3>
-              My themes <small>({custom.length}/50)</small>
+              My themes <small>({custom.length}/{MAX_CUSTOM_APP_THEMES})</small>
             </h3>
             <div className="appearance-actions">
               <button

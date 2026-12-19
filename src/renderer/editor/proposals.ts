@@ -4,8 +4,12 @@ import { historyTarget, useEditorStore } from "../store/editorStore";
 import { useProjectStore } from "../store/projectStore";
 import { getThemeVariant, type ProjectTheme, type HistoryChange } from "../store/types";
 import { blockProposal } from "./blockProposals";
-import { checkCss, checkKey, checkText } from "./blockChanges";
+import { checkCss, checkKey, checkText } from "../../shared/editor/validation";
 import { portableText } from "./readProject";
+import { isUiThemeEdit, uiThemeProposal } from "./uiThemes";
+import { widgetProposal } from "./widgetProposals";
+import type { AppColorTheme } from "../../shared/uiTheme";
+import type { WidgetType } from "../../shared/editor/widgetTypes";
 
 export interface Proposal {
   label: string;
@@ -17,6 +21,10 @@ export interface Proposal {
   apply(): void | Promise<void>;
   added?: string[];
   componentId?: string;
+  themeId?: string;
+  widgetType?: string;
+  widgetPreview?: WidgetType;
+  uiTheme?: AppColorTheme;
   pageIds?: string[];
 }
 
@@ -78,6 +86,7 @@ function cssProposal({ css: after, fileId }: Extract<EditorRequest, { name: "upd
 export function buildProposal(
   request: EditorRequest, sessionId: string, assets: ReadonlySet<string>, openExport: () => void,
 ): Proposal {
+  if (isUiThemeEdit(request)) return uiThemeProposal(request);
   const editor = useEditorStore.getState();
   const project = useProjectStore.getState();
   const page = project.getCurrentPage();
@@ -95,6 +104,8 @@ export function buildProposal(
       };
     }
     case "update_theme": return themeProposal(request.args);
+    case "create_widget_type": case "update_widget_type": case "delete_widget_type":
+      return widgetProposal(request);
     case "update_css": return cssProposal(request.args);
     case "undo": case "redo": {
       const undo = request.name === "undo";

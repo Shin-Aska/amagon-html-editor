@@ -4,6 +4,8 @@ App Settings → Appearance changes the application chrome and code editor indep
 
 ## Themes
 
+A connected desktop MCP client can inspect UI palettes and [propose a custom theme](mcp.md#customize-amagons-ui-colors) in **Review edits**. Approve the paired palettes in Amagon to save them in **My themes**. The client can also propose a mode change, activate a family or update and delete a custom theme. In [YOLO mode](mcp.md#edit-without-review-in-yolo-mode), these changes save immediately across projects without a review. Page undo does not reverse appearance changes.
+
 Six built-in families each include a light and dark palette: Amagon Classic, Graphite, Ocean, Forest, Rose, and Sandstone. Selecting a family preserves the current mode. Previews are CSS miniatures, with no iframe or preview worker.
 
 Customize a built-in or choose Create theme to make a private copy. The creator edits both palettes, previews changes temporarily, and reports text/background contrast for each mode. Basic controls cover background, accent, text, and border; advanced controls include surfaces, secondary text, selection, status, and syntax colors. Save stores both variants and activates the copy. Cancel, leaving Appearance, or closing settings restores the saved appearance. My themes supports edit/rename, duplicate, delete, and JSON export/import. Built-ins remain immutable. Up to 50 custom themes are stored in application settings.
