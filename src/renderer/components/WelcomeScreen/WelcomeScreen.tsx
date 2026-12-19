@@ -1,26 +1,27 @@
-import {useEffect, useState} from 'react'
-import {ChevronRight, Clock, FilePlus, FolderOpen, Settings, X} from 'lucide-react'
-import appLogo from '../../../../assets/app.png'
+import {useState} from 'react'
+import {ArrowUpRight, FolderOpen, Keyboard, Moon, Plus, Settings, Sun} from 'lucide-react'
+import {Brand} from '../../brand/Brand'
+import {OPEN_KEYBOARD_SHORTCUTS_EVENT} from '../../constants/tutorialEvents'
+import type {FrameworkChoice} from '../../store/types'
+import {RecentProjects} from './RecentProjects'
+import {forgetPreview} from './recentPreviews'
 import {projectCommands, useProjectCommandState} from '../../project/projectCommands'
 import type {RecentProjectId} from '../../../shared/projects/projectIpcContract'
 import {useProjectStore} from '../../store/projectStore'
 import {useEditorStore} from '../../store/editorStore'
 import {useAppSettingsStore} from '../../store/appSettingsStore'
 import NewProjectWizard from '../NewProjectWizard/NewProjectWizard'
+import {FRAMEWORK_OPTIONS} from '../NewProjectWizard/frameworkOptions'
 import SettingsDialog from '../SettingsDialog/SettingsDialog'
-import {WelcomeSignature} from './WelcomeSignature'
 import {
     commandErrorMessage,
-    getFrameworkLabel,
-    getFrameworkTitle,
-    normalizeBrowserRecentProjects,
+    type RecentProjectView,
     parseBrowserRecentProject,
     projectOperationErrorMessage,
     type RecentFailure,
 } from './welcomeRecentModel'
 import {useWelcomeLaunchMetadata} from './useWelcomeLaunchMetadata'
 import './WelcomeScreen.css'
-import './WelcomeScreenRefresh.css'
 
 export default function WelcomeScreen(): JSX.Element {
     const isElectron = typeof window.api !== 'undefined';
@@ -33,21 +34,12 @@ export default function WelcomeScreen(): JSX.Element {
 
     const [recentFailure, setRecentFailure] = useState<RecentFailure | null>(null);
     const [projectError, setProjectError] = useState<string | null>(null);
-    const {appVersion, legacyProjectApi, recentProjects, setRecentProjects} = useWelcomeLaunchMetadata(isElectron)
+    const {appVersion, legacyProjectApi, recentProjects, setRecentProjects, loading} = useWelcomeLaunchMetadata(isElectron)
 
-    const [showNewProject, setShowNewProject] = useState(false);
+    const mode = useAppSettingsStore(s => s.theme)
+    const setTheme = useAppSettingsStore(s => s.setTheme)
+    const [newProject, setNewProject] = useState<FrameworkChoice | null>(null)
     const [showSettings, setShowSettings] = useState(false);
-
-    useEffect(() => {
-        const linkId = 'welcome-inter-font';
-        if (!document.getElementById(linkId)) {
-            const link = document.createElement('link');
-            link.id = linkId;
-            link.rel = 'stylesheet';
-            link.href = 'app-framework://asset/google-fonts/Inter/inter.css';
-            document.head.appendChild(link);
-        }
-    }, []);
 
     const handleLoad = async () => {
         setProjectError(null);
@@ -94,164 +86,85 @@ export default function WelcomeScreen(): JSX.Element {
         }
     };
 
-    const handleRemoveElectronRecent = async (e: React.MouseEvent, recentId: RecentProjectId) => {
-        e.stopPropagation();
-        const result = await projectCommands.removeRecent(recentId);
-        if (result.success) {
-            setRecentProjects((previous) => previous.filter((recent) => recent.source !== 'electron' || recent.project.id !== result.removedId));
-            setRecentFailure((previous) => previous?.id === result.removedId ? null : previous);
+    const handleRemove = async (recent: RecentProjectView) => {
+        if (recent.source === 'electron') {
+            const result = await projectCommands.removeRecent(recent.project.id)
+            if (!result.success) {
+                setProjectError(projectOperationErrorMessage(result.error))
+                return
+            }
+            if (recentFailure?.id === result.removedId) {
+                setRecentFailure(null)
+                setProjectError(null)
+            }
+            forgetPreview(recent.project.displayPath)
+            setRecentProjects(previous => previous.filter(item => item.source !== 'electron' || item.project.id !== result.removedId))
         } else {
-            setProjectError(projectOperationErrorMessage(result.error));
+            const result = await legacyProjectApi.removeRecent(recent.project.path)
+            if (!result.success) {
+                setProjectError('Could not remove this project from the recent list.')
+                return
+            }
+            setRecentProjects(previous => previous.filter(item => item.source !== 'browser' || item.project.path !== recent.project.path))
         }
-    };
-
-    const handleRemoveBrowserRecent = async (e: React.MouseEvent, projectPath: string) => {
-        e.stopPropagation();
-        const result = await legacyProjectApi.removeRecent(projectPath);
-        if (result.success && result.projects) {
-            setRecentProjects(normalizeBrowserRecentProjects(result.projects).map((project) => ({source: 'browser', project})))
-        } else {
-            setRecentProjects((previous) => previous.filter((recent) => recent.source !== 'browser' || recent.project.path !== projectPath))
-        }
-    };
+    }
 
     return (
         <div className="welcome-screen">
-            <div className="welcome-background" aria-hidden="true">
-                <div className="welcome-aurora welcome-aurora-one"/>
-                <div className="welcome-aurora welcome-aurora-two"/>
-                <div className="welcome-grid-glow"/>
-                <div className="welcome-scanline"/>
-                <div className="dot-pulse dot-pulse-one"/>
-                <div className="dot-pulse dot-pulse-two"/>
-                <div className="dot-pulse dot-pulse-three"/>
-                <div className="dot-pulse dot-pulse-four"/>
-            </div>
-
-
             <div className="welcome-content">
-                <header className="welcome-header">
-                    <div className="welcome-brand">
-                        <div className="welcome-kicker">LOCAL-FIRST VISUAL HTML EDITOR</div>
-                        <div className="logo-container">
-                            <img src={appLogo} alt="Amagon logo" className="logo-icon" width={40} height={40}/>
-                            <div className="welcome-logo">Amagon</div>
-                        </div>
-                        <div className="welcome-subtitle">
-                            Design visually. <span className="highlight">Own the HTML. Ship anywhere.</span>
-                        </div>
-                        <div className="welcome-proof">
-                            <span>Visual canvas</span><span>Live code</span><span>Portable output</span>
-                        </div>
-                        <div className="welcome-version">{appVersion ? `v${appVersion}` : ''}</div>
+                <div className="welcome-scene" aria-hidden="true"/>
+                <header className="welcome-hero">
+                    <h1><Brand/></h1>
+                    <p>Design visually. Own the HTML.</p>
+                    <div className="welcome-actions" aria-busy={busy !== null}>
+                        <button type="button" className="welcome-btn primary-action" disabled={busy !== null}
+                                onClick={() => setNewProject('bootstrap-5')}>
+                            <Plus size={20}/> New Project
+                        </button>
+                        <button type="button" className="welcome-btn secondary-action" disabled={busy !== null}
+                                onClick={handleLoad}>
+                            <FolderOpen size={19}/> Open Project
+                        </button>
                     </div>
-                    <WelcomeSignature/>
                 </header>
 
-                <div className="welcome-body">
-                    <div className="welcome-actions" aria-busy={busy !== null}>
-                        <button type="button" className="welcome-btn primary-action" disabled={busy !== null} onClick={() => setShowNewProject(true)}>
-                            <div className="btn-icon-wrapper">
-                                <FilePlus size={24}/>
-                            </div>
-                            <div className="btn-text">
-                                <div className="btn-title">New Project</div>
-                                <div className="btn-desc">Choose a stack and create one .amg project file</div>
-                            </div>
-                            <ChevronRight className="btn-arrow" size={20}/>
-                        </button>
-
-                        <button type="button" className="welcome-btn secondary-action" disabled={busy !== null} onClick={handleLoad}>
-                            <div className="btn-icon-wrapper">
-                                <FolderOpen size={24}/>
-                            </div>
-                            <div className="btn-text">
-                                <div className="btn-title">Open Project</div>
-                                <div className="btn-desc">Open an .amg bundle or legacy JSON project</div>
-                            </div>
-                            <ChevronRight className="btn-arrow" size={20}/>
-                        </button>
-
-                        <button type="button" className="welcome-btn utility-action" onClick={() => setShowSettings(true)}>
-                            <div className="btn-icon-wrapper">
-                                <Settings size={24}/>
-                            </div>
-                            <div className="btn-text">
-                                <div className="btn-title">Settings</div>
-                                <div className="btn-desc">Global preferences &amp; API keys</div>
-                            </div>
-                            <ChevronRight className="btn-arrow" size={20}/>
-                        </button>
-                    </div>
-
-                    <div className="welcome-recent">
-                        <div className="recent-header">
-                            <Clock size={16}/>
-                            <span>Recent Projects</span>
+                {projectError && <p className="welcome-error" role="status">{projectError}</p>}
+                {!loading && (recentProjects.length ? (
+                    <RecentProjects projects={recentProjects} failedId={recentFailure?.id} busy={busy !== null}
+                                    onOpen={recent => recent.source === 'electron' ? handleOpenRecent(recent.project.id) : handleOpenBrowserRecent(recent.project.path)}
+                                    onRemove={handleRemove}/>
+                ) : (
+                    <section className="welcome-starters" aria-labelledby="start-title">
+                        <h2 id="start-title">Start with a framework</h2>
+                        <div className="starter-grid">
+                            {FRAMEWORK_OPTIONS.map(option => (
+                                <button key={option.id} type="button" className="starter" data-stack={option.id}
+                                        disabled={busy !== null} onClick={() => setNewProject(option.id)}>
+                                    <span className="starter-art" aria-hidden="true">{option.icon}</span>
+                                    <span className="starter-caption">{option.label} <ArrowUpRight size={16}/></span>
+                                    <span className="starter-detail">{option.desc}</span>
+                                </button>
+                            ))}
                         </div>
-                        <div className="recent-list">
-                            {projectError !== null && (
-                                <div className="recent-path" role="status">{projectError}</div>
-                            )}
-                            {recentProjects.length === 0 ? (
-                                <div className="recent-empty">
-                                    No recent projects found
-                                </div>
-                            ) : (
-                                recentProjects.map((recent) => {
-                                    if (recent.source === 'electron') {
-                                        const {project} = recent;
-                                        const failedRecent = recentFailure?.id === project.id;
-                                        return (
-                                            <div key={project.id} className="recent-row">
-                                                <button type="button" className="recent-item" disabled={failedRecent || busy !== null} onClick={() => void handleOpenRecent(project.id)}>
-                                                    <div className={`recent-item-icon recent-fw-icon fw-icon-${project.framework ?? 'vanilla'}`} title={getFrameworkTitle(project.framework)} aria-label={getFrameworkTitle(project.framework)}>
-                                                        {getFrameworkLabel(project.framework)}
-                                                    </div>
-                                                    <div className="recent-item-info">
-                                                        <div className="recent-name">{project.name}</div>
-                                                        <div className="recent-path">{project.displayPath}</div>
-                                                        {failedRecent && <div className="recent-path" role="status">Unavailable. Remove it from recents to dismiss this entry.</div>}
-                                                    </div>
-                                                </button>
-                                                <button type="button" className="recent-item-remove" onClick={(event) => void handleRemoveElectronRecent(event, project.id)} title={`Remove ${project.name} from recent projects`}>
-                                                    <X size={14}/>
-                                                </button>
-                                            </div>
-                                        )
-                                    }
+                    </section>
+                ))}
 
-                                    const {project} = recent;
-                                    return (
-                                        <div key={project.path} className="recent-row">
-                                            <button type="button" className="recent-item" disabled={busy !== null} onClick={() => void handleOpenBrowserRecent(project.path)}>
-                                                <div className={`recent-item-icon recent-fw-icon fw-icon-${project.framework ?? 'vanilla'}`} title={getFrameworkTitle(project.framework)} aria-label={getFrameworkTitle(project.framework)}>
-                                                    {getFrameworkLabel(project.framework)}
-                                                </div>
-                                                <div className="recent-item-info">
-                                                    <div className="recent-name">{project.name}</div>
-                                                    <div className="recent-path">{project.path}</div>
-                                                </div>
-                                            </button>
-                                            <button type="button" className="recent-item-remove" onClick={(event) => void handleRemoveBrowserRecent(event, project.path)} title={`Remove ${project.name} from recent projects`}>
-                                                <X size={14}/>
-                                            </button>
-                                        </div>
-                                    )
-                                })
-                            )}
-                        </div>
+                <footer className="welcome-footer">
+                    <button type="button" disabled={busy !== null} title="Global Settings" aria-label="Settings · Global preferences and API keys"
+                            onClick={() => setShowSettings(true)}><Settings size={16}/> Settings</button>
+                    <button type="button" disabled={busy !== null} onClick={() => window.dispatchEvent(new Event(OPEN_KEYBOARD_SHORTCUTS_EVENT))}>
+                        <Keyboard size={17}/> Keyboard shortcuts
+                    </button>
+                    <div className="welcome-appearance">
+                        <button type="button" className="welcome-mode" onClick={() => setTheme(mode === 'dark' ? 'light' : 'dark')}>
+                            {mode === 'dark' ? <><Sun size={16}/> Light mode</> : <><Moon size={16}/> Dark mode</>}
+                        </button>
+                        {appVersion && <span className="welcome-version">v{appVersion}</span>}
                     </div>
-                </div>
+                </footer>
             </div>
-
-            {showNewProject && (
-                <NewProjectWizard onClose={() => setShowNewProject(false)}/>
-            )}
-
-            {showSettings && (
-                <SettingsDialog open={showSettings} onClose={() => setShowSettings(false)}/>
-            )}
+            {newProject && <NewProjectWizard initialFramework={newProject} onClose={() => setNewProject(null)}/>}
+            {showSettings && <SettingsDialog open onClose={() => setShowSettings(false)}/>}
         </div>
     )
 }

@@ -614,7 +614,7 @@ function App(): JSX.Element {
                                 className={sideBySide ? 'canvas-code-layout' : undefined}>
                                 {showCanvas && (
                                     <Panel className="canvas-area" id="panel-canvas" defaultSize={sideBySide ? "50%" : "70%"} minSize={sideBySide ? "20%" : "10%"}>
-                                        <Canvas/>
+                                        <Canvas pausePreview={showWelcomeTour || isTutorialActive}/>
                                         <DragOverlayManager onDropTargetChange={setDropHint}/>
                                     </Panel>
                                 )}

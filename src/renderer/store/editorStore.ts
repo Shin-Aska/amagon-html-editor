@@ -123,7 +123,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         viewportMode: 'desktop',
         zoom: 100,
         theme: initialTheme,
-        showLayoutOutlines: true,
+        showLayoutOutlines: false,
         editorLayout: 'standard',
         clipboard: null,
 

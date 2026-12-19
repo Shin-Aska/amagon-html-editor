@@ -94,6 +94,7 @@ declare global {
             offProgress: (callback: (progress: PublishProgress) => void) => void
         }
         app: {
+            canvasPreview?: (sessionId: string) => Promise<string | null>
             getVersion: () => Promise<any>
             isEncryptionSecure: () => Promise<any>
             getCredentials: () => Promise<any>

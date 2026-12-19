@@ -136,6 +136,9 @@
     flex-shrink: 0;
 }
 
+.npw-fw-icon :is(svg, img) { width: 24px; height: 24px; }
+.npw-fw-icon img { filter: brightness(0) invert(1); }
+
 .npw-fw-info {
     display: flex;
     flex-direction: column;
@@ -157,7 +160,7 @@
     background-color: rgba(255, 80, 80, 0.15);
     border: 1px solid rgba(255, 80, 80, 0.3);
     border-radius: 4px;
-    color: #ff6b6b;
+    color: var(--color-danger);
     font-size: 13px;
 }
 
@@ -188,7 +191,7 @@
 .npw-btn-create {
     padding: 7px 20px;
     background-color: var(--accent-color, #0d6efd);
-    color: white;
+    color: var(--color-on-accent);
     border: none;
     border-radius: 4px;
     cursor: pointer;
@@ -197,7 +200,7 @@
 }
 
 .npw-btn-create:hover:not(:disabled) {
-    background-color: #0b5ed7;
+    background-color: var(--color-accent-hover);
 }
 
 .npw-btn-create:disabled {

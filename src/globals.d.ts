@@ -87,6 +87,7 @@ declare global {
             }) => void) => void
         },
         app: {
+            canvasPreview?: (sessionId: string) => Promise<string | null>
             getVersion: () => Promise<{ success: boolean, version: string }>
             isEncryptionSecure: () => Promise<{ secure: boolean }>
             getCredentials: () => Promise<any>

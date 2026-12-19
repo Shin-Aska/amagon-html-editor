@@ -16,6 +16,7 @@ import type {Block} from '../../store/types'
 import {createBlock, themeToCSS} from '../../store/types'
 import {useProjectCommandState} from '../../project/projectCommands'
 import {projectFontUrl} from '../../utils/projectFontUrl'
+import {useRecentPreview} from '../WelcomeScreen/recentPreviews'
 
 // `canvas.html` is an electron-vite renderer entry point. A relative URL keeps
 // the iframe beside `index.html` in both the Vite dev server and packaged app.
@@ -103,7 +104,7 @@ function findParentAndIndex(
     return walk(blocks, null)
 }
 
-function Canvas(): JSX.Element {
+function Canvas({pausePreview = false}: {pausePreview?: boolean}): JSX.Element {
     const [assetRevision, setAssetRevision] = useState(0);
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const [runtimeReady, setRuntimeReady] = useState(false);
@@ -137,7 +138,10 @@ function Canvas(): JSX.Element {
     const projectTheme = useProjectStore((s) => s.settings.theme);
     const projectThemeVariants = useProjectStore((s) => s.settings.themes);
     const projectFonts = useProjectStore((s) => s.fonts);
-    const sessionId = useProjectCommandState().session?.sessionId;
+    const {session, dirty, busy} = useProjectCommandState();
+    const sessionId = session?.sessionId;
+    useRecentPreview(session, runtimeReady && !pausePreview && !dirty && !busy && !isTypingCode &&
+        !selectedBlockId && !hoveredBlockId && !showLayoutOutlines && viewportMode === 'desktop');
     const componentTokens = useProjectStore((s) => s.settings.componentTokens);
     const framework = useProjectStore((s) => s.settings.framework);
     const widgetTypes = useProjectStore(s => s.settings.widgetTypes);

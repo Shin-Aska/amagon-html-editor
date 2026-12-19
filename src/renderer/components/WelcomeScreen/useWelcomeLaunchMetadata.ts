@@ -10,6 +10,7 @@ export function useWelcomeLaunchMetadata(isElectron: boolean) {
     const api = getApi()
     const legacyProjectApi = getLegacyBrowserProjectApi()
     const [recentProjects, setRecentProjects] = useState<RecentProjectView[]>([])
+    const [loading, setLoading] = useState(true)
     const [appVersion, setAppVersion] = useState('')
 
     useEffect(() => {
@@ -28,7 +29,7 @@ export function useWelcomeLaunchMetadata(isElectron: boolean) {
             }
         }
 
-        void loadRecent()
+        void loadRecent().finally(() => setLoading(false))
     }, [])
 
     useEffect(() => {
@@ -42,5 +43,5 @@ export function useWelcomeLaunchMetadata(isElectron: boolean) {
         void loadAppVersion()
     }, [])
 
-    return {appVersion, legacyProjectApi, recentProjects, setRecentProjects}
+    return {appVersion, legacyProjectApi, recentProjects, setRecentProjects, loading}
 }

@@ -3,33 +3,17 @@ import {projectCommands} from '../../project/projectCommands'
 import {useEditorStore} from '../../store/editorStore'
 import {useAppSettingsStore} from '../../store/appSettingsStore'
 import type {FrameworkChoice} from '../../store/types'
+import {FRAMEWORK_OPTIONS} from './frameworkOptions'
 import './NewProjectWizard.css'
 
 interface NewProjectWizardProps {
     onClose: () => void
+    initialFramework?: FrameworkChoice
 }
 
-const FRAMEWORK_OPTIONS: { id: FrameworkChoice; label: string; desc: string; icon: string; color: string }[] = [
-    {
-        id: 'bootstrap-5',
-        label: 'Bootstrap 5',
-        desc: 'The most popular HTML/CSS/JS framework.',
-        icon: 'B',
-        color: '#7952b3'
-    },
-    {id: 'tailwind', label: 'Tailwind CSS', desc: 'A utility-first CSS framework.', icon: 'T', color: '#38bdf8'},
-    {
-        id: 'vanilla',
-        label: 'Vanilla HTML/CSS',
-        desc: 'No framework — pure semantic HTML and CSS.',
-        icon: '<>',
-        color: '#6c757d'
-    }
-];
-
-export default function NewProjectWizard({onClose}: NewProjectWizardProps): JSX.Element {
+export default function NewProjectWizard({onClose, initialFramework = 'bootstrap-5'}: NewProjectWizardProps): JSX.Element {
     const [projectName, setProjectName] = useState('My Website');
-    const [framework, setFramework] = useState<FrameworkChoice>('bootstrap-5');
+    const [framework, setFramework] = useState<FrameworkChoice>(initialFramework);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -159,7 +143,7 @@ export default function NewProjectWizard({onClose}: NewProjectWizardProps): JSX.
                                         onChange={() => setFramework(fw.id)}
                                         className="npw-hidden-radio"
                                     />
-                                    <div className="npw-fw-icon" style={{backgroundColor: fw.color}}>
+                                    <div className="npw-fw-icon" aria-hidden="true" style={{backgroundColor: fw.color}}>
                                         {fw.icon}
                                     </div>
                                     <div className="npw-fw-info">

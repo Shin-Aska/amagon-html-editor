@@ -1,6 +1,7 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event'
 import { parseRecentProjectId } from '../../../../shared/projects/projectIpcContract';
 import {createDefaultTheme} from '../../../store/types';
 import {parseBrowserRecentProject} from '../welcomeRecentModel';
@@ -67,6 +68,7 @@ async function renderWelcome(): Promise<{ readonly container: HTMLDivElement; re
 }
 
 beforeEach(() => {
+  localStorage.clear();
   vi.clearAllMocks();
   controller.getRecent.mockResolvedValue({ success: true, projects: [] });
   controller.openProject.mockResolvedValue({ ok: true, value: undefined });
@@ -85,6 +87,41 @@ afterEach(() => {
 });
 
 describe('WelcomeScreen AMG project UX', () => {
+  it('offers the real project wizard with the requested framework on first use', async () => {
+    setElectronRuntime(true);
+    const screen = await renderWelcome();
+    expect(screen.container.querySelector('h1 img')?.getAttribute('alt')).toBe('Amagon 2');
+    expect(screen.container.querySelectorAll('.recent-item')).toHaveLength(0);
+    await act(async () => screen.container.querySelector<HTMLButtonElement>('[data-stack="tailwind"]')!.click());
+    expect(screen.container.querySelector<HTMLInputElement>('input[name="framework"]:checked')?.value).toBe('tailwind');
+    screen.unmount();
+  });
+
+  it('searches, pins and switches views without opening project files', async () => {
+    setElectronRuntime(true);
+    controller.getRecent.mockResolvedValue({success: true, projects: [
+      {id: RECENT_AMG, name: 'Studio', kind: 'amg', framework: 'tailwind', displayPath: 'C:\\dev\\studio.amg'},
+      {id: RECENT_JSON, name: 'Landing', kind: 'legacy-json', framework: 'vanilla', displayPath: 'C:\\dev\\landing.json'},
+    ]});
+    const screen = await renderWelcome();
+    const user = userEvent.setup();
+    const click = (selector: string) => act(async () => user.click(screen.container.querySelector<HTMLButtonElement>(selector)!));
+    await click('[title="Search recent projects"]');
+    await act(async () => user.type(screen.container.querySelector('input')!, 'tailwind'));
+    expect(screen.container.querySelectorAll('.recent-item')).toHaveLength(1);
+    expect(screen.container.querySelector('.recent-meta')?.textContent).toContain('.amg');
+    await act(async () => user.keyboard('{Escape}'));
+    await click('[title="List view"]');
+    await click('[title="Options for Landing"]');
+    await click('.recent-popover:not([hidden]) button');
+    expect(screen.container.querySelector('.recent-list.as-list .recent-name')?.textContent).toBe('Landing');
+    screen.unmount();
+    const reopened = await renderWelcome();
+    expect(reopened.container.querySelector('.recent-list.as-list .recent-name')?.textContent).toBe('Landing');
+    expect(controller.openRecent).not.toHaveBeenCalled();
+    reopened.unmount();
+  });
+
   it('normalizes browser legacy content through the typed project boundary', () => {
     const project = parseBrowserRecentProject({
       projectSettings: {
@@ -113,13 +150,15 @@ describe('WelcomeScreen AMG project UX', () => {
     const screen = await renderWelcome();
 
     expect(screen.container.textContent).toContain('Bundled');
-    expect(screen.container.textContent).toContain('C:\\work\\Bundled.amg');
     expect(screen.container.textContent).toContain('Legacy');
-    expect(screen.container.textContent).toContain('C:\\work\\legacy.json');
 
     const rows = Array.from(screen.container.querySelectorAll<HTMLButtonElement>('.recent-item'));
+    expect(rows[0]?.title).toBe('C:\\work\\Bundled.amg');
+    expect(rows[1]?.title).toBe('C:\\work\\legacy.json');
     const removeButtons = Array.from(screen.container.querySelectorAll<HTMLButtonElement>('.recent-item-remove'));
     await act(async () => { rows[0]?.click(); });
+    await act(async () => { screen.container.querySelectorAll<HTMLButtonElement>('.recent-more')[1]?.click(); });
+    expect(removeButtons[1]?.closest('[hidden]')).toBeNull();
     await act(async () => { removeButtons[1]?.click(); });
 
     expect(controller.openRecent).toHaveBeenCalledWith(RECENT_AMG);

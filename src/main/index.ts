@@ -35,6 +35,7 @@ import { registerFontQueryIpc } from "./registerFontQueryIpc";
 import { registerExportIpc } from "./registerExportIpc";
 import { registerAssetReadIpc } from "./registerAssetReadIpc";
 import { registerSettingsIpc } from "./registerSettingsIpc";
+import { registerCanvasPreviewIpc } from "./registerCanvasPreviewIpc";
 import { registerCredentialIpc } from "./registerCredentialIpc";
 import { registerPublishIpc } from "./registerPublishIpc";
 import { registerMcpIpc } from "./mcp/registerMcpIpc";
@@ -193,6 +194,7 @@ function registerIpcHandlers(): void {
   });
 
   stopMcp = registerMcpIpc(windowController.getMainWindow, projectSessions, __dirname);
+  registerCanvasPreviewIpc(ipcMain, windowController.getMainWindow, projectSessions);
 
   projectService = registerProjectRuntime({
     userDataPath: app.getPath("userData"),

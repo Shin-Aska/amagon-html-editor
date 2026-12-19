@@ -1,6 +1,7 @@
 import type {AssetMaintenanceBridge} from "../shared/projects/assetMaintenanceContract";
 import type {AssetInventoryResult} from "../shared/projects/projectIpcContract";
 import * as electron from 'electron'
+import {canvasPreview} from './canvasPreview'
 import type { FontAsset } from '../renderer/store/types'
 import type {
     ProjectCloseRequest,
@@ -197,6 +198,7 @@ const api = {
     })(),
 
     app: {
+        canvasPreview,
         getVersion: () => ipcRenderer.invoke('app:getVersion'),
         isEncryptionSecure: () => ipcRenderer.invoke('app:isEncryptionSecure'),
         getCredentials: () => ipcRenderer.invoke('app:getCredentials'),
