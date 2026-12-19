@@ -129,7 +129,7 @@ export default function CommandPalette({
                 type: 'command',
                 label: 'Export HTML',
                 icon: <Download size={16}/>,
-                shortcut: 'Ctrl+E',
+                shortcut: 'Ctrl+Shift+E',
                 keywords: ['export', 'html', 'download', 'build'],
                 action: () => {
                     onExport();

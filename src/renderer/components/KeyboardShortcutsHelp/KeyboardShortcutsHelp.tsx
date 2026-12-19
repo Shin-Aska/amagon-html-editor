@@ -8,7 +8,6 @@ import {
     HelpCircle,
     Layout,
     Menu,
-    Moon,
     Redo,
     Save,
     Scissors,
@@ -37,6 +36,7 @@ const shortcutCategories: ShortcutCategory[] = [
             {key: 'Ctrl+S', description: 'Save project', icon: <Save size={14}/>},
             {key: 'Ctrl+Shift+S', description: 'Save As'},
             {key: 'Ctrl+O', description: 'Open project', icon: <FolderOpen size={14}/>},
+            {key: 'Ctrl+Shift+E', description: 'Export site'},
         ]
     },
     {
@@ -55,21 +55,20 @@ const shortcutCategories: ShortcutCategory[] = [
     {
         name: 'View & Panels',
         shortcuts: [
-            {key: 'Ctrl+E', description: 'Toggle code editor', icon: <Code size={14}/>},
+            {key: 'Ctrl+E', description: 'Toggle Split view', icon: <Code size={14}/>},
             {key: 'Ctrl+\\', description: 'Toggle left sidebar', icon: <Menu size={14}/>},
-            {key: 'Ctrl+/', description: 'Toggle right sidebar', icon: <Settings size={14}/>},
-            {key: 'Ctrl+M', description: 'Toggle theme (dark/light)', icon: <Moon size={14}/>},
+            {key: 'Ctrl+/', description: 'Toggle inspector', icon: <Settings size={14}/>},
         ]
     },
     {
         name: 'Layout Switching',
         shortcuts: [
-            {key: 'F1', description: 'Standard layout', icon: <Layout size={14}/>},
-            {key: 'F2', description: 'No Sidebar (canvas + inspector)'},
-            {key: 'F3', description: 'No Inspector (canvas + sidebar)'},
-            {key: 'F4', description: 'Canvas Only'},
-            {key: 'F5', description: 'Code Focus (canvas + code editor)'},
-            {key: 'F6', description: 'Zen Mode (canvas + code + inspector)'},
+            {key: 'Ctrl+F1', description: 'Standard layout', icon: <Layout size={14}/>},
+            {key: 'Ctrl+F2', description: 'No Sidebar (canvas + inspector)'},
+            {key: 'Ctrl+F3', description: 'No Inspector (canvas + sidebar)'},
+            {key: 'Ctrl+F4', description: 'Canvas Only'},
+            {key: 'Ctrl+F5', description: 'Code Focus (code only)'},
+            {key: 'Ctrl+F6', description: 'Zen Mode (hide sidebar)'},
         ]
     },
     {

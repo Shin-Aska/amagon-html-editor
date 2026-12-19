@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { lesson, walkEditorTour } from "../tutorialUi";
+import { checkViewShortcuts, lesson, walkEditorTour } from "../tutorialUi";
 
 test("web editing needs no model setup and cannot share a project through MCP", async ({ page }) => {
   const errors: string[] = [];
@@ -54,6 +54,7 @@ test("browser onboarding ends after the editor lessons without offering desktop 
   await expect(lesson(page, "completion")).toContainText("desktop app");
   await lesson(page, "completion").getByRole("button", { name: "Finish" }).click();
   await expect(page.locator(".tutorial-info-box")).toHaveCount(0);
+  await checkViewShortcuts(page);
   await page.getByTitle("Global Settings", { exact: true }).click();
   await expect(page.getByLabel("Show Tutorial on Startup")).not.toBeChecked();
   await expect(page.getByRole("button", { name: "Restart Tutorial", exact: true })).toBeEnabled();

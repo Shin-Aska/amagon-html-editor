@@ -346,7 +346,8 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void
 
                 case 'e':
                     e.preventDefault();
-                    onToggleCodeEditor();
+                    if (e.shiftKey) onExport()
+                    else onToggleCodeEditor()
                     return;
 
                 case 'z':

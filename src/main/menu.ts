@@ -48,7 +48,7 @@ export function buildAppMenu(mainWindow: BrowserWindow, isProjectLoaded: boolean
                 {type: 'separator'},
                 {
                     label: 'Export',
-                    accelerator: 'CmdOrCtrl+E',
+                    accelerator: 'CmdOrCtrl+Shift+E',
                     enabled: isProjectLoaded,
                     click: () => send('export')
                 },

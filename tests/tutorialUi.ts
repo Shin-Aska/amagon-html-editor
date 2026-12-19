@@ -4,6 +4,19 @@ export function lesson(page: Page, id: string) {
   return page.locator(`.tutorial-info-box[aria-labelledby="tutorial-step-title-${id}"]`);
 }
 
+export async function checkViewShortcuts(page: Page) {
+  const views = page.getByRole("group", { name: "Editor view" });
+  const split = views.getByRole("button", { name: "Toggle code editor panel" });
+  await page.keyboard.press("Control+e");
+  await expect(split).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".export-footer")).toHaveCount(0);
+  await page.keyboard.press("Control+e");
+  await expect(split).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Control+Shift+e");
+  await page.locator(".export-footer").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(split).toHaveAttribute("aria-pressed", "false");
+}
+
 export async function walkEditorTour(page: Page, alreadyStarted = false) {
   if (!alreadyStarted) await page.getByRole("button", { name: "Explore the editor" }).click();
   const ids = [

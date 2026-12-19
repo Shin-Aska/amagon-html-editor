@@ -7,7 +7,7 @@ import path from "node:path";
 import { launchPortableEditor, stopPortableEditor } from "./portableEditorHarness";
 import { queueNativeDialogs } from "./electronHarness";
 import { answerUnsavedChanges, requestProjectClose } from "./projectUi";
-import { lesson, walkEditorTour } from "../tutorialUi";
+import { checkViewShortcuts, lesson, walkEditorTour } from "../tutorialUi";
 
 // The active-sharing case checks only the status and never copies credentials.
 test.use({ trace: "off" });
@@ -265,6 +265,7 @@ test("explore all editor lessons, change topic and replay without resetting star
     await startTopic(page, "What’s new in 2.0");
     await expect(lesson(page, "mcp-intro")).toContainText("1 of 6");
     await finishSample(page);
+    await checkViewShortcuts(page);
 
     const settings = page.locator(".settings-dialog");
     const general = page.getByTitle("Global Settings", { exact: true });
