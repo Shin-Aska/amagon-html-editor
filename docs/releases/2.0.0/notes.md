@@ -2,7 +2,9 @@
 
 ## Try 2.0 on a sample site
 
-Choose **What’s new in 2.0** on the welcome dialog or in **Global Settings → General**. Practice testing a mobile FAQ, reviewing an edit on another page and detaching a shared footer without connecting a client. The [illustrated tutorial](../../tutorial.md) also covers the updated editor tour, saving and export. You can finish the media and publishing lessons without importing files or deploying a site.
+**What’s new in 2.0** opens on your first desktop project in 2.0 unless you disabled startup tutorials. Practice testing a mobile FAQ, reviewing an edit on another page and detaching a shared footer without connecting a client. Choose **Explore the editor** to learn the canvas, saving and export.
+
+Choose **More topics** at the end of a lesson to try another of the [three desktop topics](../../tutorial.md#continue-with-another-topic). Amagon remembers which ones you’ve finished. Reopen the list from **Global Settings → General → Tutorial topics** with a project open. You can finish the media and publishing lessons without importing files or deploying a site.
 
 ## Connect your own assistant
 
@@ -10,7 +12,10 @@ Amagon now shares an open desktop project with a local MCP client such as Codex.
 
 To try it, open a project and go to **Global Settings → MCP Server → Start sharing**. Copy the configuration into your client, reconnect and ask it to check the page for missing image descriptions or show you the mobile layout.
 
-**Read only** gives the client 14 tools for inspecting the live project, including unsaved edits. **Review edits** offers 30 tools in total. A client can highlight a widget and propose changes to pages, widgets, themes and CSS. Read the diff in Amagon and choose whether to apply it. You can undo a batch of widget edits in one step.
+**Read only** is the default and gives the client 16 tools for inspecting the live project, including unsaved edits. Both editing modes offer 40 tools in total. A client can highlight a widget, define a custom widget type and change pages, themes and CSS. You can undo a batch of widget edits in one step.
+
+- **Review edits** lets you inspect each proposed change in Amagon and decide whether to apply it.
+- **[YOLO mode](../../mcp.md#edit-without-review-in-yolo-mode)** lets a trusted client apply edits and deletions immediately for one session. Changes to app-wide UI themes save outside project undo. You still choose files and confirm exports.
 
 Edit a page by ID while keeping another page open. Link headers, footers or other sections across pages and review the affected pages together. Detach one copy in the inspector to customize it. Clients can also test links, form controls, responsive layouts and Bootstrap interactions in an offline browser, with a screenshot of the final step.
 

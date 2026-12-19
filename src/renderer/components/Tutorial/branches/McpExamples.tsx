@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowLeftRight, Check, ChevronDown, FileText, Link2, MessagesSquare, Monitor,
   Settings, Smartphone, Unlink2 } from "lucide-react";
 import { useProjectStore } from "../../../store/projectStore";
+import { accessLabels, accessModes, type AccessMode } from "../../../../shared/editor/access";
 import { useTutorialStore } from "../../../store/tutorialStore";
 import { openGlobalSettings } from "../../../utils/settingsNavigation";
 import "./McpExamples.css";
@@ -21,23 +22,27 @@ export function ConnectionExample() {
   );
 }
 
+const accessFeedback: Record<AccessMode, string> = {
+  read: "Start here. The client can inspect unsaved pages and code, capture previews and test controls offline.",
+  review: "The client can also propose edits. You review the changes in Amagon and decide whether to apply them.",
+  yolo: "The client can change or delete content without review. App-wide UI theme changes save immediately. Only use this mode with a trusted client.",
+};
+
 export function AccessExample() {
-  const [review, setReview] = useState(false);
+  const [mode, setMode] = useState<AccessMode>("read");
   return (
     <div className="tour-example">
       <fieldset className="tour-access">
         <legend>Try an access mode</legend>
-        {(["Read only", "Review edits"] as const).map((name, index) => (
-          <label key={name}>
-            <input type="radio" name="tutorial-access" checked={review === (index === 1)}
-              onChange={() => setReview(index === 1)} />
-            {name}
+        {accessModes.map(value => (
+          <label key={value}>
+            <input type="radio" name="tutorial-access" checked={mode === value}
+              onChange={() => setMode(value)} />
+            {accessLabels[value]}
           </label>
         ))}
       </fieldset>
-      <p className="tour-feedback" role="status">{review
-        ? "The client can also propose edits. You review the changes in Amagon and decide whether to apply them."
-        : "Start here. The client can inspect unsaved pages and code, capture previews and test controls offline."}</p>
+      <p className="tour-feedback" role="status">{accessFeedback[mode]}</p>
       <p className="tour-note">When you’re ready, choose <strong>Start sharing</strong> and copy the Codex or JSON configuration into your client. Reconnect it. Keep the included token private.</p>
     </div>
   );

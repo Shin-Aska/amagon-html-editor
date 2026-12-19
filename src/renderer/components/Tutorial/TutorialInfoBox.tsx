@@ -1,8 +1,9 @@
-import {ChevronLeft, ChevronRight, X} from 'lucide-react'
+import {CheckCircle2, ChevronLeft, ChevronRight, Compass, X} from 'lucide-react'
 import type {CSSProperties, KeyboardEvent} from 'react'
 import {useEffect, useRef} from 'react'
 import type {TutorialChoice, TutorialStep} from '../../store/tutorialStore'
 import {useTutorialStore} from '../../store/tutorialStore'
+import {useAppSettingsStore} from '../../store/appSettingsStore'
 
 export interface TutorialInfoBoxProps {
     step: TutorialStep
@@ -11,6 +12,8 @@ export interface TutorialInfoBoxProps {
     onNext: () => void
     onBack: () => void
     onSkip: () => void
+    onStartEditorTour: () => void
+    onDontShowAgain: () => void
     style: CSSProperties
     infoBoxRef?: (element: HTMLDivElement | null) => void
     nextDisabled?: boolean
@@ -24,6 +27,8 @@ export default function TutorialInfoBox({
                                             onNext,
                                             onBack,
                                             onSkip,
+                                            onStartEditorTour,
+                                            onDontShowAgain,
                                             style,
                                             infoBoxRef,
                                             nextDisabled = false,
@@ -37,25 +42,25 @@ export default function TutorialInfoBox({
     const primaryActionRef = useRef<HTMLButtonElement | null>(null);
     const loadBranchSteps = useTutorialStore((state) => state.loadBranchSteps);
     const completeTutorial = useTutorialStore((state) => state.completeTutorial);
-    const branchLabel = useTutorialStore((state) => state.branchLabel);
-    const branchStartIndex = useTutorialStore((state) => state.branchStartIndex);
-    const branchStepCount = useTutorialStore((state) => state.branchStepCount);
-
-    const isInBranch = branchStartIndex !== null && currentIndex > branchStartIndex &&
-        currentIndex <= branchStartIndex + branchStepCount;
-    const position = isInBranch ? currentIndex - branchStartIndex : currentIndex + 1;
-    const total = isInBranch ? branchStepCount : totalSteps;
+    const branch = useTutorialStore((state) => state.branch);
+    const completed = useAppSettingsStore((state) => state.completedTopicIds);
+    const nextTopic = step.choices?.find(choice => !completed.includes(choice.id));
+    const allTopicsComplete = isBranchChoice && !nextTopic;
+    const title = allTopicsComplete ? 'All topics complete' : step.title;
+    const body = allTopicsComplete ? 'Replay a topic or finish the tutorial.' : step.body;
+    const pickerIndex = branch?.pickerIndex;
+    const isInBranch = branch && pickerIndex != null && currentIndex > pickerIndex &&
+        currentIndex <= pickerIndex + branch.choice.steps.length;
+    const position = isInBranch ? currentIndex - pickerIndex : currentIndex + 1;
+    const total = isInBranch ? branch.choice.steps.length : totalSteps;
+    const endOfTopic = isInBranch && isLastStep;
     const isExample = !!step.example;
 
     const handleChoiceSelect = (choice: TutorialChoice) => {
         onChoiceSelect?.(choice);
         if (choice.steps.length > 0) {
-            loadBranchSteps(choice.steps, choice.label)
+            loadBranchSteps(choice)
         }
-    };
-
-    const handleDecline = () => {
-        completeTutorial()
     };
 
     useEffect(() => {
@@ -66,9 +71,8 @@ export default function TutorialInfoBox({
             target.focus();
             return
         }
-        const firstChoice = dialogRef.current?.querySelector<HTMLElement>('.tutorial-choice-card');
         const primary = primaryActionRef.current;
-        const focusTarget = primary && !primary.disabled ? primary : firstChoice ?? dialogRef.current;
+        const focusTarget = primary && !primary.disabled ? primary : dialogRef.current;
         focusTarget?.focus()
     }, [step, nextDisabled]);
 
@@ -129,7 +133,7 @@ export default function TutorialInfoBox({
             onKeyDown={handleKeyDown}
         >
       <span className="tutorial-sr-only" aria-live="polite" aria-atomic="true">
-        Step {position} of {total}. {step.title}
+        {isBranchChoice ? title : `Step ${position} of ${total}. ${title}`}
       </span>
             {isCompletion && (
                 <div className="tutorial-confetti" aria-hidden="true">
@@ -146,14 +150,14 @@ export default function TutorialInfoBox({
 
             {isExample && (
                 <div className="tour-example-header" aria-hidden="true">
-                    <span>Amagon 2.0 · MCP tour</span>
+                    <span>What’s new in 2.0 · MCP Server</span>
                     <span>{position} of {total}</span>
                 </div>
             )}
             <div className="tutorial-lesson-content">
-                <h3 id={`tutorial-step-title-${step.id}`} className="tutorial-title">{step.title}</h3>
+                <h3 id={`tutorial-step-title-${step.id}`} className="tutorial-title">{title}</h3>
                 <p id={`tutorial-step-body-${step.id}`} className="tutorial-body"
-                   dangerouslySetInnerHTML={{__html: step.body}}/>
+                   dangerouslySetInnerHTML={{__html: body}}/>
                 {step.example}
             </div>
 
@@ -164,18 +168,26 @@ export default function TutorialInfoBox({
                             key={choice.id}
                             type="button"
                             className="tutorial-choice-card"
+                            ref={choice === nextTopic ? primaryActionRef : undefined}
                             onClick={() => handleChoiceSelect(choice)}
                             aria-label={choice.label}
+                            aria-describedby={`topic-description-${choice.id}`}
                         >
                             {choice.icon && <span className="tutorial-choice-icon">{choice.icon}</span>}
                             <span className="tutorial-choice-label">{choice.label}</span>
-                            <span className="tutorial-choice-description">{choice.description}</span>
+                            <span className="tutorial-choice-description" id={`topic-description-${choice.id}`}>
+                                {choice.description}
+                                {completed.includes(choice.id) && <span className="tutorial-choice-done">
+                                    <CheckCircle2 size={14} aria-hidden/> Completed
+                                </span>}
+                            </span>
                         </button>
                     ))}
                     <button
                         type="button"
-                        className="tutorial-choice-decline"
-                        onClick={handleDecline}
+                        ref={allTopicsComplete ? primaryActionRef : undefined}
+                        className={allTopicsComplete ? 'tutorial-btn tutorial-btn-primary' : 'tutorial-choice-decline'}
+                        onClick={completeTutorial}
                     >
                         Finish tutorial
                     </button>
@@ -185,7 +197,7 @@ export default function TutorialInfoBox({
                     {!isExample && <div className="tutorial-progress-row">
             <span className="tutorial-step-counter">
               {isInBranch
-                  ? `${position} of ${total}${branchLabel ? ` — ${branchLabel}` : ''}`
+                  ? `${position} of ${total} — ${branch.choice.label}`
                   : `${currentIndex + 1} of ${totalSteps}`}
             </span>
                         <div className="tutorial-progress-dots" aria-hidden="true">
@@ -203,12 +215,21 @@ export default function TutorialInfoBox({
                         </div>
                     </div>}
 
-                    <div className="tutorial-actions">
-                        <button type="button" className="tutorial-btn tutorial-btn-secondary" onClick={onBack}
+                    <div className="tutorial-actions" data-end-of-topic={endOfTopic || undefined}>
+                        {step.welcomeActions ? (
+                            <button type="button" className="tutorial-btn tutorial-btn-secondary" onClick={onStartEditorTour}>
+                                <Compass size={15} aria-hidden/> Explore the editor
+                            </button>
+                        ) : <button type="button" className="tutorial-btn tutorial-btn-secondary" onClick={onBack}
                                 disabled={isFirstStep}>
                             <ChevronLeft size={14}/>
                             Back
-                        </button>
+                        </button>}
+                        {endOfTopic && (
+                            <button type="button" className="tutorial-btn tutorial-btn-ghost" onClick={completeTutorial}>
+                                Finish
+                            </button>
+                        )}
                         {!step.hidePrimaryAction && (
                             <button
                                 type="button"
@@ -217,16 +238,20 @@ export default function TutorialInfoBox({
                                 disabled={nextDisabled}
                                 ref={primaryActionRef}
                             >
-                                {isLastStep ? 'Finish' : step.optionalAction ? 'Skip step' : 'Next'}
+                                {endOfTopic ? 'More topics' : isLastStep ? 'Finish' : step.optionalAction ? 'Skip step' : 'Next'}
                                 <ChevronRight size={14}/>
                             </button>
                         )}
-                        {!step.hideSkip && !isExample && !step.optionalAction && (
+                        {!step.hideSkip && !isExample && !step.optionalAction && !endOfTopic && (
                             <button type="button" className="tutorial-btn tutorial-btn-ghost" onClick={onSkip}>
                                 Skip tour
                             </button>
                         )}
                     </div>
+                    {step.welcomeActions && <div className="tour-welcome-options">
+                        <button type="button" className="tutorial-btn tutorial-btn-ghost" onClick={onDontShowAgain}>Don’t show again</button>
+                        <button type="button" className="tutorial-btn tutorial-btn-ghost" onClick={onSkip}>Skip for now</button>
+                    </div>}
                 </>
             )}
         </div>

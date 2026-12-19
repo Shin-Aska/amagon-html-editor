@@ -12,8 +12,7 @@ import { getApi } from '../../utils/api'
 import { useAppSettingsStore } from '../../store/appSettingsStore'
 import { useTutorialStore } from '../../store/tutorialStore'
 import type { EditorLayout } from '../../store/types'
-import { getTutorialSteps } from '../Tutorial/tutorialSteps'
-import { mcpSteps } from '../Tutorial/branches/mcpTutorial'
+import { getTutorialSteps, startMcpTour, topicPicker } from '../Tutorial/tutorialSteps'
 import { useProjectStore } from '../../store/projectStore'
 import CredentialEditModal from './CredentialEditModal'
 import SettingsWorkspace, { type SettingsSection } from '../SettingsWorkspace/SettingsWorkspace'
@@ -168,7 +167,7 @@ export default function SettingsDialog({
 
     const handleMcpTour = () => {
         onClose()
-        startTutorial(mcpSteps, { rememberCompletion: false })
+        startMcpTour('settings')
     }
 
     if (!open) return null
@@ -327,7 +326,7 @@ export default function SettingsDialog({
                                         </div>
                                     </div>
 
-                                    <div className="settings-row">
+                                    <div className="settings-row settings-tour-row">
                                         <div className="settings-label">
                                             <span className="settings-label-title">Tutorials</span>
                                             <span className="settings-label-desc">
@@ -341,6 +340,12 @@ export default function SettingsDialog({
                                             </button>
                                             {window.api?.mcp && <button type="button" className="settings-btn-secondary" onClick={handleMcpTour}>
                                                 What’s new in 2.0
+                                            </button>}
+                                            {window.api?.mcp && projectOpen && <button type="button" className="settings-btn-secondary" onClick={() => {
+                                                onClose()
+                                                startTutorial([topicPicker], { rememberCompletion: false })
+                                            }}>
+                                                Tutorial topics
                                             </button>}
                                         </div>
                                     </div>

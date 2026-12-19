@@ -1,6 +1,8 @@
 import {createElement} from 'react'
 import {Cable, Image, Rocket} from 'lucide-react'
-import type {TutorialStep} from '../../store/tutorialStore'
+import {useTutorialStore, type TutorialChoice, type TutorialStep} from '../../store/tutorialStore'
+import {useAppSettingsStore} from '../../store/appSettingsStore'
+import {useProjectStore} from '../../store/projectStore'
 import {useEditorStore} from '../../store/editorStore'
 import {OPEN_KEYBOARD_SHORTCUTS_EVENT} from '../../constants/tutorialEvents'
 import {mcpSteps} from './branches/mcpTutorial'
@@ -57,7 +59,7 @@ const installKeyboardShortcutsLinkHandler = () => {
     keyboardShortcutsLinkCleanup = () => document.removeEventListener('click', handler)
 };
 
-export const tutorialSteps: TutorialStep[] = [
+const editorSteps: TutorialStep[] = [
     {
         id: 'welcome',
         target: null,
@@ -273,43 +275,64 @@ export const tutorialSteps: TutorialStep[] = [
         onExit: () => {
             clearKeyboardShortcutsLinkHandler()
         }
-    },
-    {
-        id: 'branch-choice',
-        target: null,
-        title: 'Choose your next tour',
-        body: 'Try the new MCP features on a sample site, or explore another part of Amagon.',
-        placement: 'bottom',
-        arrowDirection: 'none',
-        action: {type: 'none'},
-        autoAdvance: false,
-        hideSkip: true,
-        hidePrimaryAction: true,
-        choices: [
-            {
-                id: 'mcp-server',
-                label: 'What’s new in 2.0',
-                description: 'Practice MCP browser tests, page edits and shared components on Loopform',
-                icon: createElement(Cable, {size: 24}),
-                steps: mcpSteps
-            },
-            {
-                id: 'web-media-search',
-                label: 'Web Media Search',
-                description: 'Search and import images from Unsplash, Pexels, and Pixabay',
-                icon: createElement(Image, {size: 24}),
-                steps: webMediaSearchSteps
-            },
-            {
-                id: 'publish',
-                label: 'Publish Your Site',
-                description: 'See the publishing workflow without deploying your site',
-                icon: createElement(Rocket, {size: 24}),
-                steps: publishSteps
-            }
-        ]
     }
 ];
+
+export const whatsNewVersion = '2.0';
+const mcpTopic: TutorialChoice = {
+    id: 'mcp-server',
+    label: 'What’s new in 2.0',
+    description: 'Try MCP sharing, browser tests and shared components on a sample site.',
+    icon: createElement(Cable, {size: 24}),
+    steps: mcpSteps
+};
+
+export const topicPicker: TutorialStep = {
+    id: 'branch-choice',
+    target: null,
+    title: 'Choose your next tour',
+    body: 'Explore any topic, then come back here to try another.',
+    placement: 'bottom',
+    arrowDirection: 'none',
+    action: {type: 'none'},
+    autoAdvance: false,
+    hideSkip: true,
+    hidePrimaryAction: true,
+    choices: [
+        mcpTopic,
+        {
+            id: 'web-media-search',
+            label: 'Web Media Search',
+            description: 'Find images with Unsplash, Pexels and Pixabay.',
+            icon: createElement(Image, {size: 24}),
+            steps: webMediaSearchSteps
+        },
+        {
+            id: 'publish',
+            label: 'Publish Your Site',
+            description: 'Explore publishing options without deploying your site.',
+            icon: createElement(Rocket, {size: 24}),
+            steps: publishSteps
+        }
+    ]
+};
+
+export const tutorialSteps = [...editorSteps, topicPicker];
+
+export function startMcpTour(source: 'startup' | 'welcome' | 'settings') {
+    const {startTutorial, loadBranchSteps} = useTutorialStore.getState();
+    const {lastWhatsNewVersion, saveSettings} = useAppSettingsStore.getState();
+    if (lastWhatsNewVersion !== whatsNewVersion) void saveSettings({lastWhatsNewVersion: whatsNewVersion});
+    if (!useProjectStore.getState().isProjectLoaded) {
+        // The other topics need a live editor, but Loopform works on the welcome screen.
+        startTutorial(mcpTopic, {rememberCompletion: false});
+        return
+    }
+    startTutorial([topicPicker], {rememberCompletion: source !== 'settings'});
+    loadBranchSteps(source === 'startup'
+        ? {...mcpTopic, steps: [{...mcpSteps[0], welcomeActions: true}, ...mcpSteps.slice(1)]}
+        : mcpTopic)
+}
 
 export const completionStep: TutorialStep = {
     id: 'completion',
@@ -325,5 +348,5 @@ export const completionStep: TutorialStep = {
 // The browser build has no desktop sharing, publishing or provider credentials.
 // Resolve at launch so preloading this module cannot expose an unavailable tour.
 export function getTutorialSteps(desktop = Boolean(window.api?.mcp)): TutorialStep[] {
-    return desktop ? tutorialSteps : [...tutorialSteps.slice(0, -1), completionStep]
+    return desktop ? tutorialSteps : [...editorSteps, completionStep]
 }

@@ -11,6 +11,9 @@ Claude prompts, docs, and visual regression setup.
 | `docs/images/visual-editing.jpg` | 862 x 386 | JPEG | Canvas editing, drag/drop, inspector/sidebar workflow references |
 | `docs/images/code-editor.jpg` | 847 x 466 | JPEG | Monaco editor, code sync, split-view workflow references |
 | `docs/images/mcp-sharing.png` | 1387 x 839 | PNG | Local sharing controls with read-only access selected |
+| `docs/images/mcp-yolo.png` | 1387 x 839 | PNG | YOLO mode and its warning before sharing starts |
+| `docs/images/tutorial-2.0.png` | 1387 x 839 | PNG | First desktop project and the MCP introduction |
+| `docs/images/tutorial-topics.png` | 1387 x 839 | PNG | Topic selection with two completed tutorials |
 | `docs/images/mcp-review.png` | 1387 x 839 | PNG | Native widget proposal and diff |
 | `docs/images/theme-editor.jpg` | 632 x 368 | JPEG | Theme editor and design-token editing references |
 

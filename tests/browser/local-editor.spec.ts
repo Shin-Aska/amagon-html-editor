@@ -18,7 +18,9 @@ test("web editing needs no model setup and cannot share a project through MCP", 
   const settings = page.locator(".settings-dialog");
   await expect(settings.getByRole("button", { name: "AI Assistant" })).toHaveCount(0);
   await expect(settings.getByRole("button", { name: "What’s new in 2.0" })).toHaveCount(0);
+  await expect(settings.getByRole("button", { name: "Tutorial topics" })).toHaveCount(0);
   await settings.getByRole("button", { name: "MCP Server" }).click();
+  await expect(settings.getByRole("radio", { name: /YOLO mode/ })).toHaveCount(0);
   await expect(settings.getByRole("button", { name: "Take the MCP tour" })).toHaveCount(0);
   await expect(settings.getByText(/Open a project in the desktop app/)).toBeVisible();
   await expect(settings.getByRole("button", { name: "Start sharing" })).toHaveCount(0);

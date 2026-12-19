@@ -7,6 +7,7 @@ import { useTutorialStore, type TutorialStep } from "../tutorialStore";
 import { createBlock } from "../types";
 
 const tour = useTutorialStore.getState;
+const settings = useAppSettingsStore.getState;
 const editor = useEditorStore.getState;
 const current = () => tour().steps[tour().currentStepIndex];
 const topic = tutorialSteps.find(s => s.id === "branch-choice")!;
@@ -15,11 +16,14 @@ const simple: TutorialStep = { ...mcpSteps[0], id: "plain", example: undefined }
 beforeEach(() => {
   useEditorStore.setState(useEditorStore.getInitialState());
   useTutorialStore.setState(useTutorialStore.getInitialState());
+  useAppSettingsStore.setState(useAppSettingsStore.getInitialState());
+  vi.stubGlobal("api", { app: { saveSettings: vi.fn(async () => ({ success: true })) } });
   vi.spyOn(useAppSettingsStore.getState(), "setTutorialCompleted").mockImplementation(() => undefined);
 });
 
 afterEach(() => {
   tour().skipTutorial();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -43,15 +47,70 @@ describe("Amagon 2.0 tours", () => {
 
   it("drops an abandoned branch and preserves the rest of the tour", () => {
     tour().startTutorial([topic, simple]);
-    tour().loadBranchSteps(mcpSteps, "MCP");
+    tour().loadBranchSteps(topic.choices![0]);
     expect(current().id).toBe("mcp-intro");
     tour().prevStep();
     expect(current()).toBe(topic);
-    expect(tour()).toMatchObject({ branchLabel: "", branchStartIndex: null, branchStepCount: 0 });
-    tour().loadBranchSteps([{ ...simple, id: "alternative" }], "Alternative");
+    expect(tour().branch).toBeNull();
+    expect(settings().completedTopicIds).toEqual([]);
+    tour().loadBranchSteps({ id: "alt", label: "Alternative", description: "", steps: [{ ...simple, id: "alternative" }] });
     expect(tour().steps.map(step => step.id)).toEqual(["branch-choice", "alternative", "plain"]);
     tour().nextStep();
     expect(current()).toBe(simple);
+  });
+
+  it("returns to the picker, tracking completed topics once without ending the editor tour", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const [mcp, media, publish] = topic.choices!;
+    tour().startTutorial([simple, topic]);
+    tour().nextStep();
+    for (const choice of [mcp, mcp, publish, media]) {
+      tour().loadBranchSteps(choice);
+      expect(tour().steps).toHaveLength(2 + choice.steps.length);
+      // The close-asset-manager step advances itself if the modal is already closed.
+      for (let i = 0; i < choice.steps.length && tour().branch; i++) tour().nextStep();
+      expect(current()).toBe(topic);
+      expect(tour().steps).toEqual([simple, topic]);
+      expect(tour().branch).toBeNull();
+      expect(settings().completedTopicIds).toContain(choice.id);
+      expect(tour().isActive).toBe(true);
+      expect(useAppSettingsStore.getState().setTutorialCompleted).not.toHaveBeenCalled();
+    }
+    expect(settings().completedTopicIds).toEqual([mcp.id, publish.id, media.id]);
+    expect(window.api.app.saveSettings).toHaveBeenCalledTimes(3);
+    tour().completeTutorial();
+    expect(useAppSettingsStore.getState().setTutorialCompleted).toHaveBeenCalledExactlyOnceWith(true);
+    tour().startTutorial([topic], { rememberCompletion: false });
+    expect(settings().completedTopicIds).toHaveLength(3);
+  });
+
+  it("keeps finished topics available from a shortcut and leaves the startup setting alone", () => {
+    const mcp = topic.choices![0];
+    tour().startTutorial([topic], { rememberCompletion: false });
+    tour().loadBranchSteps(mcp);
+    for (const _ of mcp.steps.slice(1)) tour().nextStep();
+    tour().completeTutorial();
+    expect(tour()).toMatchObject({ isActive: false, branch: null });
+    expect(settings()).toMatchObject({ completedTopicIds: [mcp.id], tutorialCompleted: false });
+    expect(useAppSettingsStore.getState().setTutorialCompleted).not.toHaveBeenCalled();
+  });
+
+  it("saves a first-run topic with its startup preference in one write", () => {
+    const mcp = topic.choices![0];
+    tour().startTutorial([topic]);
+    tour().loadBranchSteps(mcp);
+    for (const _ of mcp.steps.slice(1)) tour().nextStep();
+    tour().completeTutorial();
+    expect(window.api.app.saveSettings).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ completedTopicIds: [mcp.id], tutorialCompleted: true }));
+  });
+
+  it("records a standalone topic without offering a picker or changing the startup preference", () => {
+    const mcp = topic.choices![0];
+    tour().startTutorial(mcp, { rememberCompletion: false });
+    for (const _ of mcp.steps) tour().nextStep();
+    expect(tour().isActive).toBe(false);
+    expect(settings()).toMatchObject({ completedTopicIds: [mcp.id], tutorialCompleted: false });
   });
 
   it("leaves startup preferences alone on replay and runs each exit once", () => {

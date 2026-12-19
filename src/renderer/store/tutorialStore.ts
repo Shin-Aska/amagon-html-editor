@@ -40,6 +40,7 @@ export interface TutorialStep {
     title: string
     body: string
     example?: ReactNode
+    welcomeActions?: boolean
     optionalAction?: boolean
     placement: TutorialPlacement
     spotlightPadding?: number
@@ -67,26 +68,36 @@ interface TutorialState {
     steps: TutorialStep[]
     hasCompletedTutorial: boolean
     isTutorialEnabled: boolean
-    branchLabel: string
-    branchStartIndex: number | null
-    branchStepCount: number
+    branch: {choice: TutorialChoice, pickerIndex: number | null} | null
     isActionCompleted: boolean
     rememberCompletion: boolean
     initialLayout: EditorLayout | null
 }
 
 interface TutorialActions {
-    startTutorial: (steps: TutorialStep[], options?: {rememberCompletion?: boolean}) => void
+    startTutorial: (tour: TutorialStep[] | TutorialChoice, options?: {rememberCompletion?: boolean}) => void
     nextStep: () => void
     prevStep: () => void
     skipTutorial: () => void
     completeTutorial: () => void
     setTutorialEnabled: (enabled: boolean) => void
     setTutorialCompleted: (completed: boolean) => void
-    loadBranchSteps: (branchSteps: TutorialStep[], label?: string) => void
+    loadBranchSteps: (choice: TutorialChoice) => void
+    returnToTopics: () => void
 }
 
 type TutorialStore = TutorialState & TutorialActions
+
+function saveProgress({branch, currentStepIndex, steps}: TutorialState, finish = false) {
+    const {completedTopicIds, saveSettings, setTutorialCompleted} = useAppSettingsStore.getState();
+    if (branch && currentStepIndex === steps.length - 1 && !completedTopicIds.includes(branch.choice.id)) {
+        // A final Finish can record both the topic and the startup preference in one write.
+        void saveSettings({
+            completedTopicIds: [...completedTopicIds, branch.choice.id],
+            ...(finish && {tutorialCompleted: true})
+        })
+    } else if (finish) setTutorialCompleted(true)
+}
 
 export const useTutorialStore = create<TutorialStore>((set, get) => ({
     isActive: false,
@@ -94,16 +105,15 @@ export const useTutorialStore = create<TutorialStore>((set, get) => ({
     steps: [],
     hasCompletedTutorial: false,
     isTutorialEnabled: true,
-    branchLabel: '',
-    branchStartIndex: null,
-    branchStepCount: 0,
+    branch: null,
     isActionCompleted: false,
 
     rememberCompletion: true,
     initialLayout: null,
 
-    startTutorial: (steps, options) => {
+    startTutorial: (tour, options) => {
         if (get().isActive) get().skipTutorial();
+        const steps = Array.isArray(tour) ? tour : tour.steps;
         if (!steps.length) return;
 
         const initialLayout = useEditorStore.getState().editorLayout;
@@ -114,19 +124,18 @@ export const useTutorialStore = create<TutorialStore>((set, get) => ({
             rememberCompletion: options?.rememberCompletion ?? true,
             currentStepIndex: 0,
             steps,
-            branchLabel: '',
-            branchStartIndex: null,
-            branchStepCount: 0
+            branch: Array.isArray(tour) ? null : {choice: tour, pickerIndex: null}
         });
         startActionListener(steps[0])
     },
 
     nextStep: () => {
-        const {steps, currentStepIndex} = get();
+        const {steps, currentStepIndex, branch} = get();
         if (!steps.length) return;
 
         if (currentStepIndex >= steps.length - 1) {
-            get().completeTutorial();
+            if (branch?.pickerIndex != null) get().returnToTopics();
+            else get().completeTutorial();
             return
         }
         steps[currentStepIndex]?.onExit?.();
@@ -138,24 +147,17 @@ export const useTutorialStore = create<TutorialStore>((set, get) => ({
     },
 
     prevStep: () => {
-        const {steps, currentStepIndex} = get();
+        const {steps, currentStepIndex, branch} = get();
         if (!steps.length || currentStepIndex <= 0) return;
 
-        const currentStep = steps[currentStepIndex];
-        currentStep?.onExit?.();
-
         const prevIndex = currentStepIndex - 1;
-        const {branchStartIndex, branchStepCount} = get();
+        if (prevIndex === branch?.pickerIndex) {
+            get().returnToTopics();
+            return
+        }
+        steps[currentStepIndex]?.onExit?.();
         steps[prevIndex]?.onEnter?.();
-        // Returning to the topic picker discards the previous branch. Choosing
-        // another topic must never append the abandoned lessons to the new one.
-        if (prevIndex === branchStartIndex) {
-            set({
-                steps: [...steps.slice(0, prevIndex + 1), ...steps.slice(prevIndex + 1 + branchStepCount)],
-                currentStepIndex: prevIndex,
-                branchStartIndex: null, branchStepCount: 0, branchLabel: ''
-            })
-        } else set({currentStepIndex: prevIndex});
+        set({currentStepIndex: prevIndex});
         // Revisiting an open dialog must not immediately push the user forward again.
         startActionListener(steps[prevIndex], true)
     },
@@ -174,20 +176,16 @@ export const useTutorialStore = create<TutorialStore>((set, get) => ({
             isActionCompleted: false,
             currentStepIndex: 0,
             steps: [],
-            branchLabel: '',
-            branchStartIndex: null,
-            branchStepCount: 0
+            branch: null
         })
     },
 
     completeTutorial: () => {
         const {isActive, rememberCompletion} = get();
         if (!isActive) return;
+        saveProgress(get(), rememberCompletion);
         get().skipTutorial();
-        if (rememberCompletion) {
-            set({hasCompletedTutorial: true});
-            useAppSettingsStore.getState().setTutorialCompleted(true)
-        }
+        if (rememberCompletion) set({hasCompletedTutorial: true})
     },
 
     setTutorialEnabled: (enabled: boolean) => {
@@ -198,25 +196,33 @@ export const useTutorialStore = create<TutorialStore>((set, get) => ({
         set({hasCompletedTutorial: completed})
     },
 
-    loadBranchSteps: (branchSteps: TutorialStep[], label?: string) => {
+    loadBranchSteps: (choice) => {
         const {steps, currentStepIndex} = get();
-        if (!steps[currentStepIndex]?.choices || !branchSteps.length) return;
+        if (!steps[currentStepIndex]?.choices || !choice.steps.length) return;
 
-        // Insert branch steps after the current step
-        const newSteps = [
-            ...steps.slice(0, currentStepIndex + 1),
-            ...branchSteps,
-            ...steps.slice(currentStepIndex + 1)
-        ];
+        const start = currentStepIndex + 1;
         set({
-            steps: newSteps,
-            branchLabel: label ?? '',
-            branchStartIndex: currentStepIndex,
-            branchStepCount: branchSteps.length
+            steps: [...steps.slice(0, start), ...choice.steps, ...steps.slice(start)],
+            branch: {choice, pickerIndex: currentStepIndex}
         });
-
-        // Advance to the first branch step
         get().nextStep()
+    },
+
+    returnToTopics: () => {
+        const {steps, currentStepIndex, branch} = get();
+        if (branch?.pickerIndex == null) return;
+        const {choice, pickerIndex} = branch;
+        const last = pickerIndex + choice.steps.length;
+        saveProgress(get());
+        steps[currentStepIndex]?.onExit?.();
+        steps[pickerIndex].onEnter?.();
+        // Remove only the inserted lessons, including when a topic is abandoned with Back.
+        set({
+            steps: [...steps.slice(0, pickerIndex + 1), ...steps.slice(last + 1)],
+            currentStepIndex: pickerIndex,
+            branch: null
+        });
+        startActionListener(steps[pickerIndex], true)
     }
 }));
 

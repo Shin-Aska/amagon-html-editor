@@ -42,7 +42,6 @@ import {useToastStore} from '../../store/toastStore'
 import {cloneBlockTree} from '../../templates/templateFactories'
 import type {Block, EditorLayout} from '../../store/types'
 import {createBlock} from '../../store/types'
-import AssetManager from '../AssetManager/AssetManager'
 import CredentialManager from '../CredentialManager/CredentialManager'
 import NewProjectWizard from '../NewProjectWizard/NewProjectWizard'
 import ExportDialog from '../ExportDialog/ExportDialog'
@@ -64,6 +63,7 @@ interface ToolbarProps {
     onToggleCodeEditor: () => void
     onSetEditorLayout: (layout: EditorLayout) => void
     onOpenThemeEditor: () => void
+    onOpenAssetManager: () => void
     onOpenPublish: () => void
     onOpenKeyboardShortcuts: () => void
 }
@@ -75,7 +75,8 @@ export default function Toolbar({
                                     onToggleLeftPanel,
                                     onToggleCodeEditor,
                                     onSetEditorLayout,
-    onOpenThemeEditor,
+                                    onOpenThemeEditor,
+                                    onOpenAssetManager,
                                     onOpenPublish,
                                     onOpenKeyboardShortcuts
                                 }: ToolbarProps): JSX.Element {
@@ -111,7 +112,6 @@ export default function Toolbar({
     const redo = useEditorStore((s) => s.redo);
     const getBlockById = useEditorStore((s) => s.getBlockById);
 
-    const [showAssetManager, setShowAssetManager] = useState(false);
     const [showCredentialManager, setShowCredentialManager] = useState(false);
     const [showSettings, setShowSettings] = useState(false);
     const [settingsInitialTab, setSettingsInitialTab] = useState<GlobalSettingsTab>('general');
@@ -542,7 +542,7 @@ export default function Toolbar({
                     <div className="toolbar-section toolbar-right">
                         <button
                             className="toolbar-btn"
-                            onClick={() => setShowAssetManager(true)}
+                            onClick={onOpenAssetManager}
                             title="Asset Manager"
                             aria-label="Open asset manager"
                             data-tutorial="asset-manager-btn"
@@ -724,10 +724,6 @@ export default function Toolbar({
                 </div>
                 {/* end toolbar-collapsible */}
             </div>
-
-            {showAssetManager && (
-                <AssetManager onClose={() => setShowAssetManager(false)}/>
-            )}
 
             {showNewProject && (
                 <NewProjectWizard onClose={() => setShowNewProject(false)}/>

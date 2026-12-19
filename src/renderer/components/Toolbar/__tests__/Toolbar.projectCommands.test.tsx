@@ -42,6 +42,7 @@ describe("Toolbar project commands", () => {
         onToggleCodeEditor={() => undefined}
         onSetEditorLayout={() => undefined}
         onOpenThemeEditor={() => undefined}
+        onOpenAssetManager={() => undefined}
         onOpenPublish={() => undefined}
         onOpenKeyboardShortcuts={() => undefined}
       />,
@@ -81,6 +82,7 @@ describe("Toolbar project commands", () => {
         onToggleCodeEditor={() => undefined}
         onSetEditorLayout={() => undefined}
         onOpenThemeEditor={() => undefined}
+        onOpenAssetManager={() => undefined}
         onOpenPublish={() => undefined}
         onOpenKeyboardShortcuts={() => undefined}
       />,

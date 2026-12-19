@@ -19,8 +19,22 @@
 }
 
 .tutorial-info-box[data-example] .tutorial-actions,
+.tour-welcome-options,
 .tutorial-info-box[data-example] .tour-example-header {
     flex-shrink: 0;
+}
+
+.tour-welcome-options {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.tour-welcome-options .tutorial-btn {
+    flex: 0 0 auto;
+    font-weight: 500;
+    padding-inline: 8px;
 }
 
 .tour-example-header, .tour-sample-bar, .tour-example-actions, .tour-instances li {
@@ -42,6 +56,7 @@
     font-weight: 500;
     color: var(--color-text-secondary);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 .tutorial-info-box[data-example] .tutorial-title { font-size: 1.25rem; padding: 0; }
@@ -99,7 +114,7 @@
 
 .tour-access {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
     gap: 8px;
     padding: 0;
     border: 0;

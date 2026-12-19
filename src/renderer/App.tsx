@@ -38,8 +38,7 @@ import {projectCommands, useProjectCommandState} from './project/projectCommands
 import KeyboardShortcutsHelp from './components/KeyboardShortcutsHelp/KeyboardShortcutsHelp'
 import WelcomeTourDialog from './components/Tutorial/WelcomeTourDialog'
 import TutorialOverlay from './components/Tutorial/TutorialOverlay'
-import {getTutorialSteps} from './components/Tutorial/tutorialSteps'
-import {mcpSteps} from './components/Tutorial/branches/mcpTutorial'
+import {getTutorialSteps, startMcpTour, whatsNewVersion} from './components/Tutorial/tutorialSteps'
 import {OPEN_KEYBOARD_SHORTCUTS_EVENT} from './constants/tutorialEvents'
 import {getTemplateByWidgetType, isTemplateWidgetType} from './templates/templateWidgets'
 
@@ -100,9 +99,11 @@ function App(): JSX.Element {
     const settingsLoaded = useAppSettingsStore((s) => s.loaded);
     const tutorialEnabled = useAppSettingsStore((s) => s.tutorialEnabled);
     const tutorialCompleted = useAppSettingsStore((s) => s.tutorialCompleted);
+    const lastWhatsNewVersion = useAppSettingsStore((s) => s.lastWhatsNewVersion);
     const saveSettings = useAppSettingsStore((s) => s.saveSettings);
     const startTutorial = useTutorialStore((s) => s.startTutorial);
     const isTutorialActive = useTutorialStore((s) => s.isActive);
+    const choosingTopic = useTutorialStore(s => !!s.steps[s.currentStepIndex]?.choices);
     const syncTutorialEnabled = useTutorialStore((s) => s.setTutorialEnabled);
     const syncTutorialCompleted = useTutorialStore((s) => s.setTutorialCompleted);
 
@@ -133,10 +134,19 @@ function App(): JSX.Element {
         if (!isProjectLoaded || !settingsLoaded || !shouldEvaluateWelcomeRef.current) return;
 
         shouldEvaluateWelcomeRef.current = false;
-        if (tutorialEnabled && !tutorialCompleted) {
-            setShowWelcomeTour(true)
+        if (!tutorialEnabled) return;
+        if (window.api?.mcp && lastWhatsNewVersion !== whatsNewVersion) {
+            startMcpTour('startup')
+        } else if (!tutorialCompleted) setShowWelcomeTour(true)
+    }, [isProjectLoaded, settingsLoaded, tutorialEnabled, tutorialCompleted, lastWhatsNewVersion]);
+
+    useEffect(() => {
+        // A topic can leave its modal open when the user navigates back to the picker.
+        if (choosingTopic || !isProjectLoaded) {
+            setShowPublish(false);
+            setShowAssetManager(false)
         }
-    }, [isProjectLoaded, settingsLoaded, tutorialEnabled, tutorialCompleted]);
+    }, [choosingTopic, isProjectLoaded]);
 
     const handleStartWelcomeTour = useCallback(() => {
         setShowWelcomeTour(false);
@@ -149,6 +159,7 @@ function App(): JSX.Element {
 
     const handleDontShowTourAgain = useCallback(() => {
         void saveSettings({tutorialEnabled: false, tutorialCompleted: true});
+        if (useTutorialStore.getState().isActive) useTutorialStore.getState().skipTutorial();
         setShowWelcomeTour(false)
     }, [saveSettings]);
 
@@ -570,6 +581,7 @@ function App(): JSX.Element {
                     onToggleCodeEditor={handleToggleCodeEditor}
                     onSetEditorLayout={setEditorLayout}
                     onOpenThemeEditor={() => setShowThemeEditor(true)}
+                    onOpenAssetManager={() => setShowAssetManager(true)}
                     onOpenPublish={() => setShowPublish(true)}
                     onOpenKeyboardShortcuts={() => setShowKeyboardShortcuts(true)}
                 />
@@ -684,14 +696,17 @@ function App(): JSX.Element {
                 onStartTour={handleStartWelcomeTour}
                 onStartMcpTour={window.api?.mcp ? () => {
                     setShowWelcomeTour(false);
-                    startTutorial(mcpSteps)
+                    startMcpTour('welcome')
                 } : undefined}
                 onSkipForNow={handleSkipWelcomeTour}
                 onDontShowAgain={handleDontShowTourAgain}
             />
 
             {/* Help owns Escape while open. Remounting returns focus to the current lesson. */}
-            {isTutorialActive && !showKeyboardShortcuts && <TutorialOverlay/>}
+            {isTutorialActive && !showKeyboardShortcuts && <TutorialOverlay
+                onStartEditorTour={handleStartWelcomeTour}
+                onDontShowAgain={handleDontShowTourAgain}
+            />}
 
             {commandPaletteOpen && (
                 <CommandPalette

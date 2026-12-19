@@ -69,7 +69,7 @@ export const publishSteps: TutorialStep[] = [
         id: 'completion',
         target: null,
         title: 'Publish Tutorial Complete!',
-        body: 'Return to Publish to Web when you’re ready to deploy. You can close the publishing dialog to keep editing locally.',
+        body: 'Choose <strong>More topics</strong> to close the publishing dialog and try another lesson, or <strong>Finish</strong> to stay in Publish to Web.',
         placement: 'bottom',
         arrowDirection: 'none',
         action: {type: 'none'},

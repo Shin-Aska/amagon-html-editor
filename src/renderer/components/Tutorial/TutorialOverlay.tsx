@@ -9,6 +9,8 @@ import './Tutorial.css'
 
 interface TutorialOverlayProps {
     queryElement?: (selector: string) => Element | null
+    onStartEditorTour: () => void
+    onDontShowAgain: () => void
 }
 
 interface SpotlightRect {
@@ -178,7 +180,7 @@ function resolveTarget(selector: string, queryElement: (selector: string) => Ele
     }
 }
 
-export default function TutorialOverlay({queryElement = defaultQueryElement}: TutorialOverlayProps): JSX.Element | null {
+export default function TutorialOverlay({queryElement = defaultQueryElement, onStartEditorTour, onDontShowAgain}: TutorialOverlayProps): JSX.Element | null {
     const isActive = useTutorialStore((s) => s.isActive);
     const currentStepIndex = useTutorialStore((s) => s.currentStepIndex);
     const steps = useTutorialStore((s) => s.steps);
@@ -497,6 +499,8 @@ export default function TutorialOverlay({queryElement = defaultQueryElement}: Tu
                 onNext={handleNext}
                 onBack={handleBack}
                 onSkip={skipTutorial}
+                onStartEditorTour={onStartEditorTour}
+                onDontShowAgain={onDontShowAgain}
                 style={step.target ? infoBoxPosition : {left: "50%", top: "50%", translate: "-50% -50%"}}
                 infoBoxRef={(element) => {
                     infoBoxElementRef.current = element

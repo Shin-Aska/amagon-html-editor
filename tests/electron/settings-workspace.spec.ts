@@ -67,6 +67,14 @@ test('settings dialogs keep a stable frame across every section', async () => {
                 await expect.poll(() => app.boundingBox()).toEqual(bounds);
                 const content = app.locator('.settings-workspace-content');
                 await expect.poll(() => content.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+                if (section === 'General') {
+                    const description = content.locator('.settings-tour-row .settings-label-desc');
+                    // The shortcuts should wrap before they squeeze the description into a column of single words.
+                    await expect.poll(() => description.evaluate(element =>
+                        element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)
+                    )).toBeLessThanOrEqual(2.1);
+                    await expect(content.getByRole('button', { name: 'Tutorial topics' })).toBeVisible();
+                }
                 await capture(harness, `settings-app-${width}-${section.replaceAll(' ', '-')}.png`, {
                     actions: [`Select ${section}`, `Resize to ${width}px`], state: 'App settings use the same fixed frame',
                 });

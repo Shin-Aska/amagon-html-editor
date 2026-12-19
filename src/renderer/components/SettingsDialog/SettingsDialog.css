@@ -129,13 +129,21 @@
   flex-shrink: 0;
 }
 
+.settings-tour-row {
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.settings-tour-row .settings-label {
+  min-width: min(100%, 15rem);
+  padding-right: 0;
+}
+
 .settings-tour-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   max-width: 100%;
-  justify-content: flex-end;
-  flex-shrink: 1;
 }
 
 .settings-inline-row {
@@ -614,6 +622,10 @@ body.dark .cred-pill--publisher {
 }
 
 @media (max-width: 480px) {
+  .settings-tour-actions {
+    flex-direction: column;
+  }
+
   .settings-dialog .settings-row,
   .settings-dialog .settings-inline-row {
     flex-direction: column;

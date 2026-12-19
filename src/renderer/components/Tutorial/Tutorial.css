@@ -410,6 +410,20 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
     line-height: 1.4;
 }
 
+.tutorial-choice-done {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--color-success);
+    font-weight: 600;
+    font-size: 0.78rem;
+    margin-top: 4px;
+}
+
+.tutorial-actions[data-end-of-topic] .tutorial-btn {
+    padding-inline: 9px;
+}
+
 .tutorial-choice-decline {
     align-self: center;
     margin-top: 8px;
@@ -425,6 +439,24 @@ body[data-tutorial-active] .panel-resize-handle-horizontal::after {
 
 .tutorial-choice-decline:hover {
     color: var(--tutorial-fg, #111827);
+}
+
+.tutorial-choices .tutorial-btn-primary {
+    flex: none;
+    width: 100%;
+    margin: 4px 0 0;
+}
+
+@media (max-height: 600px) {
+    .tutorial-choices {
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .tutorial-choice-card {
+        padding: 9px 10px;
+        column-gap: 10px;
+    }
 }
 
 @media (max-width: 720px) {
