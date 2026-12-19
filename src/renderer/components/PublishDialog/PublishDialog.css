@@ -138,7 +138,7 @@
 .publish-stepper-item.is-done .publish-stepper-bubble {
     border-color: var(--color-accent, #1e66f5);
     background: var(--color-accent, #1e66f5);
-    color: white;
+    color: var(--color-on-accent);
 }
 
 .publish-stepper-item.is-current .publish-stepper-bubble {
@@ -726,7 +726,7 @@
 .publish-btn-primary {
     padding: 0.45rem 1.1rem;
     background: var(--color-accent, #1e66f5);
-    color: white;
+    color: var(--color-on-accent);
     border: none;
     border-radius: var(--radius-sm, 4px);
     cursor: pointer;

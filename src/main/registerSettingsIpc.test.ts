@@ -31,6 +31,24 @@ const invoke = (handlers: ReadonlyMap<string, Handler>, channel: string, argumen
 };
 
 describe("settings IPC registration", () => {
+  it("keeps settings available if the native icon cannot be updated", async () => {
+    const {handlers} = setup({
+      onAppearance: () => { throw new Error("Icon unavailable"); },
+      readFile: async () => '{"theme":"light","zoom":1.2}',
+    });
+    await expect(invoke(handlers, "app:getSettings")).resolves.toEqual({success: true, settings: {theme: "light", zoom: 1.2}});
+    await expect(invoke(handlers, "app:saveSettings", {theme: "dark"})).resolves.toEqual({success: true});
+  });
+
+  it("updates the native icon from saved modes and ignores unrelated settings", async () => {
+    const onAppearance = vi.fn();
+    const {handlers} = setup({onAppearance, readFile: async () => '{"theme":"light"}'});
+    await invoke(handlers, "app:getSettings");
+    await invoke(handlers, "app:saveSettings", {theme: "dark"});
+    await invoke(handlers, "app:saveSettings", {theme: "unknown"});
+    await invoke(handlers, "app:saveSettings", {tutorialEnabled: false});
+    expect(onAppearance.mock.calls).toEqual([["light"], ["dark"]]);
+  });
   it.each([
     ["a foreign WebContents", ipc.foreignEvent],
     ["a same-WebContents child frame", ipc.childFrameEvent],

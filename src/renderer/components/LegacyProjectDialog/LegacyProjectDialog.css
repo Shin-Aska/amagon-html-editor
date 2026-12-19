@@ -87,7 +87,7 @@
 
 .legacy-project-dialog .legacy-project-convert:not(:disabled) {
   background: var(--color-accent);
-  color: var(--color-bg-primary);
+  color: var(--color-on-accent);
 }
 .asset-review-tabs, .asset-review-actions, .asset-review-pagination {
   display: flex;

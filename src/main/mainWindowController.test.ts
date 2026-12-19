@@ -66,7 +66,7 @@ describe("main window controller", () => {
     await controller.createWindow();
     expect(controller.getLifecycleController()).not.toBe(firstLifecycle);
     expect(options).toHaveLength(2);
-    expect(options[0]).toEqual(expect.objectContaining({ width: 1400, height: 900, title: "Amagon" }));
+    expect(options[0]).toEqual(expect.objectContaining({ width: 1400, height: 900, title: "Amagon 2" }));
     expect(controller.getMainWindow()?.loadFile).toHaveBeenCalledWith(expect.stringMatching(/renderer[\\/]index\.html$/));
   });
 

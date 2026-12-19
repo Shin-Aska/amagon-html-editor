@@ -142,7 +142,7 @@ describe("live editor connection", () => {
     connection = createEditorSession({ ...context, mode: "read" });
     const { revision: base } = await read({ name: "list_ui_themes", args: {} });
     expect(await read({ name: "get_ui_theme", args: { themeId: "classic" } })).toMatchObject({
-      builtin: true, theme: BUILTIN_APP_THEMES[0], revision: base,
+      builtin: true, theme: BUILTIN_APP_THEMES.find(theme => theme.id === "classic"), revision: base,
     });
     expect(await connection.run({ name: "set_ui_mode", args: { revision: String(base), mode: "light" } })).toHaveProperty("error");
     expect(await connection.run({ name: "delete_widget_type", args: { revision: String(base), type: "custom-offer" } })).toHaveProperty("error");
@@ -657,7 +657,7 @@ describe("app-wide UI themes", () => {
     expect(app()).toMatchObject({ theme: "light", appColorTheme: "classic" });
     await approve({ name: "apply_ui_theme", args: { revision: await revision(), themeId } });
     await approve({ name: "delete_ui_theme", args: { revision: await revision(), themeId } });
-    expect(app()).toMatchObject({ appColorTheme: "classic", customAppThemes: [] });
+    expect(app()).toMatchObject({ appColorTheme: "amagon-2", customAppThemes: [] });
     expect(saveSettings).toHaveBeenCalledTimes(6);
     expect(project().settings).toBe(site);
     expect(editor().history).toBe(history);

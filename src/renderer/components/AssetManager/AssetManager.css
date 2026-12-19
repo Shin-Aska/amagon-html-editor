@@ -95,7 +95,7 @@
 
 .am-btn-primary {
     background-color: var(--color-accent, #0d6efd);
-    color: white;
+    color: var(--color-on-accent);
     border: none;
     padding: 7px 14px;
     border-radius: 4px;
@@ -106,7 +106,7 @@
 }
 
 .am-btn-primary:hover:not(:disabled) {
-    background-color: #0b5ed7;
+    background-color: var(--color-accent-hover);
 }
 
 .am-btn-primary:disabled {
@@ -358,7 +358,7 @@
 
 .am-filter-btn.active {
     background-color: var(--color-bg-surface, #3c3c3c);
-    color: white;
+    color: var(--color-text-primary);
 }
 
 .am-video-thumbnail {

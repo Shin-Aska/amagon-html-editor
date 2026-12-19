@@ -8,18 +8,8 @@ const profile = mkdtempSync(path.join(os.tmpdir(), 'amagon-icon-generator-'));
 app.setPath('userData', profile);
 app.whenReady().then(async () => {
   const {LINUX_ICON_SIZES, pngSize, verifyIconSet} = await import('./linuxIconContract.mjs');
-  const ico = readFileSync(path.resolve('assets/app.ico'));
-  const frames = [];
-  for (let index = 0; index < ico.readUInt16LE(4); index++) {
-    const entry = 6 + index * 16;
-    const length = ico.readUInt32LE(entry + 8);
-    const offset = ico.readUInt32LE(entry + 12);
-    const bytes = ico.subarray(offset, offset + length);
-    if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) frames.push(bytes);
-  }
-  frames.sort((left, right) => pngSize(right).width - pngSize(left).width);
-  const master = frames[0];
-  if (!master || pngSize(master).width !== pngSize(master).height) throw new Error('The ICO must contain square PNG artwork');
+  const master = readFileSync(path.resolve('assets/app.png'));
+  if (pngSize(master).width !== pngSize(master).height) throw new Error('Expected a square PNG master');
   const image = nativeImage.createFromBuffer(master);
   if (image.isEmpty()) throw new Error('Could not decode the existing application icon');
   const directory = path.resolve('assets/icons');

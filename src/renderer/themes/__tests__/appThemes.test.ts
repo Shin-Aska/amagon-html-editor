@@ -10,8 +10,8 @@ import {
 } from "../appThemes";
 
 describe("app themes", () => {
-  it("ships six complete light/dark palettes with readable body text", () => {
-    expect(BUILTIN_APP_THEMES).toHaveLength(6);
+  it("ships seven complete light/dark palettes with readable body text", () => {
+    expect(BUILTIN_APP_THEMES).toHaveLength(7);
     for (const theme of BUILTIN_APP_THEMES)
       for (const mode of ["light", "dark"] as const) {
         expect(Object.keys(theme[mode]).sort()).toEqual(
@@ -68,6 +68,6 @@ describe("app themes", () => {
     ]);
     expect(normalized).toHaveLength(1);
     expect(normalized[0].id).toBe("mine");
-    expect(resolveAppTheme("missing", normalized).id).toBe("classic");
+    expect(resolveAppTheme("missing", normalized).id).toBe("amagon-2");
   });
 });

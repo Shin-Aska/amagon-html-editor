@@ -139,7 +139,7 @@ export const editorTools = {
   set_ui_mode: tool("Switch the app and code editor between the active UI theme's light and dark palettes.", z.strictObject({
     revision, mode: uiMode,
   }), true),
-  delete_ui_theme: tool("Delete a custom app-wide UI theme. Deleting the active theme switches to Amagon Classic.", z.strictObject({
+  delete_ui_theme: tool("Delete a custom app-wide UI theme. Deleting the active theme restores the Amagon 2 default (Prism and Overprint).", z.strictObject({
     revision, themeId: id,
   }), true),
   update_css: tool("Replace styles.css, or provide fileId for a named theme stylesheet from get_theme.", z.strictObject({

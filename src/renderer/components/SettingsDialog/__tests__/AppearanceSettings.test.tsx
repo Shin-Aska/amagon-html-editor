@@ -13,7 +13,7 @@ let container: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   useAppSettingsStore.setState({
     theme: "dark",
-    appColorTheme: "classic",
+    appColorTheme: "amagon-2",
     customAppThemes: [],
   });
   applyAppPalette("dark", BUILTIN_APP_THEMES[0].dark);
@@ -38,7 +38,7 @@ it("keeps previews temporary, cancels on close, and saves both variants as a cus
   expect(document.body.style.getPropertyValue("--color-accent")).toBe(
     BUILTIN_APP_THEMES[2].dark.accent,
   );
-  expect(useAppSettingsStore.getState().appColorTheme).toBe("classic");
+  expect(useAppSettingsStore.getState().appColorTheme).toBe("amagon-2");
   act(() => button("Cancel").click());
   expect(document.body.style.getPropertyValue("--color-accent")).toBe(
     BUILTIN_APP_THEMES[0].dark.accent,
@@ -84,6 +84,6 @@ it("supports rename, duplicate and delete without changing built-ins", async () 
   ).toBe("Renamed");
   act(() => button("Delete Renamed").click());
   await act(async () => button("Delete theme").click());
-  expect(useAppSettingsStore.getState().appColorTheme).toBe("classic");
+  expect(useAppSettingsStore.getState().appColorTheme).toBe("amagon-2");
   expect(BUILTIN_APP_THEMES[1].name).toBe("Graphite");
 });

@@ -3,6 +3,7 @@ import { useAppSettingsStore } from "../../store/appSettingsStore";
 import {
   APP_TOKEN_LABELS,
   BUILTIN_APP_THEMES,
+  DEFAULT_APP_THEME_ID,
   MAX_CUSTOM_APP_THEMES,
   applyAppPalette,
   contrastRatio,
@@ -166,7 +167,7 @@ export default function AppearanceSettings(): JSX.Element {
               onClick={() => {
                 void save({
                   customAppThemes: custom.filter((t) => t.id !== theme.id),
-                  appColorTheme: active === theme.id ? "classic" : active,
+                  appColorTheme: active === theme.id ? DEFAULT_APP_THEME_ID : active,
                 });
                 setDeleteId(null);
               }}
@@ -190,7 +191,7 @@ export default function AppearanceSettings(): JSX.Element {
       {!draft ? (
         <>
           <div className="appearance-heading">
-            <h3>Mode</h3>
+            <h3>Mode{active === DEFAULT_APP_THEME_ID && (mode === "dark" ? " · Prism" : " · Overprint")}</h3>
             <div className="theme-toggle">
               {(["light", "dark"] as const).map((m) => (
                 <button

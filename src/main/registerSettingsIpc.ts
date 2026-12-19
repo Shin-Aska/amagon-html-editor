@@ -14,6 +14,7 @@ export interface SettingsIpcContext {
   readonly getUserDataPath: () => string;
   readonly readFile: (filePath: string, encoding: "utf-8") => Promise<string>;
   readonly writeFile: (filePath: string, data: string, encoding: "utf-8") => Promise<unknown>;
+  readonly onAppearance?: (mode: "light" | "dark") => void;
   readonly isEncryptionSecure: () => boolean;
 }
 
@@ -24,6 +25,13 @@ const parseObject = (raw: string): JsonObject => JSON.parse(raw);
 const errorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 export const registerSettingsIpc = (context: SettingsIpcContext): void => {
+  const updateIcon = (mode: "light" | "dark") => {
+    try {
+      context.onAppearance?.(mode);
+    } catch {
+      // A missing platform icon must never mask loaded preferences or a successful write.
+    }
+  };
   context.handle("app:getVersion", (event) => {
     assertTrustedMainFrame(event, context.getMainWindow());
     return { success: true, version: context.getVersion() };
@@ -33,6 +41,7 @@ export const registerSettingsIpc = (context: SettingsIpcContext): void => {
     assertTrustedMainFrame(event, context.getMainWindow());
     try {
       const settings = parseObject(await context.readFile(settingsPath(context), "utf-8"));
+      updateIcon(settings?.theme === "light" ? "light" : "dark");
       return { success: true, settings };
     } catch {
       return { success: true, settings: null };
@@ -51,6 +60,7 @@ export const registerSettingsIpc = (context: SettingsIpcContext): void => {
       }
       const updated = { ...existing, ...patch };
       await context.writeFile(filePath, JSON.stringify(updated, null, 2), "utf-8");
+      if (patch.theme === "light" || patch.theme === "dark") updateIcon(patch.theme);
       return { success: true };
     } catch (error) {
       return { success: false, error: errorMessage(error) };

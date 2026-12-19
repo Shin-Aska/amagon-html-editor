@@ -158,6 +158,11 @@ function registerIpcHandlers(): void {
     handle: (channel, handler) => ipcMain.handle(channel, handler),
     getMainWindow: windowController.getMainWindow,
     getVersion: () => app.getVersion(),
+    onAppearance: (mode) => {
+      const window = windowController.getMainWindow();
+      if (!window || window.isDestroyed() || process.platform === "darwin") return;
+      window.setIcon(path.join(__dirname, "../../assets", mode === "light" ? "overprint.png" : "icons/256x256.png"));
+    },
     getUserDataPath: () => app.getPath("userData"),
     readFile: fs.readFile,
     writeFile: fs.writeFile,

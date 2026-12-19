@@ -242,7 +242,7 @@
 
 .theme-btn-primary {
     background: var(--color-accent);
-    color: white;
+    color: var(--color-on-accent);
     border-color: var(--color-accent);
 }
 
@@ -473,7 +473,7 @@
     padding: 2px 6px;
     border-radius: var(--radius-sm);
     background: var(--color-accent);
-    color: white;
+    color: var(--color-on-accent);
 }
 
 /* Preset actions */

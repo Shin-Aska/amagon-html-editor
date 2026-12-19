@@ -1,7 +1,7 @@
 import type { EditorRequest } from "../../shared/editor/tools";
 import { useAppSettingsStore, type AppSettings } from "../store/appSettingsStore";
 import {
-  APP_TOKEN_LABELS, BUILTIN_APP_THEMES, MAX_CUSTOM_APP_THEMES, contrastRatio, parseAppTheme,
+  APP_TOKEN_LABELS, BUILTIN_APP_THEMES, DEFAULT_APP_THEME_ID, MAX_CUSTOM_APP_THEMES, contrastRatio, parseAppTheme,
   type AppColorTheme,
 } from "../themes/appThemes";
 import { checkText } from "../../shared/editor/validation";
@@ -76,7 +76,7 @@ export function uiThemeProposal(request: ThemeEdit): Proposal {
       prior = item.theme;
       label = "Delete UI theme “" + prior.name + "”";
       next.customAppThemes = customAppThemes.filter(t => t.id !== item.theme.id);
-      if (appColorTheme === prior.id) next.appColorTheme = "classic";
+      if (appColorTheme === prior.id) next.appColorTheme = DEFAULT_APP_THEME_ID;
       break;
     }
     case "apply_ui_theme": {

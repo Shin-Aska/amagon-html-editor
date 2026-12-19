@@ -35,34 +35,51 @@ const palette = (dark: boolean, colors: string[]): AppPalette => {
     syntaxKeyword: dark ? "#cba6f7" : "#7c3f9a",
   };
 };
+export const DEFAULT_APP_THEME_ID = "amagon-2";
 export const BUILTIN_APP_THEMES: readonly AppColorTheme[] = [
   {
-    id: "classic",
-    name: "Amagon Classic",
-    light: palette(false, [
-      "#eff1f5",
-      "#e6e9ef",
-      "#dce0e8",
-      "#bcc0cc",
-      "#4c4f69",
-      "#6c6f85",
-      "#73778a",
-      "#ccd0da",
-      "#1e66f5",
-      "#405bc9",
-    ]),
-    dark: palette(true, [
-      "#1e1e2e",
-      "#181825",
-      "#313244",
-      "#45475a",
-      "#cdd6f4",
-      "#a6adc8",
-      "#9399b0",
-      "#45475a",
-      "#89b4fa",
-      "#74c7ec",
-    ]),
+    id: DEFAULT_APP_THEME_ID,
+    name: "Amagon 2 · Prism & Overprint",
+    light: {
+      bgPrimary: "#FBF7EE",
+      bgSecondary: "#F3EEE4",
+      bgSurface: "#FFFDF8",
+      bgHover: "#ECE6DB",
+      textPrimary: "#201D19",
+      textSecondary: "#504C44",
+      textMuted: "#686158",
+      border: "#D6CFC1",
+      accent: "#BF3011",
+      accentHover: "#A1250C",
+      selection: "#FFDCCA",
+      danger: "#AE1541",
+      success: "#216243",
+      warning: "#835300",
+      syntaxTag: "#B1320C",
+      syntaxString: "#146343",
+      syntaxComment: "#6A6259",
+      syntaxKeyword: "#743B85"
+    },
+    dark: {
+      bgPrimary: "#0D111B",
+      bgSecondary: "#131925",
+      bgSurface: "#1D2534",
+      bgHover: "#29364B",
+      textPrimary: "#F5FAFF",
+      textSecondary: "#CAD6E8",
+      textMuted: "#9FAFC6",
+      border: "#324259",
+      accent: "#78C8FF",
+      accentHover: "#A3D9FF",
+      selection: "#203F62",
+      danger: "#FF91A0",
+      success: "#74E3C2",
+      warning: "#FDD589",
+      syntaxTag: "#78C8FF",
+      syntaxString: "#8DEBD1",
+      syntaxComment: "#A2B2CB",
+      syntaxKeyword: "#BBAAFF"
+    }
   },
   {
     id: "graphite",
@@ -204,6 +221,34 @@ export const BUILTIN_APP_THEMES: readonly AppColorTheme[] = [
       "#f4d4a4",
     ]),
   },
+  {
+    id: "classic",
+    name: "Amagon Classic",
+    light: palette(false, [
+      "#eff1f5",
+      "#e6e9ef",
+      "#dce0e8",
+      "#bcc0cc",
+      "#4c4f69",
+      "#6c6f85",
+      "#73778a",
+      "#ccd0da",
+      "#1e66f5",
+      "#405bc9",
+    ]),
+    dark: palette(true, [
+      "#1e1e2e",
+      "#181825",
+      "#313244",
+      "#45475a",
+      "#cdd6f4",
+      "#a6adc8",
+      "#9399b0",
+      "#45475a",
+      "#89b4fa",
+      "#74c7ec",
+    ]),
+  },
 ];
 export const APP_CSS_TOKENS: Record<AppToken, string> = {
   bgPrimary: "bg-primary",
@@ -238,6 +283,11 @@ export function resolveAppTheme(
 export function applyAppPalette(mode: AppMode, colors: AppPalette): void {
   document.body.classList.toggle("dark", mode === "dark");
   document.body.style.colorScheme = mode;
+  document.body.style.setProperty(
+    "--color-on-accent",
+    contrastRatio(colors.accent, "#ffffff") > contrastRatio(colors.accent, "#0d111b")
+      ? "#ffffff" : "#0d111b",
+  );
   for (const key of Object.keys(APP_CSS_TOKENS) as AppToken[])
     document.body.style.setProperty(
       `--color-${APP_CSS_TOKENS[key]}`,

@@ -63,7 +63,7 @@
 .theme-font-filter-tab.active {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: white;
+  color: var(--color-on-accent);
 }
 
 .theme-font-search {

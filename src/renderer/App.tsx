@@ -32,6 +32,7 @@ import {useKeyboardShortcuts} from './hooks/useKeyboardShortcuts'
 import type {Block} from './store/types'
 import {createBlock} from './store/types'
 import {createRegisteredBlock} from './editor/registeredBlock'
+import {useAppIcon} from './brand/Brand'
 import WelcomeScreen from './components/WelcomeScreen/WelcomeScreen'
 import {getApi} from './utils/api'
 import {projectCommands, useProjectCommandState} from './project/projectCommands'
@@ -63,13 +64,14 @@ const DialogLoader = () => (
         background: 'rgba(0,0,0,0.5)',
         zIndex: 9999
     }}>
-        <div style={{padding: 20, background: '#1e1e2e', borderRadius: 8}}>
+        <div style={{padding: 20, background: 'var(--color-bg-secondary)', borderRadius: 8}}>
             Loading...
         </div>
     </div>
 );
 
 function App(): JSX.Element {
+    useAppIcon();
     const legacyConversionRequest = useLegacyConversionPrompt(state => state.request);
     const api = getApi();
     const projectCommandState = useProjectCommandState();
@@ -754,15 +756,6 @@ function App(): JSX.Element {
                     <ThemeEditor
                         isOpen={showThemeEditor}
                         onClose={() => setShowThemeEditor(false)}
-                    />
-                )}
-            </Suspense>
-
-            <Suspense fallback={<DialogLoader/>}>
-                {showAbout && (
-                    <AboutAmagon
-                        isOpen={showAbout}
-                        onClose={() => setShowAbout(false)}
                     />
                 )}
             </Suspense>

@@ -1,6 +1,6 @@
 import {create} from 'zustand'
 import {getApi} from '../utils/api'
-import {applyAppPalette, normalizeCustomAppThemes, resolveAppTheme, type AppColorTheme} from '../themes/appThemes'
+import {applyAppPalette, DEFAULT_APP_THEME_ID, normalizeCustomAppThemes, resolveAppTheme, type AppColorTheme} from '../themes/appThemes'
 import {DEFAULT_CODE_PREFERENCES, normalizeCodePreferences, type CodePreferences} from '../utils/codePreferences'
 import type {EditorLayout} from './types'
 import {isMotionPreviewMode, type MotionPreviewMode} from '../utils/motionPreview'
@@ -8,6 +8,7 @@ import {isMotionPreviewMode, type MotionPreviewMode} from '../utils/motionPrevie
 export interface AppSettings {
     theme: 'light' | 'dark'
     appColorTheme: string
+    appColorThemeVersion: 2
     customAppThemes: AppColorTheme[]
     codePreferences: CodePreferences
     defaultLayout: EditorLayout
@@ -42,7 +43,8 @@ type AppSettingsStore = AppSettingsState & AppSettingsActions
 
 const DEFAULT_SETTINGS: AppSettings = {
     theme: 'dark',
-    appColorTheme: 'classic',
+    appColorTheme: DEFAULT_APP_THEME_ID,
+    appColorThemeVersion: 2,
     customAppThemes: [],
     codePreferences: DEFAULT_CODE_PREFERENCES,
     defaultLayout: 'standard',
@@ -77,12 +79,16 @@ export const useAppSettingsStore = create<AppSettingsStore>((set, get) => ({
                 const libraryPreviewMode = result.settings.libraryPreviewMode === 'classic' ? 'classic' : 'live';
                 const libraryPreviewCacheSlots = normalizePreviewCacheSlots(result.settings.libraryPreviewCacheSlots);
                 const customAppThemes = normalizeCustomAppThemes(result.settings.customAppThemes);
-                const appColorTheme = resolveAppTheme(result.settings.appColorTheme, customAppThemes).id;
+                // Earlier versions wrote 'classic' even if the user never chose a theme.
+                // After the first v2 save, explicitly choosing Classic must survive a restart.
+                const savedTheme = result.settings.appColorTheme;
+                const appColorTheme = savedTheme === 'classic' && result.settings.appColorThemeVersion !== 2
+                    ? DEFAULT_APP_THEME_ID : resolveAppTheme(savedTheme, customAppThemes).id;
                 const theme = result.settings.theme === 'light' ? 'light' : 'dark';
                 const codePreferences = normalizeCodePreferences(result.settings.codePreferences);
                 const completedTopicIds = Array.isArray(result.settings.completedTopicIds)
                     ? result.settings.completedTopicIds.filter((id: unknown) => typeof id === 'string') : [];
-                set({...DEFAULT_SETTINGS, ...result.settings, theme, customAppThemes, appColorTheme, codePreferences,
+                set({...DEFAULT_SETTINGS, ...result.settings, appColorThemeVersion: 2, theme, customAppThemes, appColorTheme, codePreferences,
                     completedTopicIds, motionPreviewMode, libraryPreviewMode, libraryPreviewCacheSlots, loaded: true})
             } else {
                 set({...DEFAULT_SETTINGS, loaded: true})
@@ -100,6 +106,7 @@ export const useAppSettingsStore = create<AppSettingsStore>((set, get) => ({
         const nextSettings: AppSettings = {
             theme: patch.theme ?? current.theme,
             appColorTheme: patch.appColorTheme ?? current.appColorTheme,
+            appColorThemeVersion: 2,
             customAppThemes: normalizeCustomAppThemes(patch.customAppThemes ?? current.customAppThemes),
             codePreferences: normalizeCodePreferences(patch.codePreferences ?? current.codePreferences),
             defaultLayout: patch.defaultLayout ?? current.defaultLayout,

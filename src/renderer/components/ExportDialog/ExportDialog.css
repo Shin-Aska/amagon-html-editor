@@ -201,7 +201,7 @@
 .export-btn-primary {
     padding: 7px 18px;
     background-color: var(--accent-color, #0d6efd);
-    color: white;
+    color: var(--color-on-accent);
     border: none;
     border-radius: 4px;
     cursor: pointer;

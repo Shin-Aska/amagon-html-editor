@@ -375,7 +375,7 @@ body.dark .settings-select:focus {
 .settings-btn-primary {
   border: 1px solid transparent;
   background: var(--color-accent);
-  color: white;
+  color: var(--color-on-accent);
 }
 
 .settings-btn-primary:hover {
@@ -672,7 +672,7 @@ body.dark .cred-pill--publisher {
 .settings-dialog .theme-toggle .theme-btn.active {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: var(--color-bg-secondary);
+  color: var(--color-on-accent);
 }
 
 .settings-dialog .settings-workspace-footer .settings-btn-primary {

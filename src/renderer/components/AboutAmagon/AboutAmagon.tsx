@@ -1,6 +1,6 @@
 import {useEffect} from 'react'
 import {ExternalLink, Heart, Info, Star, X} from 'lucide-react'
-import appLogo from '../../../../assets/app.png'
+import {Brand} from '../../brand/Brand'
 import './AboutAmagon.css'
 
 interface AboutAmagonProps {
@@ -36,10 +36,8 @@ export default function AboutAmagon({isOpen, onClose}: AboutAmagonProps): JSX.El
 
                 <div className="about-content">
                     <div className="about-brand">
-                        <div className="about-logo">
-                            <img src={appLogo} alt="Amagon Logo"/>
-                        </div>
-                        <h3>Amagon HTML Editor</h3>
+                        <h3><Brand/></h3>
+                        <strong>Design visually. Own the HTML.</strong>
                     </div>
 
                     <p className="about-description">

@@ -1,15 +1,47 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useAppSettingsStore } from "../appSettingsStore";
+import { useAppSettingsStore, type AppSettings } from "../appSettingsStore";
 import { BUILTIN_APP_THEMES } from "../../themes/appThemes";
 const api = vi.hoisted(() => ({
   getSettings: vi.fn(),
-  saveSettings: vi.fn(async () => ({ success: true })),
+  saveSettings: vi.fn(async (_settings: AppSettings) => ({ success: true })),
 }));
 vi.mock("../../utils/api", () => ({ getApi: () => ({ app: api }) }));
 beforeEach(() => {
   api.saveSettings.mockClear();
 });
 describe("appearance preferences", () => {
+  it("opens in Prism and keeps Overprint on reload", async () => {
+    const settings = useAppSettingsStore.getState;
+    api.getSettings.mockResolvedValue({ success: true, settings: null });
+    await settings().loadSettings();
+    expect(settings()).toMatchObject({ theme: "dark", appColorTheme: "amagon-2" });
+    expect(document.body.style.getPropertyValue("--color-accent")).toBe("#78C8FF");
+    expect(document.body.style.getPropertyValue("--color-on-accent")).toBe("#0d111b");
+    await settings().saveSettings({ theme: "light" });
+    const saved = api.saveSettings.mock.lastCall;
+    api.getSettings.mockResolvedValue({ success: true, settings: saved?.[0] });
+    await settings().loadSettings();
+    expect(settings().theme).toBe("light");
+    expect(document.body.style.getPropertyValue("--color-bg-primary")).toBe("#FBF7EE");
+    expect(document.body.style.getPropertyValue("--color-accent")).toBe("#BF3011");
+    expect(document.body.style.getPropertyValue("--color-on-accent")).toBe("#ffffff");
+  });
+  it("upgrades the old default but respects a subsequent explicit Classic selection", async () => {
+    const settings = useAppSettingsStore.getState;
+    api.getSettings.mockResolvedValue({ success: true, settings: { theme: "light", appColorTheme: "classic" } });
+    await settings().loadSettings();
+    expect(settings()).toMatchObject({ theme: "light", appColorTheme: "amagon-2" });
+    await settings().saveSettings({ appColorTheme: "classic" });
+    const saved = api.saveSettings.mock.lastCall;
+    api.getSettings.mockResolvedValue({ success: true, settings: saved?.[0] });
+    await settings().loadSettings();
+    expect(settings()).toMatchObject({ theme: "light", appColorTheme: "classic" });
+  });
+  it("leaves existing non-default palettes alone", async () => {
+    api.getSettings.mockResolvedValue({ success: true, settings: { theme: "dark", appColorTheme: "forest" } });
+    await useAppSettingsStore.getState().loadSettings();
+    expect(useAppSettingsStore.getState().appColorTheme).toBe("forest");
+  });
   it("loads a custom family and applies the resolved mode without CSS injection", async () => {
     const custom = {
       ...BUILTIN_APP_THEMES[2],
@@ -72,7 +104,7 @@ describe("appearance preferences", () => {
     await useAppSettingsStore.getState().loadSettings();
     expect(useAppSettingsStore.getState()).toMatchObject({
       theme: "dark",
-      appColorTheme: "classic",
+      appColorTheme: "amagon-2",
       customAppThemes: [],
       codePreferences: {
         fontSize: 13,

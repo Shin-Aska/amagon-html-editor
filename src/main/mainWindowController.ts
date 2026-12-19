@@ -43,7 +43,8 @@ export const createMainWindowController = <TWindow extends ManagedWindow>(
       height: 900,
       minWidth: 900,
       minHeight: 600,
-      title: "Amagon",
+      title: "Amagon 2",
+      backgroundColor: "#0D111B",
       icon: path.join(
         context.moduleDirectory,
         context.platform === "win32" ? "../../assets/app.ico"

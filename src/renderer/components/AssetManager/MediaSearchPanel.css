@@ -37,7 +37,7 @@
 .msp-search-btn {
     padding: 8px 16px;
     background-color: var(--color-accent, #0d6efd);
-    color: white;
+    color: var(--color-on-accent);
     border: none;
     border-radius: 4px;
     cursor: pointer;
@@ -47,7 +47,7 @@
 }
 
 .msp-search-btn:hover:not(:disabled) {
-    background-color: #0b5ed7;
+    background-color: var(--color-accent-hover);
 }
 
 .msp-search-btn:disabled {
@@ -304,7 +304,7 @@
 .msp-btn-primary {
     padding: 8px 16px;
     background-color: var(--color-accent, #0d6efd);
-    color: white;
+    color: var(--color-on-accent);
     border: none;
     border-radius: 4px;
     cursor: pointer;
@@ -314,7 +314,7 @@
 }
 
 .msp-btn-primary:hover {
-    background-color: #0b5ed7;
+    background-color: var(--color-accent-hover);
 }
 
 .msp-btn-secondary {
