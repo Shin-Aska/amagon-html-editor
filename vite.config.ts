@@ -15,10 +15,16 @@ export default defineConfig({
   publicDir: '../../public',
   server: {
     fs: {
-      allow: [resolve(__dirname, 'src')]
+      allow: [resolve(__dirname, 'src'), resolve(__dirname, 'node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon')]
     }
   },
   build: {
-    outDir: '../../dist'
+    outDir: '../../dist',
+    rollupOptions: {
+      input: {
+        index: resolve(__dirname, 'src/renderer/index.html'),
+        canvas: resolve(__dirname, 'src/renderer/canvas.html')
+      }
+    }
   }
 })

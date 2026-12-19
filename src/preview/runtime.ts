@@ -83,6 +83,8 @@ function ensureOverlayRoot(): HTMLDivElement {
 }
 
 let layoutOutlinesEnabled = false;
+// Editor chrome is independent of the authored page's classes and color scheme.
+let editorDark = true;
 let frameworkReadyPromise: Promise<void> = Promise.resolve();
 let latestRenderRequestId = 0;
 
@@ -293,6 +295,10 @@ function startTailwindCssOrdering(): void {
     window.setTimeout(ensureEditorCssOrder, 250)
 }
 
+// Desktop has a local asset protocol. Browser builds serve the same resources through Vite.
+const frameworkBase = window.location.protocol === 'file:' || window.navigator.userAgent.includes('Electron/')
+    ? 'app-framework://asset/' : new URL('./frameworks/', window.location.href).href;
+
 async function setFramework(framework: 'bootstrap-5' | 'tailwind' | 'vanilla'): Promise<void> {
     removeFrameworkAsset('editor-framework-bootstrap-css');
     removeFrameworkAsset('editor-framework-bootstrap-icons-css');
@@ -302,9 +308,9 @@ async function setFramework(framework: 'bootstrap-5' | 'tailwind' | 'vanilla'): 
 
     if (framework === 'bootstrap-5') {
         await Promise.all([
-            upsertFrameworkLink('editor-framework-bootstrap-css', 'app-framework://asset/bootstrap/5.3.8/css/bootstrap.min.css'),
-            upsertFrameworkLink('editor-framework-bootstrap-icons-css', 'app-framework://asset/bootstrap-icons/1.13.2/css/bootstrap-icons.min.css'),
-            upsertFrameworkScript('editor-framework-bootstrap-js', 'app-framework://asset/bootstrap/5.3.8/js/bootstrap.bundle.min.js', true)
+            upsertFrameworkLink('editor-framework-bootstrap-css', frameworkBase + 'bootstrap/5.3.8/css/bootstrap.min.css'),
+            upsertFrameworkLink('editor-framework-bootstrap-icons-css', frameworkBase + 'bootstrap-icons/1.13.2/css/bootstrap-icons.min.css'),
+            upsertFrameworkScript('editor-framework-bootstrap-js', frameworkBase + 'bootstrap/5.3.8/js/bootstrap.bundle.min.js', true)
         ]);
         ensureEditorCssOrder();
         return
@@ -312,8 +318,8 @@ async function setFramework(framework: 'bootstrap-5' | 'tailwind' | 'vanilla'): 
 
     if (framework === 'tailwind') {
         await Promise.all([
-            upsertFrameworkLink('editor-framework-bootstrap-icons-css', 'app-framework://asset/bootstrap-icons/1.13.2/css/bootstrap-icons.min.css'),
-            upsertFrameworkScript('editor-framework-tailwind-js', 'app-framework://asset/tailwind/tailwindcss-browser.js')
+            upsertFrameworkLink('editor-framework-bootstrap-icons-css', frameworkBase + 'bootstrap-icons/1.13.2/css/bootstrap-icons.min.css'),
+            upsertFrameworkScript('editor-framework-tailwind-js', frameworkBase + 'tailwind/tailwindcss-browser.js')
         ]);
         startTailwindCssOrdering();
         ensureEditorCssOrder();
@@ -619,11 +625,7 @@ export function handleEditorMessage(event: MessageEvent): void {
             setPageThemeMode((data as { mode?: 'device' | 'light' | 'dark' }).mode ?? 'device');
             break;
         case 'setUiTheme':
-            if ((data as { isDark?: boolean }).isDark) {
-                document.body.classList.add('dark')
-            } else {
-                document.body.classList.remove('dark')
-            }
+            editorDark = Boolean((data as { isDark?: boolean }).isDark);
 
             const overlays = document.querySelectorAll('.editor-overlay');
             overlays.forEach(o => o.remove());
@@ -671,7 +673,7 @@ function initRuntime(): void {
     hljsStyle.rel = 'stylesheet';
     hljsStyle.id = 'hljs-theme';
     // Use a default dark theme for now, we can update it dynamically if needed based on `isDark`
-    hljsStyle.href = 'app-framework://asset/highlight.js/11.12.0/styles/github-dark.min.css';
+    hljsStyle.href = frameworkBase + 'highlight.js/11.12.0/styles/github-dark.min.css';
     document.head.appendChild(hljsStyle);
 
     // Canvas-only overrides: disable interactive form controls that are only
@@ -1417,7 +1419,7 @@ function renderDropIndicator(target: HTMLElement, mode: 'inside' | 'before' | 'a
         indicator.style.height = '2px';
         indicator.style.border = 'none';
         indicator.style.borderRadius = '0';
-        indicator.style.background = 'rgba(137, 180, 250, 0.95)'
+        indicator.style.background = editorDark ? '#2D63FA' : '#EB3510'
     }
 
     if (!dropIndicatorEl) {
@@ -1456,8 +1458,9 @@ function renderOverlay(blockId: string | null, mode: 'selected' | 'hovered'): vo
     height: ${rect.height}px;
     pointer-events: none;
     z-index: 99999;
-    border: ${mode === 'selected' ? '2px solid #89b4fa' : '1px dashed #74c7ec'};
-    background: ${mode === 'selected' ? 'rgba(137, 180, 250, 0.05)' : 'transparent'};
+    --editor-selection: ${editorDark ? '#2D63FA' : '#EB3510'};
+    border: ${mode === 'selected' ? '2px solid' : '1px dashed'} var(--editor-selection);
+    background: transparent;
     transition: all 0.05s ease;
   `;
 
@@ -1484,7 +1487,7 @@ function ensureResizeHandles(overlay: HTMLDivElement): void {
     if (overlay.childElementCount > 0) return;
 
     const handleStyle = (x: string, y: string) =>
-        `position:absolute; width:8px; height:8px; background:#89b4fa; border:1px solid rgba(0,0,0,0.3); border-radius:2px; ${x}; ${y}; pointer-events:none;`;
+        `position:absolute; width:7px; height:7px; background:#fff; border:1px solid var(--editor-selection); ${x}; ${y}; pointer-events:none;`;
 
     const tl = document.createElement('div');
     tl.setAttribute('style', handleStyle('left:-5px', 'top:-5px'));
@@ -1501,16 +1504,13 @@ function ensureResizeHandles(overlay: HTMLDivElement): void {
     overlay.appendChild(br);
 
     // Floating Actions
-    const isDark = document.body.classList.contains('dark') ||
-        (!document.body.classList.contains('light') && window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-    const bg = isDark ? '#1e1e2e' : '#ffffff';
-    const border = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
-    const editColor = isDark ? '#cba6f7' : '#1e66f5';
-    const deleteColor = isDark ? '#f38ba8' : '#d20f39';
-    const editHover = isDark ? 'rgba(203, 166, 247, 0.15)' : 'rgba(30, 102, 245, 0.15)';
-    const deleteHover = isDark ? 'rgba(243, 139, 168, 0.15)' : 'rgba(210, 15, 57, 0.15)';
-    const shadow = isDark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.1)';
+    const bg = editorDark ? '#131925' : '#FFFDF8';
+    const border = editorDark ? '#324259' : '#D6CFC1';
+    const editColor = editorDark ? '#78C8FF' : '#BF3011';
+    const deleteColor = editorDark ? '#FF91A0' : '#AE1541';
+    const editHover = editorDark ? '#203F62' : '#FFDCCA';
+    const deleteHover = editorDark ? '#3A2431' : '#FEE7EF';
+    const shadow = editorDark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.1)';
 
     const actionToolbar = document.createElement('div');
     actionToolbar.className = 'action-toolbar';
