@@ -1,5 +1,8 @@
 import {defineConfig} from '@playwright/test'
 
+const preview = process.env.AMAGON_WEB_PREVIEW === '1'
+const server = preview ? 'vite preview --config vite.config.ts' : 'npm run dev:web --'
+
 export default defineConfig({
     testDir: './tests/browser',
     workers: 1,
@@ -14,8 +17,8 @@ export default defineConfig({
         screenshot: 'only-on-failure'
     },
     webServer: {
-        command: 'npm run dev:web -- --host 127.0.0.1 --port 5174 --strictPort',
+        command: `${server} --host 127.0.0.1 --port 5174 --strictPort`,
         url: 'http://127.0.0.1:5174',
-        reuseExistingServer: !process.env.CI
+        reuseExistingServer: !preview && !process.env.CI
     }
 })

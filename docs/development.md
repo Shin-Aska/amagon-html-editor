@@ -22,6 +22,8 @@ npm run typecheck    # Application and build configurations
 npm test             # Run tests
 ```
 
+Use `npx --no playwright install --no-shell chromium` to install the browser, then run `npm run test:e2e:browser` against the development server. To exercise the production web editor, run `npm run build:web`, set `AMAGON_WEB_PREVIEW=1` in your shell and run the same tests. The preview requires a free port 5174. The Linux release workflow checks this build before packaging.
+
 ## Distributable Packages
 
 ```bash
