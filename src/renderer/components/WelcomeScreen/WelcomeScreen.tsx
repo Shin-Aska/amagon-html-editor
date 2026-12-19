@@ -114,7 +114,15 @@ export default function WelcomeScreen(): JSX.Element {
     return (
         <div className="welcome-screen">
             <div className="welcome-content">
-                <div className="welcome-scene" aria-hidden="true"/>
+                <div className="welcome-scene" aria-hidden="true">
+                    <div className="welcome-folds">
+                        <span className="fold-back"/>
+                        <span className="fold-face"/>
+                        <span className="fold-side"/>
+                        <span className="fold-edge"/>
+                        <span className="fold-texture"/>
+                    </div>
+                </div>
                 <header className="welcome-hero">
                     <h1><Brand/></h1>
                     <p>Design visually. Own the HTML.</p>

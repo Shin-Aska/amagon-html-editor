@@ -282,11 +282,20 @@ export function resolveAppTheme(
 }
 export function applyAppPalette(mode: AppMode, colors: AppPalette): void {
   document.body.classList.toggle("dark", mode === "dark");
+  const original = BUILTIN_APP_THEMES[0][mode];
+  document.body.toggleAttribute(
+    "data-tint-brand",
+    colors.accent.toLowerCase() !== original.accent.toLowerCase() ||
+      colors.textPrimary.toLowerCase() !== original.textPrimary.toLowerCase(),
+  );
   document.body.style.colorScheme = mode;
+  const white = contrastRatio(colors.accent, "#ffffff");
+  const ink = contrastRatio(colors.accent, "#0d111b");
+  // Midtone accents can fall just below 4.5:1 with both brand colors.
+  const onAccent = white > ink ? "#ffffff" : "#0d111b";
   document.body.style.setProperty(
     "--color-on-accent",
-    contrastRatio(colors.accent, "#ffffff") > contrastRatio(colors.accent, "#0d111b")
-      ? "#ffffff" : "#0d111b",
+    Math.max(white, ink) < 4.5 ? "#000000" : onAccent,
   );
   for (const key of Object.keys(APP_CSS_TOKENS) as AppToken[])
     document.body.style.setProperty(

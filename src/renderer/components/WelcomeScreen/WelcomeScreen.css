@@ -6,23 +6,14 @@
 }
 
 .welcome-content {
-    --hero-height: clamp(334px, 50.5vh, 550px);
+    --hero-height: clamp(264px, min(27vw, 42vh), 430px);
     --gap: clamp(16px, 1.65vw, 30px);
-    --hero-text: #201d19;
-    --hero-button: #201d19;
-    --hero-on-button: #fff9ef;
     position: relative;
     isolation: isolate;
     display: flex;
     flex-direction: column;
     min-height: 100%;
-    padding-inline: max(9.5%, (100% - 1180px) / 2);
-}
-
-.dark .welcome-content {
-    --hero-text: #fff;
-    --hero-button: #78c8ff;
-    --hero-on-button: #07142a;
+    padding-inline: max(8%, (100% - 1180px) / 2);
 }
 
 .welcome-content button {
@@ -48,43 +39,111 @@
 .welcome-scene {
     position: absolute;
     inset: 0 0 auto;
-    height: calc(var(--hero-height) - 16px);
-    background: #ffeac9;
-    border-bottom: 1px solid #37241038;
+    height: var(--hero-height);
+    background: linear-gradient(106deg, var(--color-bg-primary) 24%,
+                color-mix(in srgb, var(--color-accent) 5%, var(--color-bg-primary)));
+    border-bottom: 1px solid var(--color-border);
     z-index: -1;
     pointer-events: none;
     overflow: hidden;
 }
 
-.welcome-scene::before {
-    content: '';
+/* Quiet folds use the live palette, including unsaved previews in Appearance. */
+.welcome-folds {
+    --fold-ink: var(--color-accent);
+    --stroke: color-mix(in srgb, var(--color-accent) 32%, transparent);
     position: absolute;
-    inset: 0 0 auto auto;
-    width: 82%;
-    height: 100%;
-    background: url('../../brand/overprint.png') right 48% / 100% auto no-repeat;
-    mask-image: linear-gradient(to right, transparent, #000 22%);
+    inset: 0 auto 0 53%;
+    width: min(51%, 940px);
+    transform: skewX(-28deg);
+    opacity: .76;
 }
 
-.dark .welcome-scene {
-    background: #000;
-    border: 0;
-    height: calc(var(--hero-height) + 27px);
+/* Prism bends sky blue toward cobalt. Keep the same shading closer to other palettes' hues. */
+.dark[data-tint-brand] .welcome-folds {
+    --fold-ink: oklch(from var(--color-accent) l c calc(h - 16));
 }
 
-.dark .welcome-scene::before {
-    width: 75%;
-    height: 151%;
-    background: url('../../brand/prism.png') right 20% / 100% auto no-repeat;
-    mask-image: linear-gradient(90deg, transparent, #000 36%);
-}
-
-.dark .welcome-scene::after {
-    content: '';
+.welcome-folds > span {
     position: absolute;
-    inset: 0;
-    background: linear-gradient(to top, var(--color-bg-primary), transparent 28%),
-                linear-gradient(90deg, #0c101d 3%, #04070fa6 37%, transparent 64%);
+    inset-block: -2px;
+    border-left: 1px solid var(--stroke);
+}
+
+.welcome-folds .fold-back {
+    left: 12%;
+    width: 39%;
+    opacity: .5;
+    clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 100%);
+    background: linear-gradient(171deg, oklch(from var(--fold-ink) .85 calc(c * .7) calc(h + 42)),
+                oklch(from var(--fold-ink) .76 calc(c * .9) calc(h + 22)));
+}
+
+.welcome-folds .fold-face {
+    left: 30%;
+    width: 36%;
+    clip-path: polygon(0 18%, 73% 0, 100% 0, 100% 100%, 0 100%);
+    background: linear-gradient(170deg, oklch(from var(--fold-ink) .76 calc(c * .9) calc(h + 21)),
+                oklch(from var(--fold-ink) .7 calc(c * 1.08) calc(h + 4)));
+}
+
+.welcome-folds .fold-side {
+    left: 48%;
+    width: 38%;
+    background: linear-gradient(173deg, oklch(from var(--fold-ink) .7 calc(c * 1.1) calc(h + 7)),
+                oklch(from var(--fold-ink) .61 calc(c * 1.1) h));
+}
+
+.welcome-folds .fold-edge {
+    left: 30%;
+    width: 43%;
+    clip-path: polygon(0 100%, 100% 26%, 42% 100%);
+    background: var(--color-accent);
+    opacity: .7;
+    mix-blend-mode: multiply;
+}
+
+.welcome-folds .fold-texture {
+    left: 73%;
+    width: 30%;
+    background: radial-gradient(var(--stroke) .8px, transparent .95px) 0 0 / 4px 4px;
+    mask-image: linear-gradient(148deg, black 24%, transparent 96%);
+}
+
+.dark .welcome-folds .fold-back {
+    background: linear-gradient(177deg, oklch(from var(--fold-ink) .26 c calc(h + 30)),
+                oklch(from var(--fold-ink) .35 calc(c * 1.2) calc(h + 24)) 43%,
+                oklch(from var(--fold-ink) .48 calc(c * 1.5) calc(h + 19)) 76%,
+                oklch(from var(--fold-ink) .33 c calc(h + 22)));
+}
+
+.dark .welcome-folds .fold-face {
+    background: linear-gradient(183deg, oklch(from var(--fold-ink) .34 c calc(h + 23)) 5%,
+                oklch(from var(--fold-ink) .43 calc(c * 1.5) calc(h + 21)) 48%,
+                oklch(from var(--fold-ink) .56 calc(c * 1.3) calc(h + 10)) 96%);
+}
+
+.dark .welcome-folds .fold-side {
+    background: linear-gradient(167deg, oklch(from var(--fold-ink) .22 calc(c * .45) calc(h + 31)),
+                oklch(from var(--fold-ink) .28 calc(c * .6) calc(h + 19)) 62%,
+                oklch(from var(--fold-ink) .42 calc(c * 1.25) calc(h + 17)));
+}
+
+.dark .welcome-folds .fold-edge {
+    background: linear-gradient(170deg, color-mix(in srgb, var(--color-accent), white 32%), transparent 104%);
+    opacity: .64;
+    mix-blend-mode: normal;
+}
+
+.dark .welcome-folds .fold-texture {
+    background: repeating-linear-gradient(90deg, var(--stroke) 0 .7px, transparent 1px 5px);
+    mask-image: linear-gradient(160deg, black 8%, transparent 80%);
+}
+
+@supports not (color: oklch(from red l c h)) {
+    .welcome-scene .welcome-folds .fold-back { background: var(--color-accent); }
+    .welcome-scene .welcome-folds .fold-face { background: linear-gradient(var(--color-bg-surface), var(--color-accent)); }
+    .welcome-scene .welcome-folds .fold-side { background: linear-gradient(var(--color-accent), var(--color-bg-primary)); }
 }
 
 .welcome-hero {
@@ -92,14 +151,34 @@
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
-    padding-bottom: 12px;
     flex: none;
     height: var(--hero-height);
-    color: var(--hero-text);
+    color: var(--color-text-primary);
 }
 
-.welcome-hero h1 { width: min(33vw, 438px); margin-left: -.2vw; }
-.welcome-hero img { display: block; width: 100%; height: auto; }
+.welcome-hero h1 {
+    --wordmark: url('../../brand/overprint-wordmark.svg');
+    width: min(26.5vw, 388px);
+    margin-left: -.2vw;
+}
+
+.dark .welcome-hero h1 { --wordmark: url('../../brand/prism-wordmark.svg'); }
+/* Previewing the other mode changes the body palette before the preference is saved. */
+.welcome-hero img { display: block; width: 100%; height: auto; content: var(--wordmark); }
+
+@media (forced-colors: none) {
+    /* The stops sit in the SVG gaps after A and before ². Keep the A's original shading. */
+    [data-tint-brand] .welcome-hero h1 {
+        background: linear-gradient(90deg, var(--color-accent) 22%, var(--color-text-primary) 22% 92%, var(--color-accent) 92%);
+        mask: var(--wordmark) center / contain no-repeat;
+    }
+
+    [data-tint-brand] .welcome-hero img {
+        clip-path: inset(0 78% 0 0);
+        mix-blend-mode: luminosity;
+    }
+}
+
 .welcome-hero p {
     font-size: clamp(18px, 1.55vw, 24px);
     line-height: 1.38;
@@ -121,13 +200,18 @@
     white-space: nowrap;
 }
 
-.welcome-btn.primary-action { background: var(--hero-button); color: var(--hero-on-button); }
-.welcome-btn.primary-action:hover:enabled { background: #b7270e; }
-.dark .welcome-btn.primary-action:hover:enabled { background: #a3d9ff; }
-.welcome-btn.secondary-action { background: #fff9ea52; border-color: #201d1966; }
-.dark .welcome-btn.secondary-action { background: #ffffff0f; border-color: #ffffff40; }
+.welcome-btn.primary-action { background: var(--color-text-primary); color: var(--color-bg-primary); }
+.welcome-btn.primary-action:hover:enabled { background: var(--color-accent); color: var(--color-on-accent); }
+.dark .welcome-btn.primary-action { background: var(--color-accent); color: var(--color-on-accent); }
+.dark .welcome-btn.primary-action:hover:enabled {
+    box-shadow: inset 0 0 0 2px var(--color-accent-hover);
+}
+.welcome-btn.secondary-action {
+    background: var(--color-bg-primary);
+    border-color: color-mix(in srgb, var(--color-text-primary) 30%, transparent);
+}
 .welcome-btn.secondary-action:hover:enabled { border-color: currentColor; }
-.welcome-actions .welcome-btn:focus-visible { outline-color: var(--hero-text); }
+.welcome-actions .welcome-btn:focus-visible { outline-color: var(--color-text-primary); }
 
 .welcome-error {
     margin-top: 14px;
@@ -136,7 +220,7 @@
 }
 
 .welcome-recent, .welcome-starters {
-    margin-top: clamp(10px, 2.1vh, 28px);
+    margin-top: clamp(20px, 4vh, 42px);
     padding-bottom: clamp(28px, 5vh, 66px);
 }
 
@@ -304,54 +388,42 @@
 .welcome-appearance { margin-left: auto; gap: 24px; }
 .welcome-version { font: 12px var(--font-mono); }
 
-@media (min-aspect-ratio: 2/1) {
-    .dark .welcome-scene::before { background-position: 100% 32%; }
-}
-
 @media (max-width: 1150px) {
     .welcome-content { padding-inline: 6.5%; }
     .welcome-footer { gap: 24px; }
-    .welcome-hero h1 { width: 35vw; }
+    .welcome-hero h1 { width: 29vw; }
     .welcome-hero p { font-size: 19px; }
     .welcome-actions .welcome-btn { height: 44px; font-size: 14px; padding-inline: 18px; }
     .recent-name, .starter-caption { font-size: 15px; }
     .recent-meta, .starter-detail { font-size: 12px; }
-    .welcome-scene::before { width: 78%; background-position: right 46%; }
-    .dark .welcome-scene::before { background-position: center top; height: 100%; background-size: 100% 100%; }
 }
 
 @media (max-width: 960px) {
     .welcome-content { padding-inline: 5.5%; }
     .welcome-footer { font-size: 12px; gap: 18px; }
-    .welcome-hero h1 { width: 36vw; }
+    .welcome-hero h1 { width: 33vw; }
     .starter-detail { display: none; }
 }
 
 @media (max-height: 790px) {
-    .welcome-content { --hero-height: clamp(260px, 47.5vh, 390px); }
     .welcome-footer { min-height: 57px; padding-block: 10px; }
-    .welcome-recent, .welcome-starters { margin-top: 9px; padding-bottom: 24px; }
+    .welcome-recent, .welcome-starters { margin-top: 20px; padding-bottom: 24px; }
     .recent-header, .welcome-starters h2 { margin-bottom: 13px; }
-    .welcome-hero { padding-bottom: 5px; }
-    .welcome-hero h1 { width: min(35vw, 415px); }
     .welcome-hero p { margin: 12px 0 24px; font-size: clamp(17px, 1.6vw, 21px); }
     .welcome-actions .welcome-btn { height: 42px; font-size: 14px; padding-inline: 18px; }
-    .dark .welcome-scene::before { height: 105%; background-size: 100% 105%; background-position: right top; }
-    .welcome-scene { height: calc(var(--hero-height) - 9px); }
 }
 
 @media (max-height: 680px) {
-    .welcome-content { --hero-height: clamp(234px, 45vh, 335px); }
-    .welcome-hero h1 { width: min(32vw, 378px); }
+    .welcome-content { --hero-height: clamp(220px, 40vh, 272px); }
+    .welcome-hero h1 { max-width: 320px; }
     .welcome-hero p { margin: 8px 0 20px; }
-    .dark .welcome-scene::before { width: 65%; }
+    .welcome-recent, .welcome-starters { margin-top: 14px; }
 }
 
 @media (max-width: 830px) {
     .welcome-actions { gap: 7px; }
     .welcome-actions .welcome-btn { height: 39px; font-size: 13px; padding-inline: 13px; gap: 6px; }
     .welcome-hero p { font-size: 16px; }
-    .welcome-scene::before { width: 70%; background-size: cover; background-position: 29% center; }
     .welcome-footer { gap: 12px; }
     .welcome-footer button, .welcome-appearance { gap: 6px; }
     .recent-list.as-list { grid-template-columns: 1fr; }
@@ -360,19 +432,12 @@
 }
 
 @media (max-width: 680px) {
-    .welcome-content { --hero-height: calc(51vw + 198px); }
-    .welcome-scene, .dark .welcome-scene { height: var(--hero-height); border: 0; }
-    .welcome-scene::before, .dark .welcome-scene::before {
-        width: 112%;
-        height: 56vw;
-        background-position: right top;
-        background-size: 100% 100%;
-        mask-image: linear-gradient(#000 61%, transparent);
-        right: -5%;
+    .welcome-content { --hero-height: clamp(190px, 35vw, 224px); }
+    .welcome-folds {
+        left: 64%;
+        mask-image: linear-gradient(150deg, black 35%, transparent 82%);
     }
-    .dark .welcome-scene::after { background: linear-gradient(to top, var(--color-bg-primary), transparent 20%); }
-    .welcome-hero { justify-content: flex-end; padding-bottom: 28px; }
-    .welcome-hero h1 { width: min(70vw, 300px); }
+    .welcome-hero h1 { width: clamp(163px, 49vw, 247px); }
     .welcome-hero p { margin: 10px 0 20px; }
     .recent-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .recent-header { flex-wrap: wrap; gap: 8px; }
@@ -390,7 +455,9 @@
 }
 
 @media (max-width: 440px) {
-    .welcome-actions .welcome-btn { padding-inline: 9px; }
+    .welcome-folds { left: 72%; }
+    .welcome-hero p { font-size: 14px; }
+    .welcome-actions .welcome-btn { height: 36px; padding-inline: 9px; }
     .welcome-footer { font-size: 11px; column-gap: 8px; }
     .welcome-footer svg { width: 14px; }
     .recent-info { padding-right: 24px; }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAppSettingsStore, type AppSettings } from "../appSettingsStore";
-import { BUILTIN_APP_THEMES } from "../../themes/appThemes";
+import { BUILTIN_APP_THEMES, contrastRatio } from "../../themes/appThemes";
 const api = vi.hoisted(() => ({
   getSettings: vi.fn(),
   saveSettings: vi.fn(async (_settings: AppSettings) => ({ success: true })),
@@ -41,6 +41,18 @@ describe("appearance preferences", () => {
     api.getSettings.mockResolvedValue({ success: true, settings: { theme: "dark", appColorTheme: "forest" } });
     await useAppSettingsStore.getState().loadSettings();
     expect(useAppSettingsStore.getState().appColorTheme).toBe("forest");
+    expect(document.body.hasAttribute("data-tint-brand")).toBe(true);
+  });
+  it("keeps button text legible on a midtone accent and restores the original wordmark", async () => {
+    const original = BUILTIN_APP_THEMES[0];
+    const gray = { ...original, id: "gray", dark: { ...original.dark, accent: "#777777" } };
+    const settings = useAppSettingsStore.getState();
+    await settings.saveSettings({ theme: "dark", appColorTheme: gray.id, customAppThemes: [gray] });
+    const text = document.body.style.getPropertyValue("--color-on-accent");
+    expect(contrastRatio(gray.dark.accent, text)).toBeGreaterThanOrEqual(4.5);
+    expect(document.body.hasAttribute("data-tint-brand")).toBe(true);
+    await settings.saveSettings({ appColorTheme: original.id, customAppThemes: [] });
+    expect(document.body.hasAttribute("data-tint-brand")).toBe(false);
   });
   it("loads a custom family and applies the resolved mode without CSS injection", async () => {
     const custom = {
