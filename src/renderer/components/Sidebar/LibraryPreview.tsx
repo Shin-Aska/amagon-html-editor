@@ -2,7 +2,7 @@ import {memo, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react
 import {useEditorStore} from '../../store/editorStore'
 import {useProjectStore} from '../../store/projectStore'
 import {themeToCSS, type Block, type Page} from '../../store/types'
-import {buildDefaultBlockProps, type BlockDefinition} from '../../registry/ComponentRegistry'
+import {buildDefaultBlockProps, componentRegistry, type BlockDefinition} from '../../registry/ComponentRegistry'
 import {getTemplateByWidgetType} from '../../templates/templateWidgets'
 import {useProjectCommandState} from '../../project/projectCommands'
 import {projectFontUrl} from '../../utils/projectFontUrl'
@@ -62,8 +62,10 @@ function PreviewContent({source, width, target}: {
             frameworkBase: window.location.protocol === 'file:' ? 'app-framework://asset/'
                 : new URL('./frameworks/', window.location.href).href
         }
-        return {options, widget, saved, revision: JSON.stringify({...options, blocks: content})}
-    }, [blocks, themeCss, customCss, source, saved, settings.framework, settings.themes?.previewMode, pages, folders])
+        // Avoid serializing the entire widget library into every cached page preview.
+        const widgetVersion = !widget || widget.widget || saved ? componentRegistry.widgetVersion : undefined
+        return {options, widget, saved, revision: JSON.stringify({...options, blocks: content, widgetVersion})}
+    }, [blocks, themeCss, customCss, source, saved, settings.framework, settings.themes?.previewMode, settings.widgetTypes, pages, folders])
     const [settled, setSettled] = useState(input)
     useEffect(() => {
         const timer = window.setTimeout(() => setSettled(input), UPDATE_DELAY)

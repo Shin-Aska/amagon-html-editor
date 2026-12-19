@@ -8,6 +8,48 @@ const RAW_HTML_BG_URL = 'app-media://project/bg.png';
 const RAW_HTML_INNER_URL = 'app-media://project/inner.png';
 
 describe('exportEngine', () => {
+    it('exports typed project widget fields from the snapshot, including local links and arbitrary image field names', async () => {
+        const type = 'custom-feature';
+        const image = 'app-media://project-asset/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/assets/cover%20image.png';
+        const project: ProjectData = {
+            customCss: '',
+            projectSettings: {
+                name: 'Feature cards', framework: 'vanilla', theme: createDefaultTheme(), globalStyles: {},
+                widgetTypes: [{
+                    type, label: 'Feature',
+                    props: {
+                        picture: {type: 'image', label: 'Picture', default: ''},
+                        destination: {type: 'url', label: 'Link', default: 'program#times'},
+                        title: {type: 'text', label: 'Name', default: 'Details'},
+                    },
+                    parts: [
+                        {tag: 'img', srcProp: 'picture', altProp: 'title'},
+                        {tag: 'a', hrefProp: 'destination', textProp: 'title'},
+                    ],
+                }],
+            },
+            pages: [
+                {id: 'home', title: 'Home', slug: 'index', meta: {}, blocks: [
+                    createBlock('container', {children: [
+                        createBlock(type, {props: {picture: image, title: 'What & when'}}),
+                        createBlock(type, {props: {destination: './program.html#tickets'}}),
+                    ]}),
+                ]},
+                {id: 'times', title: 'Program', slug: 'program', meta: {}, blocks: []},
+            ],
+            userBlocks: [],
+        };
+        const files = await exportProject(project, {
+            resolveAsset: async url => url === image ? {bytes: new Uint8Array([1, 2, 3]), mimeType: 'image/png'} : null,
+        });
+        const html = String(files.find(file => file.path === 'index.html')?.content);
+        expect(html).toContain('<img src="./assets/cover_image.png" alt="What &amp; when">');
+        expect(html).toContain('<a href="./program.html#times">What &amp; when</a>');
+        expect(html).toContain('<a href="./program.html#tickets">Details</a>');
+        expect(html).not.toMatch(/app-media:|custom-feature|data-widget-/);
+        expect(files.find(file => file.path === 'assets/cover_image.png')?.content).toEqual(new Uint8Array([1, 2, 3]));
+    });
+
     it('exports encoded filename variants with matching portable HTML references and bytes', async () => {
         const cases = [
             ['with%20space.png', 'with_space.png'],

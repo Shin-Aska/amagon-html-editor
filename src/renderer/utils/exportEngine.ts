@@ -7,6 +7,7 @@ import {buildActionEffectRuntimeScript, buildActionEffectStylesCss} from './acti
 import {getApi} from './api'
 import {projectFontUrl} from './projectFontUrl'
 import {isRelativePathTraversalReference} from '../../shared/projects/assetReference'
+import {projectWidgetTypes, type WidgetType} from '../../shared/editor/widgetTypes'
 
 export interface ExportFile {
     path: string
@@ -47,6 +48,7 @@ interface FrameworkAssetContent {
 }
 
 interface BuildContext {
+    widgetTypes: ReadonlyMap<string, WidgetType>
     assetsDir: string
     cssRules: Map<string, string> // className -> declarations
     googleFonts: Set<string>
@@ -112,6 +114,7 @@ export async function exportProject(
     }
 
     const ctx: BuildContext = {
+        widgetTypes: new Map(projectWidgetTypes.parse(project.projectSettings.widgetTypes ?? []).map(widget => [widget.type, widget])),
         assetsDir: options.assetsDir ?? 'assets',
         cssRules: new Map(),
         googleFonts: new Set(),
@@ -172,6 +175,7 @@ export async function exportProject(
             meta: page.meta,
             fullWidthFormControls: page.fullWidthFormControls,
             bodyBlocks: page.blocks,
+            widgetTypes: ctx.widgetTypes,
             includeStylesheet: hasCss && !options.inlineCss,
             inlineCssText: hasCss && options.inlineCss ? css : null,
             googleFonts: ctx.googleFonts,
@@ -209,11 +213,21 @@ function sanitizeAndTransformBlock(block: Block, ctx: BuildContext): Block {
         children: block.children.map((c) => sanitizeAndTransformBlock(c, ctx))
     };
 
-    // Asset rewrite in props (common cases)
-    next.props = rewriteAssetUrlsInProps(next.props, ctx);
-
-    // Internal page link rewrite in props
-    next.props = rewriteInternalPageLinksInProps(next.props, ctx);
+    const widget = ctx.widgetTypes.get(block.type);
+    if (widget) {
+        // Project widgets can name a URL or image field anything. Use the
+        // declared control instead of guessing whether a string is a link.
+        for (const [key, field] of Object.entries(widget.props)) {
+            if (field.type !== 'url' && field.type !== 'image') continue;
+            const value = next.props[key] ?? field.default;
+            if (typeof value !== 'string') continue;
+            if (looksLikeAssetUrl(value, field.type === 'image' ? 'src' : 'href')) next.props[key] = registerAsset(value, ctx)
+            else if (field.type === 'url') next.props[key] = rewriteInternalHref(value, ctx)
+        }
+    } else {
+        next.props = rewriteAssetUrlsInProps(next.props, ctx);
+        next.props = rewriteInternalPageLinksInProps(next.props, ctx);
+    }
 
     // Asset rewrite inside raw HTML content blocks (scan HTML string)
     if (next.type === 'raw-html') {
@@ -736,6 +750,7 @@ function rewriteAssetUrlsInHtmlSnippet(html: string, ctx: BuildContext): string 
 }
 
 function buildPageHtml(params: {
+    widgetTypes: ReadonlyMap<string, WidgetType>
     title: string
     framework: FrameworkChoice
     meta: Record<string, string>
@@ -752,6 +767,7 @@ function buildPageHtml(params: {
     frameworkAssets?: FrameworkAssetContent | null
 }): string {
     const bodyHtml = blockToHtml(params.bodyBlocks, {
+        widgetTypes: params.widgetTypes,
         indent: 1,
         indentSize: 2,
         includeDataAttributes: false,

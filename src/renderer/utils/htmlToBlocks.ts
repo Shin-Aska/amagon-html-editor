@@ -1,5 +1,7 @@
 import type {Block} from '../store/types'
 import {generateBlockId} from '../store/types'
+import {componentRegistry} from '../registry/ComponentRegistry'
+import {readWidgetProps} from './projectWidget'
 import {parse} from 'parse5'
 import {isRenderableGlyph} from './iconCatalog'
 import {animationFromClassNameAndStyles, isBlockEligibleForAnimation, stripAnimationTokens, stripLegacyAnimationStyles} from './animationPresets'
@@ -214,12 +216,13 @@ export function htmlDocumentToBlocks(html: string): ParseResult {
 
 // ─── Recursive child parser ──────────────────────────────────────────────────
 
-function parseChildren(parent: Element): Block[] {
+function parseChildren(parent: Element, skipWidgetParts = false): Block[] {
     const blocks: Block[] = [];
     const nodes = Array.from(parent.childNodes);
 
     for (let i = 0; i < nodes.length; i += 1) {
         const node = nodes[i];
+        if (skipWidgetParts && node.nodeType === Node.ELEMENT_NODE && (node as Element).hasAttribute('data-widget-part')) continue;
 
         const modalParse = tryParseBootstrapModal(nodes, i);
         if (modalParse) {
@@ -264,6 +267,18 @@ function elementToBlock(el: Element): Block | null {
     }
 
     const blockType = el.getAttribute('data-block-type');
+    const widget = blockType && componentRegistry.get(blockType)?.widget;
+    if (widget) {
+        const events = Object.fromEntries(Array.from(el.attributes)
+            .filter(attr => /^on[a-z]+$/.test(attr.name)).map(attr => [attr.name, attr.value]));
+        return {
+            id: el.getAttribute('data-block-id') || generateBlockId(),
+            type: widget.type, props: readWidgetProps(widget, el),
+            classes: splitClasses(el), styles: parseInlineStyles(el),
+            ...(Object.keys(events).length && {events}),
+            children: parseChildren(el, true),
+        }
+    }
 
     const hasEnhancedImageStructure =
         tagName === 'figure' ||

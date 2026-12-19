@@ -79,6 +79,7 @@ export default function CodeEditor(): JSX.Element {
   const page = useProjectStore((s) => s.getCurrentPage()),
     files = useProjectStore((s) => s.settings.theme.customCssFiles);
   const framework = useProjectStore((s) => s.settings.framework),
+    widgetTypes = useProjectStore((s) => s.settings.widgetTypes),
     loaded = useProjectStore((s) => s.isProjectLoaded);
   const preferences = useAppSettingsStore((s) => s.codePreferences);
   const mode = useAppSettingsStore((s) => s.theme),
@@ -114,7 +115,7 @@ export default function CodeEditor(): JSX.Element {
         visiblePage.current === page?.id ? blocks : (page?.blocks ?? []),
         css,
       ),
-    [blocks, css, page, framework],
+    [blocks, css, page, framework, widgetTypes],
   );
   const currentKey =
     tab === "html" ? `html:${page?.id}` : tab === "css" ? "css" : `file:${tab}`;

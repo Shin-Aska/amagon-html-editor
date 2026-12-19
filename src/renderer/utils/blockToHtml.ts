@@ -1,4 +1,8 @@
 import {createElement} from 'react'
+import {componentRegistry} from '../registry/ComponentRegistry'
+import type {WidgetType} from '../../shared/editor/widgetTypes'
+import {renderWidgetParts} from './projectWidget'
+import {escapeAttrValue, stylesToString} from './htmlValues'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {IMAGE_PLACEHOLDER} from './placeholders'
 import hljs from 'highlight.js'
@@ -356,14 +360,6 @@ function escapeAttrName(name: string): string {
     return name.replace(/[^a-zA-Z0-9\-_]/g, '')
 }
 
-function escapeAttrValue(value: string): string {
-    return value
-        .replace(/&/g, '&amp;')
-        .replace(/"/g, '&quot;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-}
-
 function sanitizeElementId(value: string, fallback: string): string {
     const sanitized = value
         .trim()
@@ -529,13 +525,6 @@ const BOOTSTRAP_STYLE_UTILITIES: readonly [RegExp, RegExp][] = [
     [/^overflow$/, /^overflow-/], [/^position$/, /^position-/]
 ];
 
-function stylesToString(styles: Record<string, string>): string {
-    return Object.entries(styles)
-        .filter(([, v]) => v !== '' && v !== undefined)
-        .map(([k, v]) => `${camelToKebab(k)}: ${v}`)
-        .join('; ')
-}
-
 function getEffectiveStyles(block: Block, framework?: FrameworkChoice, includeAnimation: boolean = true): Record<string, string> {
     const styles: Record<string, string> = {...block.styles};
 
@@ -628,10 +617,6 @@ function eventsToAttributes(events?: Record<string, string>): string {
         .map(([name, code]) => `${escapeAttrName(name)}="${escapeAttrValue(code)}"`);
 
     return attrs.join(' ')
-}
-
-function camelToKebab(str: string): string {
-    return str.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)
 }
 
 function dedupeClasses(classes: string[]): string[] {
@@ -2004,7 +1989,7 @@ function getBlockContent(
     isExportMode?: boolean,
     framework: FrameworkChoice = 'bootstrap-5',
     includeEditorMetadata: boolean = false,
-    decorateBlock?: (html: string, block: Block) => string
+    context: RenderContext = {}
 ): string {
     const {type, props} = block;
 
@@ -2242,7 +2227,7 @@ function getBlockContent(
                     framework,
                     includeDataAttributes: !isExportMode,
                     includeEditorMetadata,
-                    decorateBlock
+                    ...context
                 }) : escapeAttrValue(tab.content)}
         </div>`).join('\n');
 
@@ -2294,7 +2279,7 @@ function getBlockContent(
                     framework,
                     includeDataAttributes: !isExportMode,
                     includeEditorMetadata,
-                    decorateBlock
+                    ...context
                 }) : escapeAttrValue(tab.content)}
         </div>`
             }).join('\n');
@@ -2417,7 +2402,11 @@ function resolveTag(block: Block): string {
 
 // ─── Main conversion ─────────────────────────────────────────────────────────
 
+type RenderContext = Pick<BlockToHtmlOptions, 'decorateBlock' | 'widgetTypes'>
+
 export interface BlockToHtmlOptions {
+    /** Supply the project snapshot during export or a proposed type during review. */
+    widgetTypes?: ReadonlyMap<string, WidgetType>
     indent?: number          // Starting indent level (default 0)
     indentSize?: number      // Spaces per indent (default 2)
     includeDataAttributes?: boolean  // Include data-block-id for editor use
@@ -2437,7 +2426,7 @@ export function blockToHtml(blocks: Block[], options: BlockToHtmlOptions = {}): 
         indentSize = 2,
         includeDataAttributes = false,
         includeEditorMetadata = false,
-        decorateBlock,
+        decorateBlock, widgetTypes,
         pages,
         folders,
         framework = 'bootstrap-5',
@@ -2445,7 +2434,8 @@ export function blockToHtml(blocks: Block[], options: BlockToHtmlOptions = {}): 
         includeAnimation = true,
         includeHoverEffects = true
     } = options;
-    return blocks.map((block) => renderBlock(block, indent, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, decorateBlock)).join('\n')
+    const context = {decorateBlock, widgetTypes};
+    return blocks.map((block) => renderBlock(block, indent, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context)).join('\n')
 }
 
 function renderBlock(
@@ -2460,10 +2450,10 @@ function renderBlock(
     fullWidthFormControls: boolean = true,
     includeAnimation: boolean = true,
     includeHoverEffects: boolean = true,
-    decorateBlock?: (html: string, block: Block) => string
+    context: RenderContext = {}
 ): string {
-    const html = renderBlockMarkup(block, indent, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, decorateBlock);
-    return decorateBlock ? decorateBlock(html, block) : html
+    const html = renderBlockMarkup(block, indent, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context);
+    return context.decorateBlock ? context.decorateBlock(html, block) : html
 }
 
 function renderBlockMarkup(
@@ -2478,12 +2468,30 @@ function renderBlockMarkup(
     fullWidthFormControls: boolean = true,
     includeAnimation: boolean = true,
     includeHoverEffects: boolean = true,
-    decorateBlock?: (html: string, block: Block) => string
+    context: RenderContext = {}
 ): string {
     const pad = ' '.repeat(indent * indentSize);
     const eventAttr = eventsToAttributes(block.events);
     // Computed once here so all block-specific handlers can reference it directly
     const finalClasses = resolveFrameworkClasses(block, framework, {fullWidthFormControls, includeAnimation, includeHoverEffects});
+
+    const widget = context.widgetTypes ? context.widgetTypes.get(block.type) : componentRegistry.get(block.type)?.widget;
+    if (widget) {
+        const metadata = includeDataAttributes || includeEditorMetadata;
+        const style = stylesToString(getEffectiveStyles(block, framework, includeAnimation));
+        const attrs = [
+            metadata && `data-block-id="${escapeAttrValue(block.id)}" data-block-type="${widget.type}"`,
+            metadata && `data-widget-props="${escapeAttrValue(JSON.stringify(block.props))}"`,
+            `id="${escapeAttrValue(sanitizeElementId(String(block.props.id || block.id), block.id))}"`,
+            finalClasses.length > 0 && `class="${escapeAttrValue(finalClasses.join(' '))}"`,
+            style && `style="${escapeAttrValue(style)}"`,
+            eventAttr,
+        ].filter(Boolean).join(' ');
+        const parts = renderWidgetParts(widget, block.props, metadata);
+        const children = block.children.map(child => renderBlock(child, indent + 1, indentSize, includeDataAttributes,
+            includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context));
+        return [`${pad}<div ${attrs}>`, pad + ' '.repeat(indentSize) + parts, ...children, pad + '</div>'].join('\n')
+    }
 
     if (block.type === 'image') {
         const src = String(block.props.src ?? IMAGE_PLACEHOLDER).trim() || IMAGE_PLACEHOLDER;
@@ -2925,7 +2933,7 @@ ${pad}</div>`
         const isExportMode = !includeDataAttributes;
         const dataAttr = includeDataAttributes ? `data-block-id="${block.id}" data-block-type="offcanvas"` : '';
         const stateAttrs = `data-amagon-offcanvas="true" data-offcanvas-placement="${placement}" data-offcanvas-backdrop="${backdrop}" data-offcanvas-scroll="${scroll}"`;
-        const childrenHtml = (block.children || []).map((child) => renderBlock(child, indent + 2, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, decorateBlock)).join('\n');
+        const childrenHtml = (block.children || []).map((child) => renderBlock(child, indent + 2, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context)).join('\n');
         const themeSurface = 'var(--theme-surface)';
         const themeText = 'var(--theme-text)';
         const themeBorder = 'var(--theme-border)';
@@ -3032,7 +3040,7 @@ ${pad}</div>`
         const stateAttrs = `data-amagon-card="true" data-card-variant="${variant}" data-card-outline="${outline}" data-card-image-position="${imagePosition}"`;
         const styleString = stylesToString(getEffectiveStyles(block, framework, includeAnimation));
         const styleAttr = styleString ? ` style="${styleString}"` : '';
-        const childBlocksHtml = (block.children || []).map((child) => renderBlock(child, indent + 2, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, decorateBlock)).join('\n');
+        const childBlocksHtml = (block.children || []).map((child) => renderBlock(child, indent + 2, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context)).join('\n');
         const hasChildren = childBlocksHtml.trim().length > 0;
         const contentHtml = `${title ? `${pad}      <h5 class="card-title">${escapeAttrValue(title)}</h5>` : ''}
 ${subtitle ? `${pad}      <h6 class="card-subtitle mb-2 text-body-secondary">${escapeAttrValue(subtitle)}</h6>` : ''}
@@ -3969,7 +3977,7 @@ ${pad}</div>`
         const customPanelStyleAttr = customPanelStyles ? ` style="${customPanelStyles}"` : '';
         const isExportMode = !includeDataAttributes;
 
-        const childrenHtml = (block.children || []).map((child) => renderBlock(child, indent + 1, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, decorateBlock)).join('\n');
+        const childrenHtml = (block.children || []).map((child) => renderBlock(child, indent + 1, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context)).join('\n');
         const dataAttr = includeDataAttributes ? `data-block-id="${block.id}" data-block-type="modal"` : '';
 
         if (!isExportMode) {
@@ -4402,7 +4410,7 @@ ${pad}</div>`
         if (!hasBgMedia && !overlay && !fullHeight && ctaButtons.length === 0 && alignment === 'center') {
             // No special rendering needed — fall through to generic
         } else {
-            const childrenHtml = (block.children || []).map((child) => renderBlock(child, indent + 1, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, decorateBlock)).join('\n');
+            const childrenHtml = (block.children || []).map((child) => renderBlock(child, indent + 1, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context)).join('\n');
             const classes = resolveFrameworkClasses(block, framework, {fullWidthFormControls, includeAnimation, includeHoverEffects});
             const styleStr = stylesToString(getEffectiveStyles(block, framework, includeAnimation));
             const styleAttrs: string[] = [];
@@ -4465,7 +4473,7 @@ ${pad}</div>`
 
         if (hasEnhancements) {
             const dataAttr = includeDataAttributes ? `data-block-id="${block.id}" data-block-type="footer"` : '';
-            const childrenHtml = (block.children || []).map((child) => renderBlock(child, indent + 1, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, decorateBlock)).join('\n');
+            const childrenHtml = (block.children || []).map((child) => renderBlock(child, indent + 1, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context)).join('\n');
             const classes = resolveFrameworkClasses(block, framework, {fullWidthFormControls, includeAnimation, includeHoverEffects});
             const styleStr = stylesToString(getEffectiveStyles(block, framework, includeAnimation));
             const styleAttr = styleStr ? ` style="${styleStr}"` : '';
@@ -5206,7 +5214,7 @@ ${pad}</div>`
             const attrStr = propsToAttributes(tag, block.type, block.props);
             const dataAttr = includeDataAttributes ? ` data-block-id="${block.id}" data-block-type="container"` : '';
             const elementId = String(block.props.id || block.id);
-            const childrenHtml = block.children.map((child) => renderBlock(child, indent + 1, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, decorateBlock)).join('\n');
+            const childrenHtml = block.children.map((child) => renderBlock(child, indent + 1, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context)).join('\n');
 
             const overlayHtml = bgOverlay
                 ? framework === 'tailwind'
@@ -5227,7 +5235,7 @@ ${pad}</${tag}>`
     const tag = resolveTag(block);
     const isVoid = VOID_ELEMENTS.has(tag);
     const isExportMode = !includeDataAttributes;
-    const textContent = getBlockContent(block, isExportMode, framework, includeEditorMetadata, decorateBlock);
+    const textContent = getBlockContent(block, isExportMode, framework, includeEditorMetadata, context);
     const hasChildren = block.children.length > 0;
     const hasContent = textContent.length > 0;
 
@@ -5318,7 +5326,7 @@ ${pad}</${tag}>`
         fullAttrString.trim().length === 0
     ) {
         return block.children
-            .map((child) => renderBlock(child, indent, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, decorateBlock))
+            .map((child) => renderBlock(child, indent, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context))
             .join('\n')
     }
 
@@ -5340,7 +5348,7 @@ ${pad}</${tag}>`
 
     if (hasChildren) {
         for (const child of block.children) {
-            lines.push(renderBlock(child, indent + 1, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, decorateBlock))
+            lines.push(renderBlock(child, indent + 1, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context))
         }
     } else if (tag === 'form' && includeDataAttributes) {
         // Empty form indicator for editor mode

@@ -30,6 +30,8 @@ import { setLinkedEditPlanner, setOnExitTabEditModeCallback, useEditorStore } fr
 import { linkedRoots, planLinkedEdits } from "../editor/sharedComponents";
 import { pageHistory } from "../editor/pageHistory";
 import { useToastStore } from "./toastStore";
+import { componentRegistry } from "../registry/ComponentRegistry";
+import { projectWidgetTypes } from "../../shared/editor/widgetTypes";
 
 // ─── Project State ───────────────────────────────────────────────────────────
 
@@ -338,6 +340,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       const migratedSettings = {
         ...createDefaultSettings(),
         ...incoming,
+        ...(incoming?.widgetTypes !== undefined && { widgetTypes: projectWidgetTypes.parse(incoming.widgetTypes) }),
         theme: cloneTheme(fallbackTheme),
         themes: normalizeThemeVariants(incoming?.themes, fallbackTheme),
       };
@@ -1210,6 +1213,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       }));
     },
   };
+});
+
+// Synchronous registration keeps the sidebar, serializer and MCP on the same
+// project, including during a file switch or a history operation.
+useProjectStore.subscribe((state, previous) => {
+  if (state.settings.widgetTypes !== previous.settings.widgetTypes)
+    componentRegistry.setProjectWidgets(state.settings.widgetTypes ?? []);
 });
 
 export const pageAccess = {

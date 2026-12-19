@@ -218,6 +218,7 @@ function Inspector(): JSX.Element {
     const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
     const uniqueMetaKeys = useProjectStore((s) => s.uniqueMetaKeys);
+    useProjectStore(s => s.settings.widgetTypes);
 
     const definition = block ? componentRegistry.get(block.type) : null;
 

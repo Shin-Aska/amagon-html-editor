@@ -21,6 +21,7 @@ import type {Block} from '../../store/types'
 
 function SidebarContent(): JSX.Element {
     const libraryMode = useAppSettingsStore(s => s.libraryPreviewMode);
+    useProjectStore(s => s.settings.widgetTypes);
     const categories = componentRegistry.getCategories();
     const userBlocks = useProjectStore((s) => s.userBlocks);
     const removeUserBlock = useProjectStore((s) => s.removeUserBlock);

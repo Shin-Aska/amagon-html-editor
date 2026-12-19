@@ -80,6 +80,7 @@ export default function CommandPalette({
     const theme = useEditorStore((s) => s.theme);
     const setTheme = useEditorStore((s) => s.setTheme);
     const userBlocks = useProjectStore((s) => s.userBlocks);
+    const widgetTypes = useProjectStore(s => s.settings.widgetTypes);
 
     // Build palette items
     const items: PaletteItem[] = useMemo(() => {
@@ -313,6 +314,7 @@ export default function CommandPalette({
         selectedBlockId,
         theme,
         userBlocks,
+        widgetTypes,
         onNewProject,
         onOpen,
         onSave,

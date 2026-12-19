@@ -2,6 +2,7 @@
 
 import {PAGE_THEME_TRANSITION_CSS} from '../themes/pageThemeTransition'
 import type {MotionPreviewMode} from '../utils/motionPreview'
+import type {WidgetType} from '../../shared/editor/widgetTypes'
 
 export interface FontAsset {
     id: string
@@ -797,6 +798,7 @@ export function themeToCSS(
 
 export interface ProjectSettings {
     name: string
+    widgetTypes?: WidgetType[]
     framework: FrameworkChoice
     theme: ProjectTheme
     themes?: ProjectThemeVariants

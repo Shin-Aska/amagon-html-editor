@@ -5,6 +5,7 @@ import {
     PROJECT_SCHEMA_VERSION,
 } from './amgContract'
 import {isSensitiveProjectKey} from './projectSensitiveKey'
+import {projectWidgetTypes} from '../editor/widgetTypes'
 
 const StringMapSchema = z.record(z.string(), z.string()).readonly()
 const UnknownMapSchema = z.record(z.string(), z.unknown()).readonly()
@@ -64,6 +65,7 @@ const FontAssetSchema = z.object({
 
 const ProjectSettingsSchema = z.object({
     name: z.string(),
+    widgetTypes: projectWidgetTypes.optional(),
     framework: z.enum(['bootstrap-5', 'tailwind', 'vanilla']),
     theme: ThemeSchema,
     themes: z.object({

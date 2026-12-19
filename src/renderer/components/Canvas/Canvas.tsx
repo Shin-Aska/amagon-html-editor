@@ -140,6 +140,7 @@ function Canvas(): JSX.Element {
     const sessionId = useProjectCommandState().session?.sessionId;
     const componentTokens = useProjectStore((s) => s.settings.componentTokens);
     const framework = useProjectStore((s) => s.settings.framework);
+    const widgetTypes = useProjectStore(s => s.settings.widgetTypes);
     const pages = useProjectStore((s) => s.pages);
     const folders = useProjectStore((s) => s.folders);
     const showTabChildSelectionWarning = useAppSettingsStore((s) => s.showTabChildSelectionWarning);
@@ -351,7 +352,7 @@ function Canvas(): JSX.Element {
         if (!runtimeReady) return;
         const html = blockToHtml(blocks, {includeDataAttributes: true, pages, folders, framework});
         postToIframe({type: 'render', html})
-    }, [blocks, runtimeReady, pages, folders, framework]);
+    }, [blocks, runtimeReady, pages, folders, framework, widgetTypes]);
 
     useEffect(() => {
         if (!runtimeReady) return;

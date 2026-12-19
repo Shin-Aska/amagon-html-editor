@@ -1,4 +1,5 @@
 import type {ReactNode} from 'react'
+import type {WidgetType} from '../../shared/editor/widgetTypes'
 
 export type PropType =
     | 'text'
@@ -46,7 +47,7 @@ export interface BlockDefinition {
     defaultStyles?: Record<string, string>
     defaultChildren?: any[] // Simplified for now
     propsSchema: Record<string, PropSchema>
-    // template? - Rendering is currently handled by blockToHtml, but we might move it here later
+    widget?: WidgetType
 }
 
 export function buildDefaultBlockProps(definition: BlockDefinition): Record<string, unknown> {
@@ -67,22 +68,40 @@ export function buildDefaultBlockProps(definition: BlockDefinition): Record<stri
 
 class ComponentRegistry {
     private definitions: Map<string, BlockDefinition> = new Map();
-    private categories: Set<string> = new Set();
+    private projectDefinitions = new Map<string, BlockDefinition>();
+    private projectVersion = 0;
+
+    get widgetVersion(): number {
+        return this.projectVersion
+    }
 
     register(definition: BlockDefinition): void {
         if (this.definitions.has(definition.type)) {
             console.warn(`Block type "${definition.type}" is already registered. Overwriting.`)
         }
         this.definitions.set(definition.type, definition);
-        this.categories.add(definition.category)
+    }
+
+    /** Swap the project library as a unit so definitions never leak between projects. */
+    setProjectWidgets(widgets: readonly WidgetType[]): void {
+        this.projectVersion++
+        this.projectDefinitions.clear()
+        for (const widget of widgets) {
+            if (this.definitions.has(widget.type)) continue
+            const {type, label, props, classes, styles} = widget
+            this.projectDefinitions.set(type, {
+                type, label, category: 'Project widgets', widget,
+                propsSchema: props, defaultClasses: classes, defaultStyles: styles,
+            })
+        }
     }
 
     get(type: string): BlockDefinition | undefined {
-        return this.definitions.get(type)
+        return this.definitions.get(type) ?? this.projectDefinitions.get(type)
     }
 
     getAll(): BlockDefinition[] {
-        return Array.from(this.definitions.values())
+        return [...this.definitions.values(), ...this.projectDefinitions.values()]
     }
 
     getByCategory(category: string): BlockDefinition[] {
@@ -90,7 +109,7 @@ class ComponentRegistry {
     }
 
     getCategories(): string[] {
-        return Array.from(this.categories)
+        return [...new Set(this.getAll().map(definition => definition.category))]
     }
 }
 
