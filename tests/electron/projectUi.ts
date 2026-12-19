@@ -186,5 +186,5 @@ export const importFontThroughUi = async (request: ProjectUiRequest): Promise<vo
   await request.harness.page.getByRole("button", { name: "Typography", exact: true }).click();
   await request.harness.page.getByRole("button", { name: /Import Font File/u }).click();
   await expect(request.harness.page.getByText(/Imported 1 font file/u)).toBeVisible();
-  await request.harness.page.getByRole("button", { name: "Close" }).click();
+  await request.harness.page.locator(".theme-editor-dialog").getByRole("button", { name: "Close", exact: true }).click();
 };

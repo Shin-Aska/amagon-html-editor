@@ -73,7 +73,7 @@
 
 .box-side.active {
     background-color: var(--color-accent);
-    color: white;
+    color: var(--color-on-accent);
 }
 
 /* Margin Positioning */

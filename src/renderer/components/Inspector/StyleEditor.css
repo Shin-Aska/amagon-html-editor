@@ -52,7 +52,7 @@
 
 .btn-toggle.active {
     background: var(--color-accent);
-    color: white;
+    color: var(--color-on-accent);
 }
 
 .style-measurement-group {
@@ -103,7 +103,7 @@
 
 .style-mode-btn.active {
     background: var(--color-accent);
-    color: white;
+    color: var(--color-on-accent);
 }
 
 .style-info-btn {
@@ -123,7 +123,7 @@
 
 .style-info-btn:hover {
     background: var(--color-accent);
-    color: white;
+    color: var(--color-on-accent);
 }
 
 .animation-preset-grid,
@@ -161,7 +161,7 @@
 .action-effect-preset-btn.active {
     background: var(--color-accent);
     border-color: var(--color-accent);
-    color: white;
+    color: var(--color-on-accent);
 }
 
 .animation-clear-btn,

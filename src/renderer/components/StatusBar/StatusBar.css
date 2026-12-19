@@ -1,91 +1,48 @@
+.status-bar, .status-section, .status-group, .status-file {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
 .status-bar {
-    height: 24px;
-    background-color: var(--color-bg-primary);
-    border-top: 1px solid var(--color-border);
-    display: flex;
-    align-items: center;
-    padding: 0 12px;
-    font-size: 11px;
-    color: var(--color-text-secondary);
-    user-select: none;
+    height: 31px;
+    flex: none;
+    padding-inline: 15px;
     justify-content: space-between;
-}
-
-.status-section {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
-
-.status-item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.status-item span {
-    color: var(--color-text-primary);
-}
-
-.status-icon {
-    opacity: 0.7;
-}
-
-.status-help-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-width: 28px;
-    height: 20px;
-    margin-left: 8px;
-    padding: 0 8px;
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--color-text-secondary);
+    background: var(--color-bg-secondary);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
     font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s ease;
-}
-
-.status-help-btn:hover {
-    background: var(--color-bg-hover);
-    color: var(--color-text-primary);
-}
-
-/* ── Framework badge ─────────────────────────────────────────────────────── */
-
-.status-framework-badge {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    padding: 1px 6px;
-    border-radius: 4px;
-    border: 1px solid transparent;
-    text-transform: uppercase;
-    line-height: 1.6;
+    font-weight: 480;
+    letter-spacing: -.01em;
     white-space: nowrap;
+    user-select: none;
 }
 
-/* Bootstrap 5 — purple */
-.sb-fw-bootstrap {
-    background: rgba(121, 82, 179, 0.18);
-    color: #c4a0f5;
-    border-color: rgba(121, 82, 179, 0.3);
+.status-section { gap: 16px; }
+.status-tools, .status-icon, .status-file svg { flex: none; }
+.status-tools { margin-left: 14px; }
+.status-group { gap: 2px; }
+.status-file { gap: 7px; }
+.status-file span, .status-page, .status-selection { overflow: hidden; text-overflow: ellipsis; max-width: 18vw; }
+.status-icon.is-dirty { color: var(--color-warning); }
+.status-bar .toolbar-btn { width: 24px; height: 22px; border-radius: 4px; color: var(--color-text-muted); }
+.status-bar svg { stroke-width: 1.7; }
+.status-bar .toolbar-btn[aria-pressed=true] { background: var(--color-bg-surface); color: var(--color-accent); }
+.status-bar .toolbar-btn:hover { color: var(--color-text-primary); }
+
+@media (max-width: 1100px) {
+    .status-section { gap: 10px; }
+    .status-blocks, .status-encoding { display: none; }
 }
 
-/* Tailwind — cyan */
-.sb-fw-tailwind {
-    background: rgba(56, 189, 248, 0.14);
-    color: #67d7fb;
-    border-color: rgba(56, 189, 248, 0.28);
+@media (max-width: 880px) {
+    .status-framework-badge, .status-selection { display: none; }
+    .status-bar { padding-inline: 8px; }
 }
 
-/* Vanilla HTML/CSS — slate */
-.sb-fw-vanilla {
-    background: rgba(108, 117, 125, 0.18);
-    color: #9ba5af;
-    border-color: rgba(108, 117, 125, 0.3);
+@media (max-width: 650px) {
+    .status-page, .status-file, .status-blocks, .status-bar:has(.mcp-indicator) .status-group[aria-label] { display: none; }
+    .status-section { gap: 4px; }
+    .status-tools { margin-left: 2px; }
 }

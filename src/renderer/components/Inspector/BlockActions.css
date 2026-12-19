@@ -30,7 +30,7 @@
 }
 
 .action-btn.active {
-    background-color: rgba(23, 106, 255, 0.1);
+    background-color: var(--color-selection);
     border-color: var(--color-accent);
     color: var(--color-accent);
 }
@@ -45,24 +45,23 @@
 }
 
 .primary-action-btn {
-    background-color: var(--color-accent);
-    color: white;
-    border-color: var(--color-accent);
+    background-color: var(--color-selection);
+    color: var(--color-accent);
+    border-color: transparent;
 }
 
 .primary-action-btn:hover:not(:disabled) {
-    background-color: #0b5ed7; /* Darker blue */
-    color: white;
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
 }
 
 .danger-action-btn {
-    color: #dc3545;
-    border-color: #dc3545;
+    color: var(--color-danger);
+    border-color: transparent;
 }
 
 .danger-action-btn:hover:not(:disabled) {
-    background-color: #dc3545;
-    color: white;
+    background-color: var(--color-danger-bg);
 }
 
 .mt-2 {

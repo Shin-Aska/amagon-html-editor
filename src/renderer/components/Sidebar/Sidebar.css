@@ -3,47 +3,52 @@
     flex-direction: column;
     height: 100%;
     overflow: hidden;
-}
-
-.sidebar-header {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--color-border);
-}
-
-.sidebar-header h3 {
-    font-size: 13px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: var(--color-text-secondary);
+    background: var(--color-bg-secondary);
 }
 
 .sidebar-tabs {
     display: flex;
     border-bottom: 1px solid var(--color-border);
+    align-items: stretch;
+    height: 42px;
+    flex: none;
+    padding-inline: 16px;
+    gap: 18px;
 }
 
 .sidebar-tab {
-    flex: 1;
-    padding: 8px 0;
-    text-align: center;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--color-text-secondary);
+    margin-bottom: -1px;
+    font-size: 13px;
+    font-weight: 560;
+    letter-spacing: -.02em;
+    color: var(--color-text-muted);
     cursor: pointer;
     border-bottom: 2px solid transparent;
-    transition: all 0.2s;
 }
 
-.sidebar-tab:hover {
+.sidebar-tab:hover, .sidebar-tab.active {
     color: var(--color-text-primary);
-    background: var(--color-bg-hover);
 }
 
 .sidebar-tab.active {
-    color: var(--color-accent);
     border-bottom-color: var(--color-accent);
 }
+
+.sidebar .sidebar-content:has(.block-tree) { padding: 0; overflow: hidden; }
+.layers-page {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    height: 50px;
+    padding: 0 17px;
+    font-size: 14px;
+    letter-spacing: -.025em;
+}
+
+.layers-page svg { color: var(--color-accent); flex: none; }
+.layers-page code, .layers-page strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.layers-page code { margin-left: auto; max-width: 48%; color: var(--color-text-muted); font: 11px var(--font-mono); }
 
 .sidebar-content {
     flex: 1;
@@ -70,7 +75,7 @@
     padding: 6px 28px 6px 28px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    background: var(--color-bg-secondary);
+    background: var(--color-bg-primary);
     color: var(--color-text-primary);
     font-size: 12px;
     outline: none;
@@ -211,8 +216,8 @@
 }
 
 .page-item.active {
-    background: var(--color-accent);
-    color: white;
+    background: var(--color-selection);
+    color: var(--color-accent);
 }
 
 .page-item.active .page-slug {
@@ -282,8 +287,8 @@
 
 .page-tag.folder-tag {
     background: var(--color-accent);
-    color: white;
-    opacity: 0.75;
+    color: var(--color-on-accent);
+    opacity: 0.9;
 }
 
 /* ── Folder group ─────────────────────────────────────── */

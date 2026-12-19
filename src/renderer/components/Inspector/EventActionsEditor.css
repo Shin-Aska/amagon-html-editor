@@ -140,7 +140,7 @@
 
 .event-actions-dropdown-item:hover {
     background: var(--primary, #1e66f5);
-    color: #fff;
+    color: var(--color-on-accent);
 }
 
 /* ─── Monaco Editor Modal ──────────────────────────────────────────────────── */
@@ -257,7 +257,7 @@
 
 .event-editor-btn.save {
     background: var(--primary, #1e66f5);
-    color: #fff;
+    color: var(--color-on-accent);
     border-color: var(--primary, #1e66f5);
 }
 

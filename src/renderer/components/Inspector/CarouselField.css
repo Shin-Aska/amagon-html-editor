@@ -13,7 +13,7 @@
 .carousel-add-btn {
     padding: 6px 12px;
     background-color: var(--color-accent);
-    color: white;
+    color: var(--color-on-accent);
     border: none;
     border-radius: 4px;
     font-size: 12px;

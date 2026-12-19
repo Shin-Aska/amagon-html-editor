@@ -1,8 +1,9 @@
 .block-tree {
     flex: 1;
     overflow-y: auto;
-    padding: 8px;
-    font-size: 12px;
+    padding: 0 9px 12px;
+    font-size: 13px;
+    letter-spacing: -.015em;
 }
 
 .tree-node {
@@ -13,8 +14,8 @@
     border-radius: var(--radius-sm);
     cursor: pointer;
     user-select: none;
-    color: var(--color-text-primary);
-    min-height: 24px;
+    color: var(--color-text-secondary);
+    min-height: 33px;
     transition: background-color 0.1s;
 }
 
@@ -23,8 +24,9 @@
 }
 
 .tree-node.selected {
-    background-color: var(--color-accent);
-    color: white;
+    background-color: var(--color-selection);
+    color: var(--color-accent);
+    font-weight: 600;
 }
 
 .tree-node.hovered:not(.selected) {
@@ -43,7 +45,8 @@
 }
 
 .tree-node.selected .tree-icon {
-    color: white;
+    color: var(--color-accent);
+    opacity: 1;
 }
 
 .tree-label {
@@ -92,7 +95,8 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    left: 15px; /* Adjust based on indentation */
+    left: var(--branch-left);
+    pointer-events: none;
     width: 1px;
     background-color: var(--color-border);
     opacity: 0.5;

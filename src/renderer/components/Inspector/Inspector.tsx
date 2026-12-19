@@ -1,4 +1,5 @@
 import {useState, type ReactNode} from 'react'
+import {MousePointer2} from 'lucide-react'
 import {useEditorStore} from '../../store/editorStore'
 import {buildDefaultBlockProps, componentRegistry, type PropSchema} from '../../registry/ComponentRegistry'
 import SpacingEditor from './SpacingEditor'
@@ -230,7 +231,7 @@ function Inspector(): JSX.Element {
                 </div>
                 <div className="inspector-content">
                     <div className="inspector-empty">
-                        <div className="empty-icon">&#9881;</div>
+                        <MousePointer2 className="empty-icon" size={26} strokeWidth={1.5}/>
                         <p>Select an element on the canvas to edit its properties.</p>
                     </div>
                 </div>
@@ -580,6 +581,21 @@ function Inspector(): JSX.Element {
 
     return (
         <div className="inspector" data-tutorial="inspector">
+            <div role="tablist" aria-label="Widget settings" className="inspector-tabs">
+                {(['content', 'design', 'advanced'] as const).map(value => <button type="button" key={value}
+                    role="tab" id={`inspector-tab-${value}`} aria-controls="inspector-panel" aria-selected={tab === value}
+                    tabIndex={tab === value ? 0 : -1}
+                    onKeyDown={event => {
+                        const tabs = ['content', 'design', 'advanced'] as const;
+                        const index = tabs.indexOf(value);
+                        const next = event.key === 'ArrowRight' ? tabs[(index + 1) % 3]
+                            : event.key === 'ArrowLeft' ? tabs[(index + 2) % 3]
+                            : event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[2] : undefined;
+                        if (next) {event.preventDefault(); setTab(next); setSearch(''); document.getElementById(`inspector-tab-${next}`)?.focus()}
+                    }} onClick={() => {setTab(value); setSearch('')}}>
+                    {value.charAt(0).toUpperCase() + value.slice(1)}
+                </button>)}
+            </div>
             <div className="inspector-header">
                 <div style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
                     <BlockIcon name={block.type} className="inspector-icon"/>
@@ -589,21 +605,6 @@ function Inspector(): JSX.Element {
             </div>
             <SharedComponentNotice selectedId={block.id}/>
             <div className="inspector-navigation">
-                <div role="tablist" aria-label="Widget settings" className="inspector-tabs">
-                    {(['content', 'design', 'advanced'] as const).map(value => <button type="button" key={value}
-                        role="tab" id={`inspector-tab-${value}`} aria-controls="inspector-panel" aria-selected={tab === value}
-                        tabIndex={tab === value ? 0 : -1}
-                        onKeyDown={event => {
-                            const tabs = ['content', 'design', 'advanced'] as const;
-                            const index = tabs.indexOf(value);
-                            const next = event.key === 'ArrowRight' ? tabs[(index + 1) % 3]
-                                : event.key === 'ArrowLeft' ? tabs[(index + 2) % 3]
-                                : event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[2] : undefined;
-                            if (next) {event.preventDefault(); setTab(next); setSearch(''); document.getElementById(`inspector-tab-${next}`)?.focus()}
-                        }} onClick={() => {setTab(value); setSearch('')}}>
-                        {value.charAt(0).toUpperCase() + value.slice(1)}
-                    </button>)}
-                </div>
                 <input type="search" className="inspector-input" aria-label="Search widget settings"
                     placeholder="Search all settings…" value={search} onChange={event => setSearch(event.target.value)}/>
                 {search.trim() && <p className="inspector-field-note" role="status">Searching Content, Design, and Advanced.</p>}

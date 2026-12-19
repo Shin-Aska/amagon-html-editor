@@ -32,6 +32,7 @@ import {useKeyboardShortcuts} from './hooks/useKeyboardShortcuts'
 import type {Block} from './store/types'
 import {createBlock} from './store/types'
 import {createRegisteredBlock} from './editor/registeredBlock'
+import {CanvasToolbar} from './components/Toolbar/CanvasToolbar'
 import {useAppIcon} from './brand/Brand'
 import WelcomeScreen from './components/WelcomeScreen/WelcomeScreen'
 import {getApi} from './utils/api'
@@ -173,16 +174,37 @@ function App(): JSX.Element {
     }, [isProjectLoaded, api]);
 
     const centerGroupRef = useGroupRef();
-    const sideBySide = editorLayout === 'canvas-code';
-    const handleToggleCodeEditor = useCallback(() => {
-        if (editorLayout === 'canvas-code') {
-            setCodeEditorOpen(false);
-            setEditorLayout('canvas-only')
-        } else if (editorLayout === 'canvas-only') {
-            setCodeEditorOpen(true);
-            setEditorLayout('canvas-code')
-        } else setCodeEditorOpen(open => !open)
+    const [compact, setCompact] = useState(() => window.innerWidth <= 800)
+    const [drawer, setDrawer] = useState<'sidebar' | 'inspector' | null>(null)
+    useEffect(() => {
+        const measure = () => setCompact(window.innerWidth <= 800)
+        window.addEventListener('resize', measure)
+        return () => window.removeEventListener('resize', measure)
+    }, [])
+    useEffect(() => setDrawer(null), [compact, editorLayout, isProjectLoaded])
+    const sideBySide = editorLayout === 'canvas-code' && !compact;
+    const previousCanvasLayout = useRef<typeof editorLayout>('standard');
+    useEffect(() => {
+        if (editorLayout !== 'code-focus') previousCanvasLayout.current = editorLayout
+    }, [editorLayout]);
+
+    const showEditingView = useCallback((view: 'canvas' | 'split' | 'code') => {
+        setDrawer(null)
+        if (view === 'code') {
+            setEditorLayout('code-focus')
+            return
+        }
+        const layout = editorLayout === 'code-focus' ? previousCanvasLayout.current : editorLayout
+        const fullWidth = layout === 'canvas-code' || layout === 'canvas-only'
+        const next = fullWidth ? (view === 'split' ? 'canvas-code' : 'canvas-only') : layout
+        setCodeEditorOpen(view === 'split')
+        if (next !== editorLayout) setEditorLayout(next)
     }, [editorLayout, setEditorLayout]);
+
+    const handleToggleCodeEditor = useCallback(() => {
+        const split = sideBySide || (editorLayout !== 'canvas-only' && editorLayout !== 'code-focus' && codeEditorOpen)
+        showEditingView(split ? 'canvas' : 'split')
+    }, [sideBySide, editorLayout, codeEditorOpen, showEditingView]);
 
     useEffect(() => {
         if (!sideBySide || !isProjectLoaded) return;
@@ -265,19 +287,28 @@ function App(): JSX.Element {
     );
 
     const handleToggleSidebar = useCallback(() => {
+        if (compact) {
+            setDrawer(current => current === 'sidebar' ? null : 'sidebar')
+            return
+        }
         const {sidebar, inspector} = getLayoutPanels(editorLayout);
         setEditorLayout(layoutFromPanels(!sidebar, inspector))
-    }, [editorLayout, getLayoutPanels, layoutFromPanels, setEditorLayout]);
+    }, [compact, editorLayout, getLayoutPanels, layoutFromPanels, setEditorLayout]);
 
     const handleToggleInspector = useCallback(() => {
+        if (compact) {
+            setDrawer(current => current === 'inspector' ? null : 'inspector')
+            return
+        }
         const {sidebar, inspector} = getLayoutPanels(editorLayout);
         setEditorLayout(layoutFromPanels(sidebar, !inspector))
-    }, [editorLayout, getLayoutPanels, layoutFromPanels, setEditorLayout]);
+    }, [compact, editorLayout, getLayoutPanels, layoutFromPanels, setEditorLayout]);
 
     // Derived panel visibility from layout
-    const showSidebar = editorLayout === 'standard' || editorLayout === 'no-inspector';
-    const showInspector = editorLayout === 'standard' || editorLayout === 'no-sidebar' || editorLayout === 'zen';
-    const showCodeEditor = sideBySide || codeEditorOpen && (editorLayout === 'standard' || editorLayout === 'no-sidebar' || editorLayout === 'no-inspector' || editorLayout === 'code-focus' || editorLayout === 'zen');
+    const panels = getLayoutPanels(editorLayout)
+    const showSidebar = compact ? drawer === 'sidebar' : panels.sidebar
+    const showInspector = compact ? drawer === 'inspector' : panels.inspector
+    const showCodeEditor = sideBySide || editorLayout === 'code-focus' || (editorLayout !== 'canvas-only' && codeEditorOpen);
     const showCanvas = editorLayout !== 'code-focus';  // Hide canvas in code-focus layout
     useKeyboardShortcuts({
         enabled: isProjectLoaded,
@@ -574,29 +605,30 @@ function App(): JSX.Element {
             <DndContext sensors={sensors} onDragStart={onDragStart} onDragCancel={onDragCancel} onDragEnd={onDragEnd}>
                 <div className="app-container">
                     <Toolbar
+                        compact={compact}
                         leftPanelOpen={showSidebar}
                         rightPanelOpen={showInspector}
                         codeEditorOpen={showCodeEditor}
                         editorLayout={editorLayout}
-                    onToggleLeftPanel={handleToggleSidebar}
-                    onToggleRightPanel={handleToggleInspector}
-                    onToggleCodeEditor={handleToggleCodeEditor}
-                    onSetEditorLayout={setEditorLayout}
-                    onOpenThemeEditor={() => setShowThemeEditor(true)}
-                    onOpenAssetManager={() => setShowAssetManager(true)}
-                    onOpenPublish={() => setShowPublish(true)}
-                    onOpenKeyboardShortcuts={() => setShowKeyboardShortcuts(true)}
-                />
+                        onChangeView={showEditingView}
+                        onToggleLeftPanel={handleToggleSidebar}
+                        onToggleRightPanel={handleToggleInspector}
+                        onToggleCodeEditor={handleToggleCodeEditor}
+                        onSetEditorLayout={setEditorLayout}
+                        onOpenThemeEditor={() => setShowThemeEditor(true)}
+                        onOpenAssetManager={() => setShowAssetManager(true)}
+                        onOpenPublish={() => setShowPublish(true)}
+                    />
                     <PanelGroup
                         id="html-editor-layout"
                         orientation="horizontal"
                         className="editor-layout"
                         style={{display: 'flex', flex: 1, overflow: 'hidden'}}
                     >
-                        {showSidebar && (
+                        {showSidebar && !compact && (
                             <>
                                 <Panel
-                                    defaultSize="20%"
+                                    defaultSize="17.5%"
                                     minSize="240px"
                                     maxSize="40%"
                                     className="panel panel-left"
@@ -608,14 +640,17 @@ function App(): JSX.Element {
                             </>
                         )}
 
-                        <Panel className="panel panel-center" id="panel-center" defaultSize="55%">
+                        <Panel className="panel panel-center" id="panel-center" defaultSize="63.5%">
                             <PanelGroup id="html-editor-center" groupRef={centerGroupRef}
                                 orientation={sideBySide ? 'horizontal' : 'vertical'}
                                 className={sideBySide ? 'canvas-code-layout' : undefined}>
                                 {showCanvas && (
                                     <Panel className="canvas-area" id="panel-canvas" defaultSize={sideBySide ? "50%" : "70%"} minSize={sideBySide ? "20%" : "10%"}>
-                                        <Canvas pausePreview={showWelcomeTour || isTutorialActive}/>
-                                        <DragOverlayManager onDropTargetChange={setDropHint}/>
+                                        <div className="canvas-workspace">
+                                            <CanvasToolbar/>
+                                            <Canvas pausePreview={showWelcomeTour || isTutorialActive}/>
+                                            <DragOverlayManager onDropTargetChange={setDropHint}/>
+                                        </div>
                                     </Panel>
                                 )}
 
@@ -627,7 +662,7 @@ function App(): JSX.Element {
                                     <Panel
                                         defaultSize={sideBySide ? "50%" : "30%"}
                                         minSize={sideBySide ? "20%" : "10%"}
-                                        maxSize="80%"
+                                        maxSize={showCanvas ? "80%" : "100%"}
                                         className="code-editor-area"
                                         id="panel-code"
                                     >
@@ -639,12 +674,12 @@ function App(): JSX.Element {
                             </PanelGroup>
                         </Panel>
 
-                        {showInspector && (
+                        {showInspector && !compact && (
                             <>
                                 <PanelResizeHandle className="panel-resize-handle"/>
                                 <Panel
-                                    defaultSize="25%"
-                                    minSize="20%"
+                                    defaultSize="19%"
+                                    minSize="265px"
                                     maxSize="45%"
                                     className="panel panel-right"
                                     id="panel-right"
@@ -652,6 +687,18 @@ function App(): JSX.Element {
                                     <Inspector/>
                                 </Panel>
                             </>
+                        )}
+                        {compact && drawer && (
+                            <aside className={`editor-drawer drawer-${drawer}${activeWidget ? ' is-dragging' : ''}`}
+                                   aria-label={drawer === 'sidebar' ? 'Sidebar' : 'Inspector'}
+                                   onKeyDown={event => {
+                                       if (event.key === 'Escape' && !event.defaultPrevented) {
+                                           event.stopPropagation()
+                                           setDrawer(null)
+                                       }
+                                   }}>
+                                {drawer === 'sidebar' ? <Sidebar/> : <Inspector/>}
+                            </aside>
                         )}
                     </PanelGroup>
                     <StatusBar/>

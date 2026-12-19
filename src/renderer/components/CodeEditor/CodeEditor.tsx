@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Braces, Check, CodeXml, FileCode, IndentIncrease, LocateFixed, Replace, Search, Settings2 } from "lucide-react";
 import Editor, { type OnMount } from "@monaco-editor/react";
 import type * as Monaco from "monaco-editor";
 import { applyMonacoTheme } from "./localMonaco";
@@ -653,62 +654,68 @@ export default function CodeEditor(): JSX.Element {
                 setTab(f.id);
               }}
             >
-              {f.name}
+              {f.id === "html" ? <CodeXml size={15}/> : f.id === "css" ? <Braces size={14}/> : <FileCode size={14}/>}
+              <span>{f.name}</span>
             </button>
           ))}
         </div>
-      </div>
-      <div className="code-editor-tools">
-        <button
-          type="button"
-          className="code-editor-action"
-          disabled={!ready || formatting || dragging}
-          onClick={() => void format()}
-        >
-          {formatting ? "Formatting…" : "Format"}
-        </button>
-        <button
-          type="button"
-          className="code-editor-action"
-          disabled={!ready}
-          onClick={() => {
-            editorRef.current?.focus();
-            void editorRef.current?.getAction("actions.find")?.run();
-          }}
-        >
-          Find
-        </button>
-        <button
-          type="button"
-          className="code-editor-action"
-          disabled={!ready}
-          onClick={() => {
-            editorRef.current?.focus();
-            void editorRef.current
-              ?.getAction("editor.action.startFindReplaceAction")
-              ?.run();
-          }}
-        >
-          Replace
-        </button>
-        {tab === "html" && (
+        <div className="code-editor-tools">
           <button
             type="button"
             className="code-editor-action"
-            disabled={!ready}
-            onClick={revealCanvas}
+            title={formatting ? "Formatting…" : "Format"}
+            disabled={!ready || formatting || dragging}
+            onClick={() => void format()}
           >
-            Reveal on canvas
+            <IndentIncrease size={15}/>
           </button>
-        )}
-        <button
-          type="button"
-          className="code-editor-action"
-          aria-expanded={optionsOpen}
-          onClick={() => setOptionsOpen(!optionsOpen)}
-        >
-          Editor options
-        </button>
+          <button
+            type="button"
+            className="code-editor-action"
+            title="Find"
+            disabled={!ready}
+            onClick={() => {
+              editorRef.current?.focus();
+              void editorRef.current?.getAction("actions.find")?.run();
+            }}
+          >
+            <Search size={15}/>
+          </button>
+          <button
+            type="button"
+            className="code-editor-action"
+            title="Replace"
+            disabled={!ready}
+            onClick={() => {
+              editorRef.current?.focus();
+              void editorRef.current
+                ?.getAction("editor.action.startFindReplaceAction")
+                ?.run();
+            }}
+          >
+            <Replace size={15}/>
+          </button>
+          {tab === "html" && (
+            <button
+              type="button"
+              className="code-editor-action"
+              title="Reveal on canvas"
+              disabled={!ready}
+              onClick={revealCanvas}
+            >
+              <LocateFixed size={15}/>
+            </button>
+          )}
+          <button
+            type="button"
+            className="code-editor-action"
+            title="Editor options"
+            aria-expanded={optionsOpen}
+            onClick={() => setOptionsOpen(!optionsOpen)}
+          >
+            <Settings2 size={15}/>
+          </button>
+        </div>
       </div>
       {optionsOpen && (
         <div className="code-editor-options">
@@ -791,6 +798,7 @@ export default function CodeEditor(): JSX.Element {
       </div>
       <div className="code-editor-status">
         <span role="status" title={status}>
+          {status === "Synced with canvas" && <Check size={13}/>}
           {status}
         </span>
         <button

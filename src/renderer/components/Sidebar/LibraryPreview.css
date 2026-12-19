@@ -88,7 +88,7 @@
 .sidebar-live .page-item.active .page-slug { color: var(--color-text-muted); }
 .sidebar-live .page-tags { flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .sidebar-live .page-tag { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.sidebar-live .page-item.active .page-tag { background: var(--color-accent); color: var(--color-bg-secondary); }
+.sidebar-live .page-item.active .page-tag { background: var(--color-accent); color: var(--color-on-accent); }
 .sidebar-live .page-item.active .page-tag.inherited { color: var(--color-text-secondary); border-color: var(--color-border); background: transparent; }
 .page-item:focus-visible, .page-menu-button:focus-visible, .library-add-page:focus-visible, .sidebar-tab:focus-visible {
     outline: 2px solid var(--color-accent); outline-offset: -2px;

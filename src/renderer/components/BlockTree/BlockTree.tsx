@@ -60,7 +60,7 @@ function TreeNode({block, depth, onContextMenu}: TreeNodeProps): JSX.Element {
                 <div className="tree-label">{label}</div>
             </div>
             {hasChildren && expanded && (
-                <div className="tree-children">
+                <div className="tree-children" style={{'--branch-left': `${depth * 16 + 12}px`} as React.CSSProperties}>
                     {block.children.map((child) => (
                         <TreeNode key={child.id} block={child} depth={depth + 1} onContextMenu={onContextMenu}/>
                     ))}

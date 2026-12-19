@@ -7,7 +7,7 @@ export interface LibraryDocumentOptions {
     readonly themeCss: string
     readonly customCss: string
     readonly themeMode: 'light' | 'dark' | 'device'
-    readonly kind: 'page' | 'widget'
+    readonly kind: 'page' | 'widget' | 'preview'
     readonly frameworkBase: string
 }
 
@@ -50,6 +50,7 @@ function passiveContent(html: string): HTMLElement {
 }
 
 export function libraryPreviewDocument(options: LibraryDocumentOptions): string {
+    const fullPage = options.kind === 'preview'
     const doc = document.implementation.createHTMLDocument('Library preview')
     doc.documentElement.lang = 'en'
     doc.documentElement.dataset.pageTheme = options.themeMode
@@ -86,17 +87,22 @@ export function libraryPreviewDocument(options: LibraryDocumentOptions): string 
     appendStyle(doc, `
         * { box-sizing: border-box; }
         html, body { margin: 0; min-height: 100vh; }
-        body { overflow: hidden; background: var(--theme-bg); color: var(--theme-text); }
+        body { overflow: ${fullPage ? 'auto' : 'hidden'}; background: var(--theme-bg); color: var(--theme-text); }
         img, video { max-width: 100%; }
-        *, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
+        ${fullPage ? '' : '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }'}
         .library-embed { display: grid; place-items: center; min-height: 100px; border: 1px solid var(--theme-border); background: var(--theme-surface); color: var(--theme-text-muted); }
         ${options.kind === 'widget' ? `
             [data-library-widget] { position: absolute; top: 0; left: 0; display: flow-root; width: 100%; transform-origin: 0 0; }
         ` : ''}
     `)
     const content = passiveContent(blockToHtml(options.blocks, {
-        ...options.renderOptions, includeAnimation: false, includeHoverEffects: false
+        ...options.renderOptions, includeAnimation: fullPage, includeHoverEffects: fullPage
     }))
+    // Keep visual previews on this site. Page selection is owned by the dialog.
+    if (fullPage) for (const link of content.querySelectorAll('a, area')) {
+        if (!link.getAttribute('href')?.startsWith('#')) link.removeAttribute('href')
+        link.removeAttribute('target')
+    }
     if (options.kind === 'widget') {
         const root = doc.createElement('div')
         root.dataset.libraryWidget = ''

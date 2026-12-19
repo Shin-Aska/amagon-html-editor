@@ -8,6 +8,7 @@ import {useAppSettingsStore} from '../../store/appSettingsStore'
 import {useProjectStore} from '../../store/projectStore'
 import {type BlockDefinition, componentRegistry} from '../../registry/ComponentRegistry'
 import BlockTree from '../BlockTree/BlockTree'
+import {WorkspaceActions} from '../Toolbar/WorkspaceActions'
 import {type MouseEvent, useMemo, useRef, useState} from 'react'
 import ContextMenu from '../ContextMenu/ContextMenu'
 import {useToastStore} from '../../store/toastStore'
@@ -34,6 +35,7 @@ function SidebarContent(): JSX.Element {
     // Page management
     const pages = useProjectStore((s) => s.pages);
     const currentPageId = useProjectStore((s) => s.currentPageId);
+    const currentPage = pages.find(page => page.id === currentPageId);
     const setCurrentPage = useProjectStore((s) => s.setCurrentPage);
     const addPage = useProjectStore((s) => s.addPage);
     const removePage = useProjectStore((s) => s.removePage);
@@ -534,13 +536,11 @@ function SidebarContent(): JSX.Element {
 
     return (
         <div className={`sidebar ${libraryMode === 'live' ? 'sidebar-live' : 'sidebar-classic'}`}>
-            <div className="sidebar-header">
-                <h3>Design</h3>
-            </div>
             <div className="sidebar-tabs">
                 <button type="button"
                     className={`sidebar-tab ${activeTab === 'pages' ? 'active' : ''}`}
                     onClick={() => setActiveTab('pages')}
+                    aria-pressed={activeTab === 'pages'}
                     data-tutorial="sidebar-tab-pages"
                 >
                     Pages
@@ -548,6 +548,7 @@ function SidebarContent(): JSX.Element {
                 <button type="button"
                     className={`sidebar-tab ${activeTab === 'widgets' ? 'active' : ''}`}
                     onClick={() => setActiveTab('widgets')}
+                    aria-pressed={activeTab === 'widgets'}
                     data-tutorial="sidebar-tab-widgets"
                 >
                     Widgets
@@ -555,6 +556,7 @@ function SidebarContent(): JSX.Element {
                 <button type="button"
                     className={`sidebar-tab ${activeTab === 'layers' ? 'active' : ''}`}
                     onClick={() => setActiveTab('layers')}
+                    aria-pressed={activeTab === 'layers'}
                     data-tutorial="sidebar-tab-layers"
                 >
                     Layers
@@ -707,8 +709,16 @@ function SidebarContent(): JSX.Element {
                         </div>
                     </>
                 )}
-                {activeTab === 'layers' && <BlockTree/>}
+                {activeTab === 'layers' && <>
+                    <div className="layers-page">
+                        <FileText size={15}/>
+                        <strong>{currentPage?.title}</strong>
+                        <code>{currentPage?.slug || 'index'}.html</code>
+                    </div>
+                    <BlockTree/>
+                </>}
             </div>
+            <WorkspaceActions/>
 
             {/* Widget context menu (custom blocks) */}
             {contextMenu && (

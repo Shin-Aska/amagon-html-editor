@@ -44,7 +44,7 @@ describe("Toolbar project commands", () => {
         onOpenThemeEditor={() => undefined}
         onOpenAssetManager={() => undefined}
         onOpenPublish={() => undefined}
-        onOpenKeyboardShortcuts={() => undefined}
+        onChangeView={() => undefined}
       />,
     ));
   });
@@ -84,7 +84,7 @@ describe("Toolbar project commands", () => {
         onOpenThemeEditor={() => undefined}
         onOpenAssetManager={() => undefined}
         onOpenPublish={() => undefined}
-        onOpenKeyboardShortcuts={() => undefined}
+        onChangeView={() => undefined}
       />,
     ));
 
