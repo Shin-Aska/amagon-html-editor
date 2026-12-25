@@ -15,9 +15,9 @@
 .asset-manager-modal {
     background-color: var(--color-bg-primary, #1e1e1e);
     border-radius: 8px;
-    width: 80%;
+    width: calc(100% - 24px);
     max-width: 800px;
-    height: 80%;
+    height: calc(100% - 24px);
     max-height: 600px;
     display: flex;
     flex-direction: column;
@@ -130,24 +130,22 @@
 
 .asset-manager-project-panel {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
 }
 
 .asset-manager-grid {
+    --card-min-width: 120px;
     flex: 1;
-    min-height: 0;
     padding: 16px;
-    overflow-y: auto;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
     gap: 12px;
-    align-content: start;
 }
 
 .am-pagination {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -165,6 +163,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    margin-left: auto;
 }
 
 .am-page-status {
@@ -180,7 +179,7 @@
     border-radius: 4px;
     cursor: pointer;
     font-size: 12px;
-    transition: all 0.15s;
+    transition: background-color 0.15s;
 }
 
 .am-page-btn:hover:not(:disabled) {
@@ -193,28 +192,21 @@
 }
 
 @media (max-width: 720px) {
-    .asset-manager-modal { width: calc(100% - 16px); }
     .asset-manager-header { padding: 9px 12px; }
     .am-tabs { padding: 0 10px; }
     .am-tab { padding: 7px 10px; }
     .asset-manager-toolbar { padding: 7px 10px; gap: 6px; }
     .asset-manager-toolbar .am-filter-btn { padding-inline: 8px; }
     .asset-manager-toolbar .am-btn-primary { padding: 6px 9px; }
-    .asset-manager-project-panel, .asset-manager-content { min-width: 0; }
     .asset-manager-grid .am-empty-state { padding: 8px; }
-
-    .am-pagination {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .am-pagination-controls {
-        justify-content: space-between;
-    }
+    .am-pagination { padding: 8px 10px; gap: 8px; }
+    .am-pagination-controls { gap: 6px; }
+    .am-page-btn { padding-inline: 8px; }
 }
 
 .am-empty-state {
     grid-column: 1 / -1;
+    grid-row: 1 / -1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -257,7 +249,8 @@
 }
 
 .am-asset-thumbnail {
-    aspect-ratio: 1;
+    flex: 1;
+    min-height: 0;
     background-color: #1a1a1a;
     display: flex;
     align-items: center;

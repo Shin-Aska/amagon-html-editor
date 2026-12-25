@@ -89,6 +89,113 @@ test("literal media filenames display and survive a portable project round trip"
   }
 });
 
+test("media grids fill complete rows and keep the viewed asset across resizes", async ({}, testInfo) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "amagon-media-pages-"));
+  const harness = await launchPortableEditor(root);
+  const { page } = harness;
+  try {
+    const filePath = path.join(root, "media-pages.amg");
+    const bytes = await readFile(path.resolve("docs/images/logo.png"));
+    const names = Array.from({ length: 13 }, (_, index) => `image-${String(index + 1).padStart(2, "0")}.png`);
+    const project = {
+      ...TEST_PROJECT,
+      pages: [{ id: "home", title: "Home", slug: "index", meta: {}, blocks: [
+        { id: "hero", type: "image", props: { src: `assets/${names[0]}`, alt: "Hero" }, styles: {}, classes: [], children: [] },
+        { id: "gallery", type: "carousel", styles: {}, classes: ["carousel", "slide"], children: [],
+          props: { id: "photos", slides: [{ src: `assets/${names[0]}`, alt: "Cover slide", caption: "Cover" }] } },
+      ] }],
+    };
+    const fixture = await buildAmgFixture({ payloads: [
+      { path: "project.json", bytes: Buffer.from(JSON.stringify(project)) },
+      ...names.map(name => ({ path: `assets/${name}`, bytes })),
+    ] });
+    await writeFile(filePath, fixture.archive);
+    await openProjectThroughUi({ harness, filePath });
+    const desktop = { width: 1200, height: 900 };
+    await page.setViewportSize(desktop);
+    await page.getByTitle("Asset Manager", { exact: true }).click();
+    const manager = page.locator(".asset-manager-modal");
+    const grid = manager.locator(".asset-manager-grid");
+    const summary = manager.locator(".am-pagination-summary");
+    const next = manager.getByRole("button", { name: "Next", exact: true });
+    const previous = manager.getByRole("button", { name: "Previous", exact: true });
+    await expect(summary).toHaveText("Showing 1-10 of 13");
+    await expect(grid.locator(".am-asset-name")).toHaveText(names.slice(0, 10));
+    await expect(previous).toBeDisabled();
+    expect(await grid.evaluate(node => node.scrollHeight <= node.clientHeight)).toBe(true);
+    await manager.screenshot({ path: testInfo.outputPath("asset-manager-13.png") });
+
+    await grid.getByText(names[9], { exact: true }).click();
+    await next.click();
+    await expect(summary).toHaveText("Showing 11-13 of 13");
+    await expect(grid.locator(".am-asset-name")).toHaveText(names.slice(10));
+    await expect(next).toBeDisabled();
+    await page.setViewportSize({ width: 620, height: 800 });
+    await expect(summary).toHaveText("Showing 9-13 of 13");
+    await expect(grid.locator(".am-asset-item.selected")).toHaveText(/image-10\.png/);
+    await page.setViewportSize({ width: 900, height: 480 });
+    await expect(summary).toHaveText("Showing 11-13 of 13");
+    await expect(manager.locator(".am-page-status")).toHaveText("Page 3 of 3");
+    await previous.click();
+    await expect(grid.locator(".am-asset-name")).toHaveText(names.slice(5, 10));
+    await manager.getByRole("button", { name: "Videos", exact: true }).click();
+    await expect(summary).toHaveCount(0);
+    await manager.getByRole("button", { name: "Images", exact: true }).click();
+    await expect(summary).toHaveText("Showing 1-5 of 13");
+    await manager.getByRole("button", { name: "Web Search", exact: true }).click();
+    await page.setViewportSize(desktop);
+    await manager.getByRole("button", { name: "Project Assets", exact: true }).click();
+    await expect(summary).toHaveText("Showing 1-10 of 13");
+    await manager.locator(".am-close-btn").click();
+
+    await page.frameLocator(".canvas-iframe").getByAltText("Hero", { exact: true }).click();
+    await page.locator(".inspector").getByRole("tab", { name: "Content", exact: true }).click();
+    await page.getByTitle("Browse for image file").click();
+    const picker = page.locator(".asset-picker-modal");
+    await expect(picker.locator(".am-asset-name")).toHaveText(names);
+    await picker.getByText(names[12], { exact: true }).click();
+    await page.setViewportSize({ width: 900, height: 600 });
+    await expect(picker.locator(".am-pagination-summary")).toHaveText("Showing 11-13 of 13");
+    await expect(picker.locator(".ap-item.selected")).toHaveText(names[12]);
+    await picker.getByRole("button", { name: "Cancel" }).click();
+
+    await page.setViewportSize(desktop);
+    await page.frameLocator(".canvas-iframe").getByAltText("Cover slide", { exact: true }).click();
+    await page.getByRole("button", { name: "+ Add Slides", exact: true }).click();
+    await expect(picker.locator(".am-pagination-summary")).toHaveText("Showing 1-12 of 13");
+    await picker.getByText(names[1], { exact: true }).click();
+    await picker.getByRole("button", { name: "Next", exact: true }).click();
+    await picker.getByText(names[12], { exact: true }).click();
+    // Crossing the editor's panel/drawer breakpoint must not discard the open picker.
+    await page.setViewportSize({ width: 375, height: 667 });
+    await expect(picker.locator(".am-pagination-summary")).toHaveText("Showing 13-13 of 13");
+    await picker.getByRole("button", { name: "Previous", exact: true }).click();
+    await expect(picker.locator(".am-pagination-summary")).toHaveText("Showing 9-12 of 13");
+    await expect(picker.locator(".ap-selected-name")).toHaveText([names[1], names[12]]);
+    await picker.getByRole("button", { name: "Confirm Selection (2)" }).click();
+    await expect(page.locator("#panel-right")).toHaveCount(0);
+    await page.setViewportSize(desktop);
+    await expect(page.locator(".carousel-slide-item")).toHaveCount(3);
+
+    await page.getByTitle("Asset Manager", { exact: true }).click();
+    await next.click();
+    for (const name of names.slice(10)) {
+      const card = grid.locator(".am-asset-item").filter({ hasText: name });
+      page.once("dialog", dialog => dialog.accept());
+      await card.getByTitle("Delete asset").click();
+      await expect(card).toHaveCount(0);
+    }
+    await expect(summary).toHaveText("Showing 1-10 of 10");
+    await expect(grid.locator(".am-asset-name")).toHaveText(names.slice(0, 10));
+    await expect(next).toBeDisabled();
+    await expect(previous).toBeDisabled();
+    expect(harness.pageErrors).toEqual([]);
+  } finally {
+    await stopPortableEditor(harness);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("deleting an image used by an AMG page keeps the project savable and the block editable", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "amagon-delete-media-"));
   const harness = await launchPortableEditor(root);

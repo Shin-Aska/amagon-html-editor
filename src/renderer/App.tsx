@@ -16,6 +16,7 @@ import {
 import Sidebar from './components/Sidebar/Sidebar'
 import Canvas from './components/Canvas/Canvas'
 import Inspector from './components/Inspector/Inspector'
+import {AssetPickerVisibility} from './components/AssetManager/AssetPicker'
 import Toolbar from './components/Toolbar/Toolbar'
 import StatusBar from './components/StatusBar/StatusBar'
 import DragOverlayManager, {type DropTargetHint} from './components/DragOverlayManager/DragOverlayManager'
@@ -83,6 +84,7 @@ function App(): JSX.Element {
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
     const [showNewProject, setShowNewProject] = useState(false);
     const [showAssetManager, setShowAssetManager] = useState(false);
+    const [assetPickerOpen, setAssetPickerOpen] = useState(false);
     const [showExport, setShowExport] = useState(false);
     const [showPublish, setShowPublish] = useState(false);
     const [showKeyboardShortcuts, setShowKeyboardShortcuts] = useState(false);
@@ -179,10 +181,14 @@ function App(): JSX.Element {
     const [compact, setCompact] = useState(() => window.innerWidth <= 800)
     const [drawer, setDrawer] = useState<'sidebar' | 'inspector' | null>(null)
     useEffect(() => {
+        // Switching the inspector between panel and drawer unmounts its active
+        // field. Let the picker resize independently until the user finishes.
+        if (assetPickerOpen) return
         const measure = () => setCompact(window.innerWidth <= 800)
+        measure()
         window.addEventListener('resize', measure)
         return () => window.removeEventListener('resize', measure)
-    }, [])
+    }, [assetPickerOpen])
     useEffect(() => setDrawer(null), [compact, chosenLayout, isProjectLoaded])
     const sideBySide = editorLayout === 'canvas-code' && !compact;
     const previousCanvasLayout = useRef<typeof editorLayout>('standard');
@@ -718,7 +724,9 @@ function App(): JSX.Element {
 
     return (
         <>
-            {renderEditorContent()}
+            <AssetPickerVisibility.Provider value={setAssetPickerOpen}>
+                {renderEditorContent()}
+            </AssetPickerVisibility.Provider>
 
             <UnsavedChangesDialog/>
             {legacyConversionRequest && <Suspense fallback={<DialogLoader/>}><LegacyProjectDialog/></Suspense>}

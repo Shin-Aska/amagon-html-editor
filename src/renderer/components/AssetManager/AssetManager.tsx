@@ -1,7 +1,9 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react'
 import {createPortal} from 'react-dom'
 import {getApi} from '../../utils/api'
+import {useGridPagination} from '../../hooks/useGridPagination'
 import {projectCommands, useProjectCommandState} from '../../project/projectCommands'
+import MediaPagination from './MediaPagination'
 import MediaSearchPanel, {type MediaSearchResult} from './MediaSearchPanel'
 import './AssetManager.css'
 import {Play} from 'lucide-react'
@@ -18,8 +20,6 @@ interface AssetManagerProps {
     onSelect?: (url: string) => void
 }
 
-const PROJECT_ASSETS_PER_PAGE = 8;
-
 export default function AssetManager({onClose, onSelect}: AssetManagerProps): JSX.Element {
     const [assets, setAssets] = useState<Asset[]>([]);
     const [loading, setLoading] = useState(false);
@@ -27,16 +27,24 @@ export default function AssetManager({onClose, onSelect}: AssetManagerProps): JS
     const [activeTab, setActiveTab] = useState<'project' | 'web'>('project');
     const [filterType, setFilterType] = useState<'all' | 'images' | 'videos'>('all');
     const [downloading, setDownloading] = useState(false);
-    const [currentPage, setCurrentPage] = useState(1);
     const api = getApi();
     const projectCommandState = useProjectCommandState();
+
+    const matchesFilter = useCallback((asset: Asset) => {
+        if (filterType === 'images') return asset.type === 'image' || !asset.type;
+        if (filterType === 'videos') return asset.type === 'video';
+        return true
+    }, [filterType]);
+    const filteredAssets = useMemo(() => assets.filter(matchesFilter), [assets, matchesFilter]);
+    const page = useGridPagination(filteredAssets, filterType);
 
     const refreshAssets = useCallback(async () => {
         setLoading(true);
         try {
             const result = await api.assets.list();
             if (result.success && result.assets) {
-                setAssets(result.assets)
+                setAssets(result.assets);
+                return result.assets
             }
         } catch (err) {
             console.error('Failed to list assets', err)
@@ -109,16 +117,19 @@ export default function AssetManager({onClose, onSelect}: AssetManagerProps): JS
             }
         }
 
-        await refreshAssets();
+        const refreshed = await refreshAssets();
         setDownloading(false);
 
         if (importedUrls.length > 0) {
+            const index = refreshed?.filter(matchesFilter).findIndex(asset => asset.path === importedUrls[0]);
+            if (index !== undefined && index >= 0) page.showItem(index);
             setSelectedAsset(importedUrls[0]);
             setActiveTab('project')
         }
     };
 
-    const handleAssetClick = (asset: Asset) => {
+    const handleAssetClick = (asset: Asset, index: number) => {
+        page.showItem(page.startIndex + index);
         setSelectedAsset(asset.path)
     };
 
@@ -129,40 +140,7 @@ export default function AssetManager({onClose, onSelect}: AssetManagerProps): JS
         }
     };
 
-    const filteredAssets = useMemo(() => {
-        return assets.filter((asset) => {
-            if (filterType === 'all') return true;
-            if (filterType === 'images') return asset.type === 'image' || !asset.type;
-            if (filterType === 'videos') return asset.type === 'video';
-            return true
-        })
-    }, [assets, filterType]);
-
-    const totalPages = Math.max(1, Math.ceil(filteredAssets.length / PROJECT_ASSETS_PER_PAGE));
-    const pageStartIndex = (currentPage - 1) * PROJECT_ASSETS_PER_PAGE;
-    const paginatedAssets = filteredAssets.slice(pageStartIndex, pageStartIndex + PROJECT_ASSETS_PER_PAGE);
-    const visibleStart = filteredAssets.length === 0 ? 0 : pageStartIndex + 1;
-    const visibleEnd = Math.min(pageStartIndex + PROJECT_ASSETS_PER_PAGE, filteredAssets.length);
-
     const webSearchMode: 'image' | 'video' = filterType === 'videos' ? 'video' : 'image';
-
-    useEffect(() => {
-        setCurrentPage(1)
-    }, [filterType]);
-
-    useEffect(() => {
-        setCurrentPage((prev) => Math.min(prev, totalPages))
-    }, [totalPages]);
-
-    useEffect(() => {
-        if (!selectedAsset) return;
-        const selectedIndex = filteredAssets.findIndex((asset) => asset.path === selectedAsset);
-        if (selectedIndex < 0) return;
-        const nextPage = Math.floor(selectedIndex / PROJECT_ASSETS_PER_PAGE) + 1;
-        if (nextPage !== currentPage) {
-            setCurrentPage(nextPage)
-        }
-    }, [selectedAsset, filteredAssets, currentPage]);
 
     const openWebTab = () => {
         if (filterType === 'all') {
@@ -251,7 +229,7 @@ export default function AssetManager({onClose, onSelect}: AssetManagerProps): JS
                 <div className="asset-manager-content">
                     {activeTab === 'project' ? (
                         <div className="asset-manager-project-panel">
-                            <div className="asset-manager-grid">
+                            <div className="asset-manager-grid paginated-grid" ref={page.gridRef}>
                                 {filteredAssets.length === 0 && !loading ? (
                                     <div className="am-empty-state">
                                         <div className="am-empty-icon">&#128444;</div>
@@ -260,11 +238,11 @@ export default function AssetManager({onClose, onSelect}: AssetManagerProps): JS
                                             directly onto the canvas.</p>
                                     </div>
                                 ) : (
-                                    paginatedAssets.map(asset => (
+                                    page.visibleItems.map((asset, index) => (
                                         <div
                                             key={asset.path}
                                             className={`am-asset-item ${selectedAsset === asset.path ? 'selected' : ''}`}
-                                            onClick={() => handleAssetClick(asset)}
+                                            onClick={() => handleAssetClick(asset, index)}
                                             onDoubleClick={() => handleAssetDoubleClick(asset)}
                                         >
                                             <div className="am-asset-thumbnail">
@@ -297,32 +275,7 @@ export default function AssetManager({onClose, onSelect}: AssetManagerProps): JS
                                     </div>
                                 )}
                             </div>
-                            {filteredAssets.length > 0 && (
-                                <div className="am-pagination">
-                  <span className="am-pagination-summary">
-                    Showing {visibleStart}-{visibleEnd} of {filteredAssets.length}
-                  </span>
-                                    <div className="am-pagination-controls">
-                                        <button
-                                            className="am-page-btn"
-                                            onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-                                            disabled={currentPage === 1}
-                                        >
-                                            Previous
-                                        </button>
-                                        <span className="am-page-status">
-                      Page {currentPage} of {totalPages}
-                    </span>
-                                        <button
-                                            className="am-page-btn"
-                                            onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-                                            disabled={currentPage === totalPages}
-                                        >
-                                            Next
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
+                            <MediaPagination page={page}/>
                         </div>
                     ) : (
                         <MediaSearchPanel

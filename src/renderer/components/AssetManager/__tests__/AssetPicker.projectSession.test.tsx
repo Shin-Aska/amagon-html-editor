@@ -44,10 +44,10 @@ describe("AssetPicker project session", () => {
   });
 
   it("downloads web media through the active project session", async () => {
-    const webTab = [...container.querySelectorAll<HTMLButtonElement>("button")]
+    const webTab = [...document.querySelectorAll<HTMLButtonElement>(".asset-picker-modal button")]
       .find((button) => button.textContent === "Web Search");
     await act(async () => webTab?.click());
-    const choose = [...container.querySelectorAll<HTMLButtonElement>("button")]
+    const choose = [...document.querySelectorAll<HTMLButtonElement>(".asset-picker-modal button")]
       .find((button) => button.textContent === "Choose web media");
 
     await act(async () => choose?.click());

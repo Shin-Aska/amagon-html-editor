@@ -1,13 +1,18 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react'
+import React, {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState} from 'react'
+import {createPortal} from 'react-dom'
 import {getApi} from '../../utils/api'
+import {useGridPagination} from '../../hooks/useGridPagination'
 import {projectCommands} from '../../project/projectCommands'
 import type {Asset} from './AssetManager'
+import MediaPagination from './MediaPagination'
 import MediaSearchPanel, {type MediaSearchResult} from './MediaSearchPanel'
 import './AssetManager.css'
 import './AssetPicker.css'
 import {Play} from 'lucide-react'
 
 export type AssetPickerMode = 'single-image' | 'single-video' | 'multi-image'
+
+export const AssetPickerVisibility = createContext<((open: boolean) => void) | null>(null)
 
 interface AssetPickerProps {
     mode: AssetPickerMode
@@ -23,6 +28,12 @@ export default function AssetPicker({mode, onSelect, onCancel, initialSelection 
     const [activeTab, setActiveTab] = useState<'project' | 'web'>('project');
     const [downloading, setDownloading] = useState(false);
     const api = getApi();
+    const reportVisibility = useContext(AssetPickerVisibility);
+
+    useLayoutEffect(() => {
+        reportVisibility?.(true);
+        return () => reportVisibility?.(false)
+    }, [reportVisibility]);
 
     const refreshAssets = useCallback(async () => {
         setLoading(true);
@@ -67,8 +78,6 @@ export default function AssetPicker({mode, onSelect, onCancel, initialSelection 
         }
     };
 
-    const [currentPage, setCurrentPage] = useState(1);
-
     const filteredAssets = useMemo(() => {
         return assets.filter((asset) => {
             if (mode === 'single-image' || mode === 'multi-image') {
@@ -81,18 +90,10 @@ export default function AssetPicker({mode, onSelect, onCancel, initialSelection 
         })
     }, [assets, mode]);
 
-    const PROJECT_ASSETS_PER_PAGE = 8;
-    const totalPages = Math.max(1, Math.ceil(filteredAssets.length / PROJECT_ASSETS_PER_PAGE));
-    const pageStartIndex = (currentPage - 1) * PROJECT_ASSETS_PER_PAGE;
-    const paginatedAssets = filteredAssets.slice(pageStartIndex, pageStartIndex + PROJECT_ASSETS_PER_PAGE);
-    const visibleStart = filteredAssets.length === 0 ? 0 : pageStartIndex + 1;
-    const visibleEnd = Math.min(pageStartIndex + PROJECT_ASSETS_PER_PAGE, filteredAssets.length);
+    const page = useGridPagination(filteredAssets, mode);
 
-    useEffect(() => {
-        setCurrentPage((prev) => Math.min(prev, totalPages))
-    }, [totalPages]);
-
-    const handleAssetClick = (asset: Asset) => {
+    const handleAssetClick = (asset: Asset, index: number) => {
+        page.showItem(page.startIndex + index);
         if (mode === 'single-image' || mode === 'single-video') {
             setSelectedUrls([asset.path])
         } else {
@@ -134,7 +135,7 @@ export default function AssetPicker({mode, onSelect, onCancel, initialSelection 
         setSelectedUrls(prev => prev.filter(u => u !== url))
     };
 
-    return (
+    return createPortal(
         <div className="asset-picker-overlay" onClick={onCancel}>
             <div className="asset-picker-modal" onClick={e => e.stopPropagation()}>
                 <div className="asset-picker-header">
@@ -161,20 +162,20 @@ export default function AssetPicker({mode, onSelect, onCancel, initialSelection 
                     {activeTab === 'project' ? (
                         <>
                             <div className="asset-picker-main">
-                                <div className="ap-grid">
+                                <div className="ap-grid paginated-grid" ref={page.gridRef}>
                                     {filteredAssets.length === 0 && !loading ? (
                                         <div className="ap-empty">
                                             <div className="ap-empty-icon">&#128444;</div>
                                             <p>No matching assets found.</p>
                                         </div>
                                     ) : (
-                                        paginatedAssets.map(asset => {
+                                        page.visibleItems.map((asset, index) => {
                                             const isSelected = selectedUrls.includes(asset.path);
                                             return (
                                                 <div
                                                     key={asset.path}
                                                     className={`ap-item ${isSelected ? 'selected' : ''}`}
-                                                    onClick={() => handleAssetClick(asset)}
+                                                    onClick={() => handleAssetClick(asset, index)}
                                                     onDoubleClick={() => handleAssetDoubleClick(asset)}
                                                 >
                                                     {isMulti && (
@@ -206,32 +207,7 @@ export default function AssetPicker({mode, onSelect, onCancel, initialSelection 
                                         })
                                     )}
                                 </div>
-                                {filteredAssets.length > 0 && (
-                                    <div className="am-pagination">
-                    <span className="am-pagination-summary">
-                      Showing {visibleStart}-{visibleEnd} of {filteredAssets.length}
-                    </span>
-                                        <div className="am-pagination-controls">
-                                            <button
-                                                className="am-page-btn"
-                                                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-                                                disabled={currentPage === 1}
-                                            >
-                                                Previous
-                                            </button>
-                                            <span className="am-page-status">
-                        Page {currentPage} of {totalPages}
-                      </span>
-                                            <button
-                                                className="am-page-btn"
-                                                onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-                                                disabled={currentPage === totalPages}
-                                            >
-                                                Next
-                                            </button>
-                                        </div>
-                                    </div>
-                                )}
+                                <MediaPagination page={page}/>
                             </div>
 
                             {isMulti && (
@@ -304,6 +280,7 @@ export default function AssetPicker({mode, onSelect, onCancel, initialSelection 
                     </div>
                 )}
             </div>
-        </div>
+        </div>,
+        document.body
     )
 }
