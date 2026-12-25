@@ -2,6 +2,9 @@ import { z } from "zod";
 import type { AccessMode } from "./access";
 import { APP_TOKEN_LABELS, type AppToken } from "../uiTheme";
 import { widgetTypeId, widgetTypeSchema } from "./widgetTypes";
+import { assetKind, uploadChunk, type ExportDownload, type ExportReceipt, type UploadedAsset } from "./files";
+import type { MutationResult, SessionRequest } from "../projects/projectIpcContract";
+import type { FontAsset } from "../../renderer/store/types";
 
 const id = z.string().min(1).max(256);
 const revision = id.describe("Current revision from get_project or another live read. Read again after edits.");
@@ -66,8 +69,8 @@ function tool<T extends z.ZodObject>(description: string, inputSchema: T, write 
 
 // One schema drives MCP discovery, validation and the typed main-to-renderer bridge.
 export const editorTools = {
-  get_project: tool("Read the shared project's name, framework, access mode, active page, revision, unsaved state and history availability. Start here.", empty),
-  list_pages: tool("List page IDs, titles and slugs.", z.strictObject(slice)),
+  get_project: tool("Read the shared project's name, projectKind, framework, access mode, active page, revision, unsaved state and history availability. Start here.", empty),
+  list_pages: tool("List page IDs, editor titles, document titles, slugs, tags, metadata and draft status.", z.strictObject(slice)),
   list_components: tool("List shared components and their linked instances. Read each blockId with get_blocks. Editing a linked subtree updates all instances.", z.strictObject({
     componentId: id.optional(), ...slice,
   })),
@@ -124,6 +127,16 @@ export const editorTools = {
   create_page: tool("Create and open a new native page.", z.strictObject({
     revision, title: z.string().trim().min(1).max(160), slug: z.string().regex(/^[a-z0-9-]{1,120}$/).optional(),
   }), true),
+  update_page: tool("Patch page properties without switching pages. title is the editor name. Set pageTitle for the HTML title and meta.description for SEO. Omitted keys are preserved.", z.strictObject({
+    revision, ...page,
+    title: z.string().trim().min(1).max(160).optional(),
+    pageTitle: z.string().trim().max(512).optional().describe("Empty string restores the editor title as fallback."),
+    slug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,119}$/).optional(),
+    tags: z.array(z.string().trim().min(1).max(80)).max(80).optional(),
+    fullWidthFormControls: z.boolean().optional(),
+    meta: z.record(z.string().regex(/^[a-zA-Z][\w.:-]{0,99}$/), z.string().max(4096).nullable()).optional()
+      .describe("Merge metadata by name. Set a value to null to remove that key."),
+  }), true),
   update_theme: tool("Update website color, typography and border tokens. Defaults to light. App colors use update_ui_theme.", z.strictObject({
     revision, mode, colors: fields, typography: fields, borders: fields,
   }), true),
@@ -147,10 +160,15 @@ export const editorTools = {
   }), true),
   undo: tool("Undo one editor history step, including all pages changed together. Switching the canvas resets history.", edit, true),
   redo: tool("Redo one editor history step, including all pages changed together.", edit, true),
-  import_asset: tool("Request that the user choose project assets in the native file picker. No file paths are accepted.", z.strictObject({
-    revision, kind: z.enum(["images", "videos", "fonts"]),
+  import_asset: tool("Supply file for direct upload (5 MiB max). Repeat with uploadId and nextOffset as offset while status is uploading. Only the final chunk proposes an edit. Omit file for the native picker. Never send a filesystem path.", z.strictObject({
+    revision, kind: assetKind, file: uploadChunk.optional(),
   }), true),
-  export_project: tool("Request opening the editor's export dialog. The user chooses the destination and confirms export.", edit, true),
+  save_project: tool("Save all current edits to the open .amg project in place without a dialog. No Save As or legacy conversion.", edit, true),
+  export_project: tool("Supply mode for a new file in Downloads without a dialog. single embeds one page into HTML, multi builds a ZIP of all pages. The applied result includes export.fileName. Omit mode for the editor dialog.", z.strictObject({
+    revision, mode: z.enum(["single", "multi"]).optional(),
+    pageId: id.optional().describe("Single mode only. Defaults to the current page."),
+    includeJs: z.boolean().optional(), minify: z.boolean().optional(),
+  }), true),
 };
 export type ToolName = keyof typeof editorTools;
 export type EditorRequest = {
@@ -181,6 +199,8 @@ export interface McpBridge {
   start(options: { mode: AccessMode; port: number; sessionId: string }): Promise<McpStatus>;
   stop(): Promise<void>;
   copy(kind: CopyKind): Promise<void>;
+  importAsset(request: SessionRequest & UploadedAsset): Promise<MutationResult<{ relativePath: string; font?: FontAsset }>>;
+  writeExport(request: ExportDownload): Promise<ExportReceipt>;
   onStatus(callback: (status: McpStatus) => void): () => void;
   onRequest(callback: (call: EditorCall) => void): () => void;
   reply(id: string, reply: EditorReply): void;

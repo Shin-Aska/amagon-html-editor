@@ -29,8 +29,10 @@ function makeServer(options: ServerOptions) {
       (options.mode === "read" ? "Read-only access." :
         "Use create_widget_type for new project widget definitions, add_block to place instances, and edit_blocks for batches. " +
         "Use pageId for off-canvas edits. Edits inside linked components affect all instances. " +
+        "For a dialog-free workflow supply file to import_asset, set pageTitle and meta.description with update_page, " +
+        "use save_project on .amg projects and give export_project mode single or multi. Poll get_change_status for applying results. " +
         (options.mode === "yolo"
-          ? "YOLO mode applies edits immediately without local review, including app-wide appearance changes. Use the returned revision for the next edit. For an applying import_asset, poll get_change_status with proposalId while the user chooses files."
+          ? "YOLO mode applies edits immediately without local review, including app-wide appearance changes. Use the returned revision for the next edit."
           : "Review edits mode requires local approval. Check get_change_status with proposalId after review before reporting success.")),
   });
   for (const name of Object.keys(editorTools) as ToolName[]) {

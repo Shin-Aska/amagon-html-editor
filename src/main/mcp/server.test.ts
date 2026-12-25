@@ -81,6 +81,9 @@ describe("local editor server", () => {
     expect(list.tools).toHaveLength(16);
     expect(list.tools.map(t => t.name)).toEqual(expect.arrayContaining(["get_project", "list_components", "test_page", "get_ui_theme", "list_ui_themes"]));
     expect(list.tools.map(t => t.name)).not.toContain("create_component");
+    for (const name of ["update_page", "save_project", "import_asset", "export_project"]) {
+      expect(list.tools.map(t => t.name)).not.toContain(name);
+    }
     expect(list.tools.every(t => t.annotations?.readOnlyHint)).toBe(true);
     const result = await client.callTool({ name: "remove_block", arguments: { revision: "1", id: "x" } })
       .catch(() => ({ isError: true }));
@@ -104,7 +107,7 @@ describe("local editor server", () => {
   it("accepts scoped page actions and blocks arbitrary scripts or URLs at the tool boundary", async () => {
     const { client, run } = await setup("review");
     const names = (await client.listTools()).tools.map(t => t.name);
-    expect(names).toHaveLength(40);
+    expect(names).toHaveLength(42);
     expect(names).toEqual(expect.arrayContaining(["create_component", "insert_component", "detach_component"]));
     const step = { action: "click", selector: "button" };
     for (const args of [
@@ -125,6 +128,29 @@ describe("local editor server", () => {
     const patch = { pageId: "account", revision: "revision", id: "heading", props: { text: "Login" } };
     await client.callTool({ name: "update_block", arguments: patch });
     expect(run).toHaveBeenCalledWith({ name: "update_block", args: patch });
+  });
+  it("exposes dialog-free tools but rejects arbitrary paths and unbounded file inputs", async () => {
+    const { client, run } = await setup("yolo");
+    const invoke = (name: string, args: object) => client.callTool({ name, arguments: { revision: "r", ...args } });
+    const file = { name: "hero.png", dataBase64: "iVBORw0KGgo=" };
+    for (const args of [
+      { path: "C:/unshared.png" }, { file: { ...file, name: "../hero.png" } },
+      { file: { ...file, name: "CON.png" } }, { file: { ...file, name: "dir\\hero.png" } },
+      { file: { ...file, totalBytes: 5242881 } }, { file: { ...file, dataBase64: "!!!" } },
+      { file: { ...file, dataBase64: "a".repeat(458756) } },
+    ]) expect((await invoke("import_asset", { kind: "images", ...args })).isError).toBe(true);
+    expect((await invoke("export_project", { mode: "multi", directory: "out" })).isError).toBe(true);
+    expect((await invoke("save_project", { path: "other.amg" })).isError).toBe(true);
+    expect((await invoke("update_page", { slug: "../../private" })).isError).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    for (const [name, args] of [
+      ["import_asset", { kind: "images", file }],
+      ["update_page", { pageTitle: "Astra", meta: { description: "A guide" } }],
+      ["save_project", {}], ["export_project", { mode: "single", pageId: "home" }],
+    ] as const) {
+      expect((await invoke(name, args)).isError).toBeFalsy();
+      expect(run).toHaveBeenCalledWith({ name, args: { revision: "r", ...args } });
+    }
   });
   it("validates definitions and paired application palettes before forwarding a proposal", async () => {
     const { client, run } = await setup("review");

@@ -218,6 +218,8 @@ const api = {
         start: options => ipcRenderer.invoke('mcp:start', options),
         stop: () => ipcRenderer.invoke('mcp:stop'),
         copy: kind => ipcRenderer.invoke('mcp:copy', kind),
+        importAsset: request => ipcRenderer.invoke('mcp:importAsset', request),
+        writeExport: request => ipcRenderer.invoke('mcp:writeExport', request),
         onStatus: callback => {
             const listener = (_event: Electron.IpcRendererEvent, status: import('../shared/editor/tools').McpStatus) => callback(status)
             ipcRenderer.on('mcp:status-changed', listener)

@@ -38,6 +38,8 @@ const LEGACY_CHANNELS = [
   "mcp:copy",
   "mcp:reply",
   "mcp:start",
+  "mcp:importAsset",
+  "mcp:writeExport",
 ] as const;
 
 describe("main entrypoint registration characterization", () => {

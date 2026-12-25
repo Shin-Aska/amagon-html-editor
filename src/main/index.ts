@@ -191,7 +191,7 @@ function registerIpcHandlers(): void {
     maskApiKey,
   });
 
-  stopMcp = registerMcpIpc(windowController.getMainWindow, projectSessions, moduleDirectory);
+  stopMcp = registerMcpIpc(windowController.getMainWindow, projectSessions, moduleDirectory, projectFiles);
   registerCanvasPreviewIpc(ipcMain, windowController.getMainWindow, projectSessions);
 
   projectService = registerProjectRuntime({

@@ -25,14 +25,14 @@ export type ProjectResourceContext = {
   readonly googleFontsMaxBytes: number;
 };
 
-export const requireWorkspacePath = (context: ProjectResourceContext): string => {
+export const requireWorkspacePath = (context: Pick<ProjectResourceContext, "sessions">): string => {
   const workspacePath = context.sessions.active.workspacePath;
   if (workspacePath === null) throw new TypeError("no project workspace is active");
   return workspacePath;
 };
 
 export const resourceMutationContext = (
-  context: ProjectResourceContext,
+  context: Pick<ProjectResourceContext, "sessions" | "projectFiles">,
   expectedSessionId: ProjectSessionId,
 ) => {
   const lease = context.sessions.acquireReadLease(expectedSessionId);

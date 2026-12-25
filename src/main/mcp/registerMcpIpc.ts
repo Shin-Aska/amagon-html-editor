@@ -7,6 +7,7 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 import { accessModes } from "../../shared/editor/access";
 import type { EditorReply, EditorRequest, McpStatus } from "../../shared/editor/tools";
 import type { ProjectSessionRegistry } from "../projects/projectSession";
+import type { ResourceProjectFiles } from "../projects/projectResourceContext";
 import type { startServer } from "./server";
 
 const startOptions = z.strictObject({
@@ -18,13 +19,14 @@ export function registerMcpIpc(
   getWindow: () => BrowserWindow | null,
   sessions: ProjectSessionRegistry,
   moduleDirectory: string,
+  projectFiles: ResourceProjectFiles,
 ) {
   type Server = Awaited<ReturnType<typeof startServer>>;
   let server: Server | undefined;
   let status: McpStatus = inactive;
   let sharedId: string | undefined;
   let generation = 0;
-  let previews: AbortController | undefined;
+  let operations: AbortController | undefined;
   let detach = () => {};
   const pending = new Map<string, (reply: EditorReply) => void>();
   const renderer = process.env.ELECTRON_RENDERER_URL ??
@@ -48,8 +50,8 @@ export function registerMcpIpc(
   function stop() {
     if (!sharedId) return;
     generation++;
-    previews?.abort();
-    previews = undefined;
+    operations?.abort();
+    operations = undefined;
     detach();
     sharedId = undefined;
     server?.close();
@@ -102,8 +104,8 @@ export function registerMcpIpc(
     if (sessions.active.id !== sessionId || sessions.active.state !== "active") throw new Error("Open a project first.");
     sharedId = sessionId;
     const current = ++generation;
-    previews = new AbortController();
-    const signal = previews.signal;
+    operations = new AbortController();
+    const signal = operations.signal;
     const isActive = () => current === generation && active();
     const onNavigation = (details: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) => {
       if (details.isMainFrame && !details.isSameDocument) stop();
@@ -168,6 +170,28 @@ export function registerMcpIpc(
       if ((error as NodeJS.ErrnoException).code === "EADDRINUSE") throw new Error("Port in use. Choose another port.");
       throw error;
     }
+  });
+
+  function writable(event: IpcMainInvokeEvent, request: unknown) {
+    trusted(event);
+    if (!active() || !operations || !status.running || status.mode === "read" ||
+        typeof request !== "object" || !request || !("expectedSessionId" in request) || request.expectedSessionId !== sharedId) {
+      throw new Error("This project is not shared for editing.");
+    }
+    return operations.signal;
+  }
+
+  ipcMain.handle("mcp:importAsset", async (event, request: unknown) => {
+    const signal = writable(event, request);
+    const { importAsset } = await import("./files");
+    signal.throwIfAborted();
+    return importAsset({ sessions, projectFiles }, request, signal);
+  });
+  ipcMain.handle("mcp:writeExport", async (event, request: unknown) => {
+    const signal = writable(event, request);
+    const { writeExport } = await import("./files");
+    signal.throwIfAborted();
+    return writeExport(app.getPath("downloads"), request, signal);
   });
   return stop;
 }
