@@ -43,7 +43,9 @@ export async function withPreviewWindow<T>(
   if (signal.aborted) throw new Error("Sharing stopped.");
   const [width, height] = sizes[viewport];
   const win = new BrowserWindow({
-    show: false, width, height, useContentSize: true, frame: false, skipTaskbar: true,
+    // Windows' resize border can take a CSS pixel even on a frameless
+    // window, causing a 768px media query to fail in the tablet preview.
+    show: false, width, height, useContentSize: true, frame: false, thickFrame: false, skipTaskbar: true,
     webPreferences: {
       session: previewSession(sessions, moduleDirectory), javascript: interactive, nodeIntegration: false,
       sandbox: true, contextIsolation: true, backgroundThrottling: false, webSecurity: true,
