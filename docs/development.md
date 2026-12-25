@@ -36,6 +36,16 @@ Build first with `npm run build`. To compare a packaged app against the local bu
 
 The [release workflow](../.github/workflows/release.yml) runs the regression suite on Windows and Linux before building installers. It collects the three downloads, generates `SHA256SUMS.txt` and uploads them to a GitHub draft for that commit. Publication is a separate manual step. Amagon has no in-app updater. The packaging configuration omits automatic update feeds and leaves signature verification enabled.
 
+### Prepare GitHub and GitLab release notes
+
+Commit the version in both npm files and add `notes.md`, `validation.md` and the example files under `docs/releases/<version>/`. Follow the [2.1 example](releases/2.1.0/notes.md). Keep the paired `<picture>` markup and the `## Downloads` heading. Use paths relative to the notes for screenshots, samples and documentation.
+
+From the repository root, run `node scripts/prepare-release-notes.mjs` at the commit you plan to release. It reads the committed files, checks the versions and references, then writes `github.md`, `gitlab.md` and `gitlab-assets.json` under `release/<version>/drafts/`. It makes no network requests, creates no tags and publishes nothing.
+
+- GitHub gets theme-aware pictures. GitLab gets an inline screenshot and a link to the other mode. Both use the exact source commit for documentation and images.
+- The previous version defaults to the nearest version tag on the parent history. Use `--base v2.0.0` to select it explicitly for 2.1.0. A later `--run-id NUMBER` replaces the workflow link with the results of that specific release run.
+- Before publishing, compare the GitHub draft’s commit and filenames with the rendered links. Use the checksums from the same build as the downloads. The three GitLab package links point to those GitHub files. Verify the downloads are public before making the GitLab release available.
+
 ---
 
 ## Linux: Electron Sandbox Setup
