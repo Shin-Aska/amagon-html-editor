@@ -24,13 +24,13 @@ Use **YOLO mode** when you want a trusted client to build or revise a site witho
 1. In **Global Settings → MCP Server**, stop any current session, select **YOLO mode** and choose **Start sharing in YOLO mode**.
 2. Copy the new configuration and reconnect the client. The status bar shows **MCP · YOLO mode**. The client sees `mode: "yolo"` in `get_project`.
 3. Ask for a change. For example, “Make a pricing section with three editable cards. Check the mobile layout.” You can keep editing on the canvas. The client must read again if your edits make its revision stale.
-4. Click the status bar indicator and **Stop sharing** to revoke access. The selector returns to **Read only**. Save project edits as usual.
+4. Click the status bar indicator and **Stop sharing** to revoke access. The selector returns to **Read only**.
 
 ![YOLO mode selected before starting a sharing session](images/mcp-yolo.png)
 
 Both editing modes use the same tools, input checks, revision guard and project history. In YOLO mode a successful edit returns `status: "applied"`, `proposalId`, the new `revision` and any result fields such as `added`, `componentId`, `widgetType` or `themeId`. Use that revision for the next write. With **Review edits**, wait for local approval and read those fields from `get_change_status`.
 
-File choices stay with you. In YOLO mode, `import_asset` opens the native picker and returns `status: "applying"`. Poll `get_change_status` with the returned `proposalId` until it finishes. An applied `export_project` opens the export dialog. You still choose the destination and confirm export.
+In YOLO mode the client can also upload assets, save all current changes to the open `.amg` project and create HTML or ZIP files in Downloads. See [Build and export without file dialogs](#build-and-export-without-file-dialogs).
 
 ## Connect Codex
 
@@ -73,8 +73,8 @@ Stop sharing, select **Review edits**, start again and refresh the client's conf
 1. The client reads `get_project` and obtains the active page and current `revision`. It can inspect widget definitions with `list_block_types` and `get_block_schema`.
 2. The client submits one change or a batch. The project stays unchanged while the request is pending. Only one proposal may be open at a time.
 3. Choose **Review changes** to inspect the summary and diff, then apply or reject the change. Escape rejects an open review. Changing the underlying project can make a proposal stale. Ask the client to read again and prepare a fresh proposal.
-4. The client checks `get_change_status` with the returned `proposalId`. A pending response is not confirmation of an edit. An applied export request means the export dialog opened. You still choose the export options and destination.
-5. Inspect the result in the editor. An accepted block batch creates one undo step. Use the normal save and autosave workflow to persist edits.
+4. The client checks `get_change_status` with the returned `proposalId`. Wait for `applied` before reporting success.
+5. Inspect the result in the editor. An accepted block batch creates one undo step. Use Save, autosave or `save_project` to persist edits.
 
 ![Review of two proposed widgets with the summary, diff and approval controls](images/mcp-review.png)
 
@@ -94,6 +94,64 @@ An example `edit_blocks` call uses a local reference to put a new heading inside
   ]
 }
 ```
+
+## Build and export without file dialogs
+
+Start with an open desktop project and a sharing session. **YOLO mode** runs these operations without local interaction. **Review edits** shows a proposal before each change, including writing the project or an export. The read-only tool list excludes all four operations. The client never needs a system file path.
+
+For each write, supply the latest `revision` from `get_project`, another read, or the previous applied change. When a response says `pending` or `applying`, poll `get_change_status` with its `proposalId`. Wait for `applied` before using the result. If the change is stale, read the current project again.
+
+### Import an asset
+
+Call `import_asset` with `kind` and a `file` object. This example uploads a one-pixel PNG.
+
+```json
+{
+  "revision": "CURRENT_REVISION",
+  "kind": "images",
+  "file": {
+    "name": "pixel.png",
+    "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+  }
+}
+```
+
+An applied upload returns `asset`, for example `assets/pixel.png`. Use that reference as an image source. Fonts appear in `get_theme` under the file’s base name. Use a fresh name for each file. Imports never overwrite a project asset.
+
+| Kind | Direct upload formats |
+| --- | --- |
+| `images` | PNG, JPG/JPEG, GIF, WebP, AVIF, BMP, ICO |
+| `videos` | MP4, WebM, MOV, M4V, OGV |
+| `fonts` | TTF, OTF, WOFF, WOFF2 |
+
+The limit is 5 MiB per file and 344,064 decoded bytes per request. For a larger file within that limit, split the bytes and base64-encode each part separately. Omit any data URL prefix.
+
+1. Set `file.totalBytes` to the entire file size in bytes. Send the first chunk with the file name and kind.
+2. While the response says `status: "uploading"`, send the next chunk with the same revision, name and kind. Copy the returned `uploadId` to `file.uploadId` and `nextOffset` to `file.offset`.
+3. Only the final chunk proposes the import. Starting another upload, changing the revision or ending the session discards an unfinished upload.
+
+Omit `file` to ask the user to choose files in Amagon. This keeps the native picker available for other formats.
+
+### Set page properties
+
+Call `list_pages` to see the current values. Then use `update_page`. Omit `pageId` to edit the active page. The editor name is `title`. The browser tab uses `pageTitle` and falls back to the editor name if you clear it.
+
+```json
+{
+  "revision": "CURRENT_REVISION",
+  "pageTitle": "Astra — Your AI creative partner",
+  "meta": { "description": "Explore examples of writing, building and planning with Astra." }
+}
+```
+
+The tool merges `meta` by key. Pass `null` for a key to remove it. You can also set a unique `slug`, replace `tags` or change `fullWidthFormControls`. The change is one undo step. Editing another page leaves the canvas in place.
+
+### Save and export
+
+- Call `save_project` with just `revision` to save all current edits to the open `.amg` file. Check `saved` and `dirty` in the applied result. New edits made during the save can leave the project dirty. Save As and legacy JSON conversion stay in the editor.
+- Call `export_project` with `revision` and `mode: "single"` for HTML with inline project assets and fonts. Optional `pageId` selects a different page. Use `mode: "multi"` for a ZIP with every page, styles and referenced assets. The defaults are `includeJs: true` and `minify: false`. External services and links still require network access.
+- Each direct export creates a new file in the system **Downloads** folder. The applied result includes `export.fileName`, `entryPoint`, `fileCount` and `bytes` inside the `export` object. Extract the ZIP before opening its entry page. Export uses the current content and leaves the saved project unchanged.
+- Omit `mode` and all export options to open the normal export dialog. For this form, `applied` means the dialog opened. The user chooses the destination and confirms.
 
 ## Define a project widget type
 
@@ -277,7 +335,7 @@ Tests allow the bundled Bootstrap runtime and local styles. They block authored 
 
 ## Available tools
 
-**Read only** provides 16 tools. **Review edits** and **YOLO mode** each add the same 24 tools for a total of 40.
+**Read only** provides 16 tools. **Review edits** and **YOLO mode** each add the same 26 tools for a total of 42.
 
 | Task | Read-only tools |
 | --- | --- |
@@ -294,14 +352,14 @@ Tests allow the bundled Bootstrap runtime and local styles. They block authored 
 | Link or detach widgets | `create_component`, `insert_component`, `detach_component` |
 | Define project widget types | `create_widget_type`, `update_widget_type`, `delete_widget_type` |
 | Customize app-wide appearance | `create_ui_theme`, `update_ui_theme`, `apply_ui_theme`, `set_ui_mode`, `delete_ui_theme` |
-| Create a page or change styles | `create_page`, `update_theme`, `update_css` |
+| Create a page or change page properties and styles | `create_page`, `update_page`, `update_theme`, `update_css` |
 | Move through history | `undo`, `redo` |
-| Request a local picker or dialog | `import_asset`, `export_project` |
+| Import assets, save the project and export files | `import_asset`, `save_project`, `export_project` |
 
 - All tools in the second table require a current revision. Selection changes the highlight immediately. **Review edits** requires approval for every other action. **YOLO mode** applies those actions without a review.
 - Undo and redo use the visible page’s history. Apply them before switching pages. A multi-page undo stops if a target page has a newer edit.
 - Use `outline: true`, an `id`, or pagination for large documents. Batches accept up to 100 changes. The request body limit is 512 KiB. For oversized diffs, split the work into smaller proposals.
-- Use references from `list_assets` such as `assets/cover%20photo.jpg`. Imports open the native file picker. The client cannot supply a filesystem path.
+- Use references from `list_assets` such as `assets/cover%20photo.jpg`. Supply asset bytes or use the native file picker. The client cannot supply a filesystem path.
 - `update_css` replaces the whole stylesheet. Read it first. Pass a `fileId` from `get_theme` to edit a named CSS file. Use the manual editors for event scripts, HTML embeds, and CSS that needs external resources.
 - `capture_preview` returns a static PNG of a desktop, tablet, or mobile viewport. Pass a block `id` to isolate a subtree. Scripts, external downloads and embedded pages are disabled. Images or fonts hosted elsewhere, interactive content and layout inherited from a parent can look different from a live browser.
 - `validate_project` checks structure, inconsistent shared copies, asset portability and common accessibility issues. Findings are suggestions for review. It does not save the project or certify accessibility.

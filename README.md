@@ -41,6 +41,8 @@ New desktop projects use the portable `.amg` format: one ZIP64-capable file cont
 
 Legacy projects with missing images still open for editing and identify the missing asset paths in a notice that stays until dismissed. Restore the files or replace their references before converting to `.amg`. Media imports preserve filenames containing spaces, Unicode, `#`, and literal `%` characters. Autosave keeps a pending tick through imports and in-flight saves so newly imported assets and font metadata are saved after the current operation settles.
 
+In an `.amg` project, deleting a file in **Asset Manager** clears its references throughout the project. The blocks stay in place so you can choose replacement media. Undo won’t restore a deleted file.
+
 For large projects, **Locate multiple files** repairs matching filenames in batches, and searchable lists show 25 entries at a time. The conversion dialog and **Asset Manager → Review unused assets** offer cleanup of unused files and unused missing font entries. Review the selection, confirm, and use **Undo cleanup** to restore it before leaving or converting the project. Files move to project trash and are excluded from the saved bundle; assets with uncertain usage are kept.
 
 Browser development continues to use legacy JSON projects. Version 1 intentionally does not add OS file association, double-click/command-line opening, browser-side `.amg` reading, signing, or encryption. See [the AMG v1 format specification](docs/amg-format-v1.md) for package layout, hashes, limits, migration rules, errors, and security boundaries.
@@ -70,9 +72,11 @@ On desktop, **What’s new in 2.0** also offers offline practice on a sample sit
 
 The desktop editor works offline on its own. For assistance from a client such as Codex, open a project and go to **Global Settings → MCP Server**.
 
-1. Choose **Read only** to inspect pages and run offline browser checks, or **Review edits** to approve changes individually. [YOLO mode](docs/mcp.md#edit-without-review-in-yolo-mode) lets a trusted client edit or delete content and save app-wide UI themes without review.
+1. Choose **Read only** to inspect pages and run offline browser checks, or **Review edits** to approve changes individually. [YOLO mode](docs/mcp.md#edit-without-review-in-yolo-mode) lets a trusted client edit or delete content, import assets, save the open project, export files and change app-wide UI themes without review.
 2. Select **Start sharing**. Copy the Codex or JSON configuration into your local client and reconnect it.
-3. Ask the client to inspect the project. In review mode, Amagon shows a diff before applying a proposed change. Save your project as usual.
+3. Ask the client to inspect the project. In review mode, Amagon shows a diff before applying a proposed change.
+
+To [build and export without file dialogs](docs/mcp.md#build-and-export-without-file-dialogs), ask the client to upload an image, set the browser title and SEO description, save the open `.amg` and export a single HTML file or a website ZIP to Downloads. The client can also request the regular file picker or export dialog.
 
 Try asking your client to “Test the mobile navigation and tell me where the page overflows.” In review mode, try “Link the footer across the site, then update its text on every page in one review.” The [MCP guide](docs/mcp.md#share-a-footer-across-pages) includes examples and browser test limits.
 
@@ -156,7 +160,7 @@ The canvas runs in an isolated iframe. Blocks are rendered to HTML, sent with `p
 
 ### MCP requests
 
-The main process authenticates each request and checks its input against the [tool schemas](src/shared/editor/tools.ts). The [editor commands](src/renderer/editor/) recheck the revision before applying either a reviewed or automatic change. YOLO returns the result and current revision directly. For pending reviews and file selections, check `get_change_status`.
+The main process authenticates each request and checks its input against the [tool schemas](src/shared/editor/tools.ts). The [editor commands](src/renderer/editor/) recheck the revision before applying either a reviewed or automatic change. YOLO returns the result and current revision directly. For pending reviews or file operations still in progress, check `get_change_status`.
 
 ## Export
 

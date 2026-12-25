@@ -57,7 +57,7 @@ src/
 
 `create_widget_type`, `update_widget_type` and `delete_widget_type` manage declarative definitions in `projectSettings.widgetTypes`. Keep discovery, inspector defaults, markup and project validation in sync. UI theme tools manage paired light/dark palettes in App Settings. Show both palettes for review, and keep website theme tools and page undo independent of app settings.
 
-Read `docs/mcp.md` and `src/shared/editor/tools.ts` for the client contract. `src/renderer/editor/` builds changes from native widgets against a session revision. Keep Read only as the default. Review edits requires approval for changes. YOLO mode applies the same validated operations immediately for one session, including app-wide theme changes. Retain user control over file selection and export. Keep copied tokens out of logs, traces, and project data. Preserve manual workflows without an MCP client. Cover changes in `src/main/mcp/server.test.ts`, `src/renderer/editor/session.test.ts`, and `tests/electron/mcp-server.spec.ts`.
+Read `docs/mcp.md` and `src/shared/editor/tools.ts` for the client contract. `src/renderer/editor/` builds changes from native widgets against a session revision. Keep Read only as the default. Review edits requires approval for changes. YOLO mode applies the same validated operations immediately for one session, including app-wide theme changes. Keep manual file dialogs available. Direct operations accept bounded asset bytes, update native page properties, save the currently shared `.amg` in place and create fresh HTML/ZIP files in Downloads. Keep client filesystem paths out of tool inputs and results. Keep copied tokens out of logs, traces, and project data. Preserve manual workflows without an MCP client. Cover changes in `src/main/mcp/server.test.ts`, `src/renderer/editor/session.test.ts`, and `tests/electron/mcp-server.spec.ts`.
 
 ## Hard Constraints
 
@@ -104,6 +104,8 @@ Regression prevention: `.github/workflows/regression.yml` runs the complete Node
 Monaco 0.54 word-highlighter cancellation is handled by a scoped build/development transform in `scripts/monacoCancellation.ts`. Real errors remain reported, and rapid page switching is covered by desktop tests. No extra runtime dependency or background service is added.
 
 Imported font filenames use raw paths at native mutation boundaries and current-session URLs in the renderer. Save encodes new font paths once; font deletion decodes only the current session, and export reads the original scoped URL while writing safe, distinct output filenames. Regression coverage includes font import/save/reopen/export/delete alongside media filename cases.
+
+Only `.amg` sessions clear references after Asset Manager deletes a file. Match the exact current-session URL, preserve unrelated edits, and keep the existing missing-file checks for saves and conversion.
 
 Desktop manual Save/Save As on a legacy JSON project opens the lazy native `LegacyProjectDialog`. It explains `.amg` conversion, lists missing assets, supports exact-path Locate file repair through an explicit picker, and rechecks externally restored files. Conversion remains disabled until all references validate. Cancel preserves edits and repairs; autosave is paused while this dialog is open. Conversion creates a new owned bundle, preserves the original JSON, and copies the full project asset library (including unreferenced imported assets). Browser JSON persistence and low-level legacy Save remain supported.
 
