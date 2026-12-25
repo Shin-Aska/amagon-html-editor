@@ -11,6 +11,21 @@ The compact MCP catalog lets a client look up one operation at a time. It provid
 
 The standard address ends in `/mcp`. The compact address ends in `/mcp/compact`. The checkbox changes the address you copy. Both addresses share the same project, port, private session token, access mode, pending review, revision and undo history. Closing the project or stopping sharing revokes both. Store the token only in the trusted client. Amagon never needs your model credentials.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="releases/2.1.0/compact-prism.png">
+  <img src="releases/2.1.0/compact-overprint.png" alt="The Copy compact configuration checkbox in MCP Server settings with Review edits active">
+</picture>
+
+## Try it on a sample
+
+Open [Tide Atlas](releases/2.1.0/Tide-Atlas.amg) in Amagon 2.1 or later. Try this request with **Read only**.
+
+> Find the lighthouse illustration. Show me the filenames and alternative text for both themes. Check the page at phone, tablet and desktop widths and tell me where the layout changes.
+
+The home page uses one image block. The light version shows the morning sun and the dark version shows a lighthouse beam. The illustration moves below the text on a phone. You can check the result yourself using the preview buttons in the bottom bar and the size controls above the canvas.
+
+To try **Review edits**, stop sharing, start a new session with that access and reconnect your client. Ask it to change just the browser title. Review the proposed values in Amagon and choose **Reject** to keep the original. Stopping sharing invalidates the previous configuration.
+
 ## Choose an operation
 
 Start with the following calls. Each row gives a tool name and the JSON object to pass to it. Use the values from your own project in place of uppercase placeholders.

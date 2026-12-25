@@ -7,6 +7,10 @@ Claude prompts, docs, and visual regression setup.
 
 | Asset | Dimensions | Format | Recommended Use |
 |-------|------------|--------|-----------------|
+| `docs/releases/2.1.0/editor-prism.png` and `editor-overprint.png` | 3160 × 1604 | PNG | Tide Atlas on the canvas with the heading selected and different artwork in each mode |
+| `docs/releases/2.1.0/mobile-prism.png` and `mobile-overprint.png` | 2740 × 2040 | PNG | The same page stacked at phone width |
+| `docs/releases/2.1.0/compact-prism.png` and `compact-overprint.png` | 1920 × 1514 | PNG | Review access with the compact configuration selected |
+| `docs/releases/2.1.0/review-prism.png` and `review-overprint.png` | 1920 × 1418 | PNG | Reviewing a proposed browser title, description and tags before accepting or rejecting |
 | `docs/images/welcome-2.png` and `docs/images/welcome-2-light.png` | 1436 × 850 | PNG | Prism and Overprint launchers with four local projects |
 | `docs/images/editor-2.png` and `docs/images/editor-2-light.png` | 1436 × 850 | PNG | Split view with the same project and heading in both modes |
 | `docs/images/visual-editing.jpg` | 862 x 386 | JPEG | Canvas editing, drag/drop, inspector/sidebar workflow references |
@@ -39,6 +43,8 @@ Claude prompts, docs, and visual regression setup.
 - Keep screenshot-relative language concrete: "toolbar", "left block library", "canvas", "right inspector", "bottom status bar".
 - When prompting visual redesign tasks, include the specific screenshot path so Claude can target the correct surface.
 - Capture the current app in a temporary profile with demonstration projects. Keep private filenames and credentials out of screenshots.
+
+The [Tide Atlas project](../releases/2.1.0/Tide-Atlas.amg) contains the editable blocks and both illustrations from the 2.1 screenshots. The screenshots show a disposable sharing session with no client credentials visible.
 
 ## Asset Gaps
 
