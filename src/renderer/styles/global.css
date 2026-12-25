@@ -202,6 +202,16 @@ body {
     overflow: hidden;
 }
 
+/* useGridPagination counts the tracks created by auto-fill, even on a sparse last page. */
+.paginated-grid {
+    display: grid;
+    min-height: 0;
+    overflow-y: auto;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min-width)), 1fr));
+    grid-template-rows: repeat(auto-fill, minmax(var(--card-min-height, 128px), 1fr));
+    grid-auto-rows: 0;
+}
+
 /* ─── React Resizable Panels ──────────────────────────────────────────────── */
 
 /* The resize handle */
