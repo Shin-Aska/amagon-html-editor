@@ -115,6 +115,7 @@ function propsToAttributes(tag: string, type: string, props: Record<string, unkn
         'plans',
         'columns',
         'tabs',
+        'defaultTab',
         'options',
         'label',
         'code',
@@ -2288,7 +2289,7 @@ function getBlockContent(
             if (vertical) {
                 return `
         <div class="d-flex">
-          <ul class="nav ${navClass}${extraNavClasses ? ' ' + extraNavClasses : ''}" id="${id}" role="tablist">
+          <ul class="nav ${navClass}${extraNavClasses ? ' ' + extraNavClasses : ''}" role="tablist">
             ${navItems}
           </ul>
           <div class="tab-content flex-grow-1 ps-3" id="${id}Content">
@@ -2298,7 +2299,7 @@ function getBlockContent(
             }
 
             return `
-        <ul class="nav ${navClass}${extraNavClasses ? ' ' + extraNavClasses : ''}" id="${id}" role="tablist">
+        <ul class="nav ${navClass}${extraNavClasses ? ' ' + extraNavClasses : ''}" role="tablist">
           ${navItems}
         </ul>
         <div class="tab-content" id="${id}Content">

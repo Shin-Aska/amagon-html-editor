@@ -255,7 +255,9 @@ describe('round-trip: blocks → HTML → blocks', () => {
         ];
 
         const html = pageToHtml(original, {includeEditorMetadata: true});
+        expect(html.match(/\bid="tabs-demo"/g)).toHaveLength(1);
         const {blocks} = htmlToBlocks(html);
+        expect(blocks[0].props.id).toBe('tabs-demo');
         const tabs = blocks[0].props.tabs as Array<{ blocks: Array<{ type: string, props: Record<string, unknown> }> }>;
 
         expect(blocks[0].type).toBe('tabs');
