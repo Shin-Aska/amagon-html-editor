@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { compactOperations, type Recovery } from "./compact";
 import type { AccessMode } from "./access";
 import { APP_TOKEN_LABELS, type AppToken } from "../uiTheme";
 import { widgetTypeId, widgetTypeSchema } from "./widgetTypes";
@@ -171,17 +172,23 @@ export const editorTools = {
   }), true),
 };
 export type ToolName = keyof typeof editorTools;
+// Classic registration deliberately uses only editorTools. Compact requests share this typed bridge.
+export const allEditorTools = { ...editorTools, ...compactOperations };
+export type OperationName = keyof typeof allEditorTools;
 export type EditorRequest = {
-  [K in ToolName]: { name: K; args: z.infer<typeof editorTools[K]["inputSchema"]> }
-}[ToolName];
+  [K in OperationName]: { name: K; args: z.infer<typeof allEditorTools[K]["inputSchema"]>; compact?: true }
+}[OperationName];
 
 export type EditorReply =
   | { data: Record<string, unknown> }
-  | { error: string }
+  | { error: string; recovery?: Recovery }
   | { browser: BrowserDocument }
   | { preview: { html: string; tailwind: boolean; viewport: "desktop" | "tablet" | "mobile" } };
 
 export interface BrowserDocument {
+  resolvedPageIds?: (string | null)[];
+  auditRefs?: Record<string, string>;
+  auditTarget?: string;
   html: string;
   framework: "bootstrap-5" | "tailwind" | "vanilla";
   revision: string;
@@ -191,7 +198,7 @@ export interface BrowserDocument {
 
 export type { AccessMode };
 export type McpStatus = { running: false } | { running: true; url: string; mode: AccessMode };
-export type CopyKind = "json" | "codex" | "token";
+export type CopyKind = "json" | "codex" | "token" | "compact-json" | "compact-codex";
 export type EditorCall = { id: string; sessionId: string; request: EditorRequest };
 
 export interface McpBridge {

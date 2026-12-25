@@ -1223,6 +1223,10 @@ useProjectStore.subscribe((state, previous) => {
 });
 
 export const pageAccess = {
+  replacePages(pages: Page[]) {
+    const metaKeyCounts = buildMetaKeyCounts(pages);
+    useProjectStore.setState({ pages, metaKeyCounts, uniqueMetaKeys: sortedMetaKeysFromCounts(metaKeyCounts) });
+  },
   pages: () => useProjectStore.getState().pages,
   replace(replacements: ReadonlyMap<string, Block[]>) {
     useProjectStore.setState(state => ({

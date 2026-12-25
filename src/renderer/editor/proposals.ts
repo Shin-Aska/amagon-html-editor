@@ -23,6 +23,8 @@ export interface FileResult {
 }
 
 export interface Proposal {
+  checkpointId?: string;
+  sectionId?: string;
   label: string;
   summary?: string[];
   confirmLabel?: string;

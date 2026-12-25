@@ -1,4 +1,7 @@
-import { editorTools, type AccessMode, type EditorRequest, type EditorReply } from "../../shared/editor/tools";
+import { allEditorTools, editorTools, type AccessMode, type EditorRequest, type EditorReply } from "../../shared/editor/tools";
+import { CompactSession } from "./compactSession";
+import { Checkpoints } from "./checkpoints";
+import { inspectTemplate, designProposal } from "./designProposals";
 import type { ProjectSessionId } from "../../shared/projects/projectIpcContract";
 import { projectCommands } from "../project/projectCommands";
 import { hasInvalidHtmlDraft } from "../utils/codeEditingSession";
@@ -25,34 +28,45 @@ interface Context {
   report(message: string): void;
 }
 
-type Outcome = Pick<Proposal, "componentId" | "pageIds" | "added" | "themeId" | "widgetType"> & FileResult &
+type Outcome = Pick<Proposal, "componentId" | "pageIds" | "added" | "themeId" | "widgetType" | "checkpointId" | "sectionId"> & FileResult &
   { status: "pending" | "applying" | "applied" | "rejected" | "stale" | "failed"; message?: string };
 
 export function createEditorSession({ sessionId, mode, openExport, showReview, report }: Context) {
-  const outcomes = new Map<string, Outcome>();
+  const outcomes = new Map<string, Outcome & { submittedRevision?: string }>();
   const upload = new AssetUpload();
+  const compact = new CompactSession();
+  const checkpoints = new Checkpoints(sessionId);
+  const compareHint = (checkpointId?: string) => checkpointId
+    ? { compare: { tool: "read", input: { operation: "compare_checkpoint", args: { checkpointId } } } } : {};
   let editing = false;
   let disposed = false;
   let revision = crypto.randomUUID();
   let workspace = projectCommands.workspaceGeneration;
-  const invalidate = () => { upload.clear(); revision = crypto.randomUUID(); };
+  const invalidate = (reason: string) => {
+    compact.changed(revision, reason);
+    upload.clear();
+    revision = crypto.randomUUID();
+  };
   function syncWorkspace() {
     if (workspace !== projectCommands.workspaceGeneration) {
       workspace = projectCommands.workspaceGeneration;
-      invalidate();
+      invalidate("workspace assets");
     }
   }
   const unsubEditor = useEditorStore.subscribe((s, prev) => {
-    if (s.blocks !== prev.blocks || s.customCss !== prev.customCss || s.historyIndex !== prev.historyIndex) invalidate();
+    if (s.blocks !== prev.blocks || s.customCss !== prev.customCss || s.historyIndex !== prev.historyIndex)
+      invalidate(s.customCss !== prev.customCss ? "website CSS" : s.blocks !== prev.blocks ? "canvas blocks" : "history");
   });
   const unsubProject = useProjectStore.subscribe((s, prev) => {
     if (s.pages !== prev.pages || s.currentPageId !== prev.currentPageId || s.settings !== prev.settings ||
       s.fonts !== prev.fonts || s.folders !== prev.folders || s.userBlocks !== prev.userBlocks ||
-      s.sectionTemplates !== prev.sectionTemplates || s.pageTemplates !== prev.pageTemplates || s.themePacks !== prev.themePacks) invalidate();
+      s.sectionTemplates !== prev.sectionTemplates || s.pageTemplates !== prev.pageTemplates || s.themePacks !== prev.themePacks)
+      invalidate(s.currentPageId !== prev.currentPageId ? "active page" : s.pages !== prev.pages ? "pages" :
+        s.settings !== prev.settings ? "website settings" : "project library");
   });
   const unsubAppearance = useAppSettingsStore.subscribe((s, prev) => {
     if (s.theme !== prev.theme || s.appColorTheme !== prev.appColorTheme ||
-      (s.customAppThemes !== prev.customAppThemes && JSON.stringify(s.customAppThemes) !== JSON.stringify(prev.customAppThemes))) invalidate();
+      (s.customAppThemes !== prev.customAppThemes && JSON.stringify(s.customAppThemes) !== JSON.stringify(prev.customAppThemes))) invalidate("application appearance");
   });
 
   function guard(expected?: string, statusOnly = false, pageIds?: string[]) {
@@ -98,15 +112,17 @@ export function createEditorSession({ sessionId, mode, openExport, showReview, r
         if (disposed) return { error: "The project is no longer shared." };
         syncWorkspace();
         const result: Outcome = { status: "applied", ...fileResult, added: proposal.added, componentId: proposal.componentId,
-          pageIds: proposal.pageIds, themeId: proposal.themeId, widgetType: proposal.widgetType };
+          pageIds: proposal.pageIds, themeId: proposal.themeId, widgetType: proposal.widgetType,
+          ...(proposal.checkpointId && { checkpointId: proposal.checkpointId }),
+          ...(proposal.sectionId && { sectionId: proposal.sectionId }) };
         outcomes.set(id, result);
-        return { data: { proposalId: id, revision, ...result } };
+        return { data: { proposalId: id, revision, ...result, ...compareHint(result.checkpointId) } };
       } catch (error) {
         const stale = checking && revision !== base;
         const message = stale ? "The project or appearance changed. Read the project again." :
           error instanceof FileOperationError ? error.message : "The requested operation did not complete.";
         if (!disposed) {
-          outcomes.set(id, { status: stale ? "stale" : "failed", message });
+          outcomes.set(id, { status: stale ? "stale" : "failed", message, submittedRevision: base });
           report(message);
         }
         return { error: message };
@@ -151,10 +167,14 @@ export function createEditorSession({ sessionId, mode, openExport, showReview, r
   }
 
   async function run(request: EditorRequest): Promise<EditorReply> {
+    const expected = "revision" in request.args ? request.args.revision : undefined;
+    const failure = (error: string): EditorReply => request.compact
+      ? { error, recovery: compact.recovery(error, revision, expected) } : { error };
     try {
-      const write = editorTools[request.name].write;
+      if (!request.compact && !Object.prototype.hasOwnProperty.call(editorTools, request.name)) throw new Error("Unknown operation.");
+      const write = allEditorTools[request.name].write;
       if (write && mode !== "review" && mode !== "yolo") throw new Error("This project is read-only.");
-      const expected = "revision" in request.args ? request.args.revision : undefined;
+      request = compact.resolve(request);
       // Appearance changes have no target pages, even when the active page has a draft.
       const pageIds = isUiThemeEdit(request) ? [] :
         "pageId" in request.args && request.args.pageId ? [request.args.pageId] : undefined;
@@ -162,14 +182,25 @@ export function createEditorSession({ sessionId, mode, openExport, showReview, r
       if (request.name === "get_change_status") {
         const outcome = outcomes.get(request.args.proposalId);
         if (!outcome) throw new Error("Unknown proposal.");
-        return { data: { revision, ...outcome } };
+        const { submittedRevision, ...status } = outcome;
+        const recovery = outcome.status === "rejected" ? { code: "rejected", next: "Stop. The user declined this change." }
+          : outcome.message ? compact.recovery(outcome.message, revision, submittedRevision) : undefined;
+        return { data: { revision, ...status, ...(request.compact && recovery && { recovery }),
+          ...(request.compact && compareHint(status.checkpointId)) } };
       }
       let paths: readonly string[] = [];
-      if (["list_assets", "validate_project", "add_block", "update_block", "edit_blocks"].includes(request.name)) {
+      if (["list_assets", "validate_project", "add_block", "update_block", "edit_blocks", "replace_asset",
+        "create_section", "create_landing_page", "set_block_variants", "create_checkpoint", "restore_checkpoint"].includes(request.name) ||
+        (request.name === "inspect" && request.args.view === "assets")) {
         const inventory = await window.api.assets.listPaths({ expectedSessionId: sessionId }).catch(() => null);
         if (!inventory?.success || inventory.sessionId !== sessionId) throw new Error("Asset list unavailable.");
         paths = inventory.paths;
         guard(expected, false, pageIds);
+      }
+      switch (request.name) {
+        case "read_css": case "inspect": case "inspect_section": return compact.inspect(request, revision, paths);
+        case "inspect_template": return inspectTemplate(request.args.template, revision);
+        case "list_checkpoints": case "compare_checkpoint": return checkpoints.read(request, revision);
       }
       if (!write) return readProject(request, revision, paths, mode);
       if (editing) throw new Error("Another edit is in progress. Check get_change_status.");
@@ -185,12 +216,15 @@ export function createEditorSession({ sessionId, mode, openExport, showReview, r
         if ("status" in file) return { data: { revision, ...file } };
         return await submit(uploadProposal(file), revision, "file");
       }
-      const proposal = buildProposal(request, sessionId, new Set(paths), openExport);
+      const proposal = request.name === "create_checkpoint" || request.name === "restore_checkpoint"
+        ? checkpoints.propose(request, paths)
+        : designProposal(request, sessionId, new Set(paths)) ?? buildProposal(request, sessionId, new Set(paths), openExport);
       const operation = request.name === "import_asset" ? "picker" :
         request.name === "save_project" || (request.name === "export_project" && request.args.mode) ? "file" : undefined;
-      return await submit(proposal, revision, operation);
+      const outcome = await submit(proposal, revision, operation);
+      return "error" in outcome ? failure(outcome.error) : outcome;
     } catch (error) {
-      return { error: error instanceof Error ? portableText(error.message).slice(0, 240) : "Editor request failed." };
+      return failure(error instanceof Error ? portableText(error.message).slice(0, 240) : "Editor request failed.");
     }
   }
 
@@ -202,6 +236,7 @@ export function createEditorSession({ sessionId, mode, openExport, showReview, r
       unsubProject();
       unsubAppearance();
       outcomes.clear();
+      checkpoints.clear();
       upload.clear();
       showReview(null);
     },

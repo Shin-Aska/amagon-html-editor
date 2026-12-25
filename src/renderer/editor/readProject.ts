@@ -6,6 +6,7 @@ import { LegacyProjectDocumentSchema } from "../../shared/projects/projectDocume
 import { isSensitiveProjectKey } from "../../shared/projects/projectSensitiveKey";
 import { componentRegistry, buildDefaultBlockProps } from "../registry/ComponentRegistry";
 import { historyTarget, useEditorStore } from "../store/editorStore";
+import { pageStarter } from "./pageStarter";
 import { useProjectStore } from "../store/projectStore";
 import { type Block, type Page, themeToCSS } from "../store/types";
 import { buildProjectSnapshot } from "../project/projectSnapshot";
@@ -101,13 +102,21 @@ export function readProject(request: EditorRequest, revision: string, paths: rea
   if (!page) throw new Error("Unknown page. Use list_pages.");
   const result = (data: Record<string, unknown>) => publicData({ revision, ...data });
   switch (request.name) {
-    case "get_project":
+    case "get_project": {
+      const starter = request.compact ? pageStarter(page.blocks, settings.name, page.title) : undefined;
       return result({
         name: settings.name, framework: settings.framework, mode, projectKind: projectCommands.state.session?.kind,
         dirty: projectCommands.state.dirty, pageCount: pages.length, currentPageId,
         hasInvalidDraft: hasInvalidHtmlDraft(currentPageId), selectedBlockId: editor.selectedBlockId, canUndo: !!historyTarget(editor, 'undo'),
         canRedo: !!historyTarget(editor, 'redo'),
+        ...(starter && { starter, currentPage: { title: page.title, slug: page.slug } }),
+        ...(starter === "custom" && { hint: "Use inspect with view pages, media for images in use, or assets for available files." +
+          (mode !== "read" ? " Discover recipe artwork for per-theme images, palette list for colors or theme list for complete designs." : "") }),
+        ...(starter && starter !== "custom" && mode !== "read" && {
+          hint: "For a product homepage use discover with recipe landing. create_landing_page builds a responsive hero, action and features in one edit.",
+        }),
       });
+    }
     case "list_pages":
       return result(range(pages.map(({ id, title, pageTitle, slug, meta, tags, fullWidthFormControls }) => ({
         id, title, pageTitle, slug, meta, tags, fullWidthFormControls, hasInvalidDraft: hasInvalidHtmlDraft(id),
@@ -148,6 +157,7 @@ export function readProject(request: EditorRequest, revision: string, paths: rea
     case "list_assets":
       return result(range(paths.map(encodeDurableAssetReference), request.args));
     case "get_page_html":
+    case "visual_audit":
     case "test_page":
     case "capture_preview": {
       const sessionId = projectCommands.state.session?.sessionId;
@@ -159,7 +169,20 @@ export function readProject(request: EditorRequest, revision: string, paths: rea
       const id = request.name === "capture_preview" && request.args.id;
       const subtree = id && findBlockById(page.blocks, id);
       if (id && !subtree) throw new Error("Unknown block ID.");
+      const audit = request.name === "visual_audit" ? request.args : undefined;
+      if (audit?.id && !findBlockById(page.blocks, audit.id)) throw new Error("Unknown block ID.");
+      const auditRefs: Record<string, string> = {};
+      let next = 0;
+      const prefix = audit ? crypto.randomUUID().slice(0, 8) : "";
       const html = pageToHtml(subtree ? [subtree] : page.blocks, {
+        ...(audit && { decorateBlock(markup: string, block: Block) {
+          const token = prefix + "-" + next++;
+          auditRefs[token] = block.id;
+          // Attach markers only to rendered roots in this private copy, including alternate images.
+          const attr = ' data-amagon-audit="' + token + '"';
+          return markup.replace(/^(\s*<[\w-]+)/, "$1" + attr)
+            .replace(/(\n\s*<[\w-]+)(?= data-amagon-art="dark")/, "$1" + attr);
+        } }),
         title: page.title, pageTitle: page.pageTitle, meta: page.meta, framework: settings.framework,
         ...(request.name === "capture_preview" && {
           includeAnimation: false, includeHoverEffects: false,
@@ -167,10 +190,14 @@ export function readProject(request: EditorRequest, revision: string, paths: rea
         }),
         fullWidthFormControls: page.fullWidthFormControls, pages, folders, customCss: css + "\n" + editor.customCss,
       });
-      if (request.name === "test_page") {
+      if (request.name === "test_page" || request.name === "visual_audit") {
         if (hasInvalidHtmlDraft(page.id)) throw new Error("Fix the HTML draft before testing this page.");
         return { browser: {
           html, framework: settings.framework, revision, pageId: page.id,
+          ...(audit && { auditRefs, auditTarget: audit.id }),
+          ...(request.compact && request.name === "test_page" && {
+            resolvedPageIds: request.args.steps.map(step => step.action === "assert_page" ? step.pageId : null),
+          }),
           pages: pages.map(({ id, slug }) => ({ id, slug })),
         } };
       }

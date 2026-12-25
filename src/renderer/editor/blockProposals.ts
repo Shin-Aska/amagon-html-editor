@@ -59,7 +59,7 @@ function place(tree: Block[], source: Block, position: Placement) {
   return { blocks: insertBlockInTree(tree, instance, parentId ?? null, index ?? count), id: instance.id };
 }
 
-function reviewedPages(label: string, edits: PageEdit[], summary: string[], added: string[], componentId?: string): Proposal {
+export function reviewedPages(label: string, edits: PageEdit[], summary: string[], added: string[], componentId?: string): Proposal {
   for (const { page, blocks } of edits) {
     assertWritablePage(page);
     validateTree(blocks);

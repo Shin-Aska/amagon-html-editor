@@ -36,9 +36,9 @@ function relativePositions(tree: ReturnType<typeof entries>, other: ReturnType<t
   return order;
 }
 
-/** Review the exact changed nodes, including their positions, without sending the entire site to Monaco. */
-export function pageDiff(edits: PageEdit[]) {
-  const changes = edits.map(({ page, blocks }) => {
+/** Compare only changed nodes, ignoring index shifts caused by insertions and deletions. */
+export function changedPageEntries(edits: PageEdit[]) {
+  return edits.map(({ page, blocks }) => {
     const before = entries(page.blocks);
     const after = entries(blocks);
     const ids = new Set([...before.keys(), ...after.keys()]);
@@ -54,6 +54,11 @@ export function pageDiff(edits: PageEdit[]) {
       before: changed.flatMap(id => before.get(id) ?? []),
       after: changed.flatMap(id => after.get(id) ?? []) };
   });
+}
+
+/** Review the exact changed nodes, including their positions, without sending the entire site to Monaco. */
+export function pageDiff(edits: PageEdit[]) {
+  const changes = changedPageEntries(edits);
   function format(side: "before" | "after") {
     return JSON.stringify(changes.map(c => ({ page: c.title, pageId: c.pageId, blocks: c[side] })),
       (_, v) => typeof v === "string" ? portableText(v) : v, 2);

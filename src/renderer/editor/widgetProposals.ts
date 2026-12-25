@@ -13,7 +13,7 @@ const describe = (widget?: WidgetType) => widget ? JSON.stringify(widget, null, 
 
 // Also visit tab documents, saved blocks and template previews. A definition
 // must outlive every place from which one of its instances can be restored.
-function usage(type: string) {
+export function widgetUsage(type: string) {
   const project = useProjectStore.getState();
   const editor = useEditorStore.getState();
   let locked = false;
@@ -57,7 +57,7 @@ export function widgetProposal(request: WidgetEdit): Proposal {
   if (!create && !before) throw new Error("Unknown project widget type. Use list_block_types.");
   if (before && after) checkCompatible(before, after);
 
-  const refs = usage(type);
+  const refs = widgetUsage(type);
   if (!after && refs.used) throw new Error("This widget is in use. Remove its instances, saved copies and clipboard references first.");
   if (refs.locked) throw new Error("A widget instance is locked.");
   if (refs.pages.some(page => hasInvalidHtmlDraft(page.id))) throw new Error("Fix the HTML draft on each page using this type first.");
@@ -69,7 +69,7 @@ export function widgetProposal(request: WidgetEdit): Proposal {
     current() {
       const value = describe(current());
       const target = value === this.before ? after : before;
-      const uses = usage(type);
+      const uses = widgetUsage(type);
       if ((!target && uses.used) || uses.locked || uses.pages.some(page => hasInvalidHtmlDraft(page.id))) return undefined;
       return value;
     },
