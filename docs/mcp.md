@@ -4,6 +4,8 @@ Amagon 2 can share one open desktop project over the [Model Context Protocol](ht
 
 The server runs inside the desktop app. It starts off and stays off until you turn it on. The web editor does not start a server.
 
+Working with a smaller model? Try the [compact client guide](mcp-compact.md). Both catalogs use the same open project, session token, permissions and review queue.
+
 ## Try the tour
 
 The first desktop project you open in 2.0 starts the sample tour once, unless you’ve disabled startup tutorials. Replay it from **Global Settings → General → What’s new in 2.0** or **MCP Server → Take the MCP tour**. The [six sample lessons](tutorial.md#try-the-new-tools-on-loopform) cover all three access modes, a mobile FAQ test, a change to another page, shared footers and revoking access. You can practice before opening a project. The lessons leave live connections and the clipboard untouched.
@@ -334,6 +336,8 @@ Inspect `passed` even if the tool call succeeds. The report includes the revisio
 Tests allow the bundled Bootstrap runtime and local styles. They block authored JavaScript, inline event handlers, external requests, embedded pages, file pickers, password entry, form submissions and downloads. Use the exported site in a full browser to test those integrations.
 
 ## Available tools
+
+The following list describes the default `/mcp` catalog. For `/mcp/compact`, check **Copy compact configuration** after starting sharing, copy a fresh configuration, and reconnect the client. The [compact tools](mcp-compact.md#choose-an-operation) also provide access to these operations through `read` and `edit`.
 
 **Read only** provides 16 tools. **Review edits** and **YOLO mode** each add the same 26 tools for a total of 42.
 

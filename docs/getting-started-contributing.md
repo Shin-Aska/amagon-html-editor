@@ -66,6 +66,8 @@ All main ↔ renderer communication goes through the typed `window.api` bridge d
 | **Theme gallery / presets**                               | `src/renderer/themes/themeGalleryRegistry.ts`, `src/renderer/themes/themePacks.ts`, `src/renderer/components/ThemeGallery/ThemeMiniPreview.tsx`      |
 | **Page / section templates**                              | `src/renderer/templates/pageTemplates.ts`, `src/renderer/templates/sectionTemplates.ts`, `src/renderer/templates/templateTypes.ts`                   |
 | **MCP access and transport** | `src/main/mcp/`, `src/shared/editor/tools.ts` |
+| **Compact catalog and recipes** | `src/main/mcp/compact.ts`, `src/shared/editor/compact.ts`, `src/shared/editor/recipes.ts`, [compact guide](mcp-compact.md), [implementation plan and model trials](mcp-compact-plan.md) |
+| **Website themes and visual checks** | `src/shared/editor/designThemes.ts`, `src/renderer/editor/designProposals.ts`, `src/main/mcp/visualAudit.ts` |
 | **Native edits and review** | `src/renderer/editor/`, `src/renderer/components/Mcp/` |
 | **Settings dialog**                                       | `src/renderer/components/SettingsDialog/SettingsDialog.tsx`, `src/renderer/store/appSettingsStore.ts`                                                |
 | **Credentials / API key management**                      | `src/main/credentialCatalog.ts`, `src/renderer/components/SettingsDialog/CredentialEditModal.tsx`                                                    |

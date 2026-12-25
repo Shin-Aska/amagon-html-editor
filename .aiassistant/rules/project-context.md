@@ -55,6 +55,8 @@ src/
 
 ## MCP integration
 
+Keep `/mcp` compatible with existing clients. The optional `/mcp/compact` catalog uses the same token, session, approval flow and undo history. See `docs/mcp-compact.md` for discovery, bounded inspection, website design tokens, visual checks and session checkpoints. Validate bundled recipe examples against the real operation schemas. Exercise `src/renderer/editor/compact.test.ts` and the compact scenarios in `tests/electron/mcp-server.spec.ts` when changing these workflows.
+
 `create_widget_type`, `update_widget_type` and `delete_widget_type` manage declarative definitions in `projectSettings.widgetTypes`. Keep discovery, inspector defaults, markup and project validation in sync. UI theme tools manage paired light/dark palettes in App Settings. Show both palettes for review, and keep website theme tools and page undo independent of app settings.
 
 Read `docs/mcp.md` and `src/shared/editor/tools.ts` for the client contract. `src/renderer/editor/` builds changes from native widgets against a session revision. Keep Read only as the default. Review edits requires approval for changes. YOLO mode applies the same validated operations immediately for one session, including app-wide theme changes. Keep manual file dialogs available. Direct operations accept bounded asset bytes, update native page properties, save the currently shared `.amg` in place and create fresh HTML/ZIP files in Downloads. Keep client filesystem paths out of tool inputs and results. Keep copied tokens out of logs, traces, and project data. Preserve manual workflows without an MCP client. Cover changes in `src/main/mcp/server.test.ts`, `src/renderer/editor/session.test.ts`, and `tests/electron/mcp-server.spec.ts`.

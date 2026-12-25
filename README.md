@@ -78,6 +78,8 @@ The desktop editor works offline on its own. For assistance from a client such a
 2. Select **Start sharing**. Copy the Codex or JSON configuration into your local client and reconnect it.
 3. Ask the client to inspect the project. In review mode, Amagon shows a diff before applying a proposed change.
 
+For a small model or a short context window, check **Copy compact configuration** before copying. The [compact endpoint](docs/mcp-compact.md) starts with six read-only tools or eight editing tools. It offers searchable recipes, paired website themes, editable sections, visual checks and temporary checkpoints. Existing clients can keep using `/mcp`.
+
 To [build and export without file dialogs](docs/mcp.md#build-and-export-without-file-dialogs), ask the client to upload an image, set the browser title and SEO description, save the open `.amg` and export a single HTML file or a website ZIP to Downloads. The client can also request the regular file picker or export dialog.
 
 Try asking your client to “Test the mobile navigation and tell me where the page overflows.” In review mode, try “Link the footer across the site, then update its text on every page in one review.” The [MCP guide](docs/mcp.md#share-a-footer-across-pages) includes examples and browser test limits.
