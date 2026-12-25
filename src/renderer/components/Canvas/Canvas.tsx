@@ -8,6 +8,7 @@ import {useEditorStore} from '../../store/editorStore'
 import {useProjectStore} from '../../store/projectStore'
 import {useAppSettingsStore} from '../../store/appSettingsStore'
 import {blockToHtml} from '../../utils/blockToHtml'
+import {sectionCss} from '../../utils/sectionPresentation'
 import {buildAnimationStylesCss} from '../../utils/animationPresets'
 import {buildHoverEffectStylesCss} from '../../utils/hoverEffects'
 import {buildActionEffectStylesCss} from '../../utils/actionEffects'
@@ -137,6 +138,16 @@ function Canvas({pausePreview = false}: {pausePreview?: boolean}): JSX.Element {
     const showLayoutOutlines = useEditorStore((s) => s.showLayoutOutlines);
     const projectTheme = useProjectStore((s) => s.settings.theme);
     const projectThemeVariants = useProjectStore((s) => s.settings.themes);
+    const [deviceDark, setDeviceDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
+    useEffect(() => {
+        const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+        if (!media) return;
+        const refresh = () => setDeviceDark(media.matches);
+        media.addEventListener('change', refresh);
+        return () => media.removeEventListener('change', refresh)
+    }, []);
+    const previewMode = projectThemeVariants?.previewMode ?? 'device';
+    const artworkMode = previewMode === 'device' ? (deviceDark ? 'dark' : 'light') : previewMode;
     const projectFonts = useProjectStore((s) => s.fonts);
     const {session, dirty, busy} = useProjectCommandState();
     const sessionId = session?.sessionId;
@@ -376,20 +387,20 @@ function Canvas({pausePreview = false}: {pausePreview?: boolean}): JSX.Element {
 
     useEffect(() => {
         if (!runtimeReady) return;
-        const html = blockToHtml(blocks, {includeDataAttributes: true, pages, folders, framework});
+        const html = blockToHtml(blocks, {includeDataAttributes: true, pages, folders, framework, artworkMode});
         postToIframe({type: 'render', html})
-    }, [blocks, runtimeReady, pages, folders, framework, widgetTypes]);
+    }, [blocks, runtimeReady, pages, folders, framework, widgetTypes, artworkMode]);
 
     useEffect(() => {
         if (!runtimeReady) return;
         const runtimeFonts = projectFonts.map((font) => ({...font, relativePath: projectFontUrl(font.relativePath, sessionId)}));
         const themeCss = themeToCSS(projectTheme, projectThemeVariants, runtimeFonts, {componentTokens, motionPreviewMode});
-        postToIframe({type: 'setThemeCss', css: themeCss});
+        postToIframe({type: 'setThemeCss', css: themeCss + '\n' + sectionCss(framework)});
         postToIframe({
             type: 'setAnimationCss',
             css: `${buildAnimationStylesCss(motionPreviewMode)}\n${buildHoverEffectStylesCss(motionPreviewMode)}\n${buildActionEffectStylesCss(motionPreviewMode)}`
         })
-    }, [projectTheme, projectThemeVariants, projectFonts, sessionId, componentTokens, motionPreviewMode, runtimeReady]);
+    }, [projectTheme, projectThemeVariants, projectFonts, sessionId, componentTokens, motionPreviewMode, runtimeReady, framework]);
 
     useEffect(() => {
         if (!runtimeReady) return;

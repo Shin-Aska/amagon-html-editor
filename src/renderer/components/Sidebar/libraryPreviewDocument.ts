@@ -1,6 +1,8 @@
 import {frameworkAssets} from '../../../shared/frameworkAssets'
 import {blockToHtml, type BlockToHtmlOptions} from '../../utils/blockToHtml'
 import {fitLibraryWidget} from './libraryPreviewLayout'
+import {artVisibility} from '../../utils/themeArtwork'
+import {sectionClass, sectionCss} from '../../utils/sectionPresentation'
 
 export interface LibraryDocumentOptions {
     readonly blocks: Parameters<typeof blockToHtml>[0]
@@ -99,6 +101,8 @@ export function libraryPreviewDocument(options: LibraryDocumentOptions): string 
     const content = passiveContent(blockToHtml(options.blocks, {
         ...options.renderOptions, includeAnimation: fullPage, includeHoverEffects: fullPage
     }))
+    if (content.querySelector('[data-amagon-art]')) appendStyle(doc, artVisibility)
+    if (content.querySelector('.' + sectionClass)) appendStyle(doc, sectionCss(options.renderOptions?.framework ?? 'bootstrap-5'))
     // Keep visual previews on this site. Page selection is owned by the dialog.
     if (fullPage) for (const link of content.querySelectorAll('a, area')) {
         if (!link.getAttribute('href')?.startsWith('#')) link.removeAttribute('href')

@@ -4,6 +4,8 @@ import {componentRegistry} from '../registry/ComponentRegistry'
 import type {WidgetType} from '../../shared/editor/widgetTypes'
 import {renderWidgetParts} from './projectWidget'
 import {escapeAttrValue, stylesToString} from './htmlValues'
+import {artworkStyles, themeArtwork, themedBrand} from './themeArtwork'
+import {presentationStyleTag, utilityOverride} from './sectionPresentation'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {IMAGE_PLACEHOLDER} from './placeholders'
 import hljs from 'highlight.js'
@@ -109,6 +111,7 @@ function propsToAttributes(tag: string, type: string, props: Record<string, unkn
     const attrs: string[] = [];
     const nonAttributeProps = new Set([
         'id',
+        'themeImages',
         'text',
         'items',
         'slides',
@@ -539,7 +542,7 @@ function getEffectiveStyles(block: Block, framework?: FrameworkChoice, includeAn
         for (const [key, value] of Object.entries(styles)) {
             if (value && !/!important\s*$/i.test(value)
                 && BOOTSTRAP_STYLE_UTILITIES.some(([property, utility]) => property.test(key) && classes.some(cls => utility.test(cls)))) {
-                styles[key] = `${value} !important`
+                styles[key] = `${utilityOverride(key, value, styles)} !important`
             }
         }
     }
@@ -2404,9 +2407,11 @@ function resolveTag(block: Block): string {
 
 // ─── Main conversion ─────────────────────────────────────────────────────────
 
-type RenderContext = Pick<BlockToHtmlOptions, 'decorateBlock' | 'widgetTypes'>
+type RenderContext = Pick<BlockToHtmlOptions, 'decorateBlock' | 'widgetTypes' | 'artworkMode'>
 
 export interface BlockToHtmlOptions {
+    /** The interactive canvas renders one selectable element for each block ID. */
+    artworkMode?: 'light' | 'dark'
     /** Supply the project snapshot during export or a proposed type during review. */
     widgetTypes?: ReadonlyMap<string, WidgetType>
     indent?: number          // Starting indent level (default 0)
@@ -2436,7 +2441,7 @@ export function blockToHtml(blocks: Block[], options: BlockToHtmlOptions = {}): 
         includeAnimation = true,
         includeHoverEffects = true
     } = options;
-    const context = {decorateBlock, widgetTypes};
+    const context = {decorateBlock, widgetTypes, artworkMode: options.artworkMode};
     return blocks.map((block) => renderBlock(block, indent, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context)).join('\n')
 }
 
@@ -2454,7 +2459,17 @@ function renderBlock(
     includeHoverEffects: boolean = true,
     context: RenderContext = {}
 ): string {
-    const html = renderBlockMarkup(block, indent, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context);
+    const render = (item: Block) => renderBlockMarkup(item, indent, indentSize, includeDataAttributes, includeEditorMetadata, pages, folders, framework, fullWidthFormControls, includeAnimation, includeHoverEffects, context);
+    const art = block.type === 'image' && !includeEditorMetadata ? themeArtwork(block) : {};
+    // Each displayed image keeps its native caption, alt text and lightbox URL. Source editing
+    // still sees one base widget, with per-mode sources preserved at commit by block identity.
+    const modes = context.artworkMode ? [context.artworkMode] : ['light', 'dark'] as const;
+    const html = art.light || art.dark ? modes.map(mode => {
+        const variant = art[mode];
+        const props = variant ? {...block.props, src: variant.src, alt: variant.alt ?? block.props.alt} : block.props;
+        const content = render({...block, props, styles: context.artworkMode ? block.styles : artworkStyles(block.styles)});
+        return context.artworkMode ? content : content.replace(/^(\s*<[\w-]+)/, '$1 data-amagon-art="' + mode + '"')
+    }).join('\n') : render(block);
     return context.decorateBlock ? context.decorateBlock(html, block) : html
 }
 
@@ -4559,14 +4574,7 @@ ${pad}</footer>`
         const navbarId = `navbar-${block.id.replace(/[^a-zA-Z0-9]/g, '')}`;
 
         // Brand: image + text, image only, or text only
-        let brandHtml: string;
-        if (brandImage) {
-            brandHtml = framework === 'tailwind'
-                ? `<img src="${escapeAttrValue(brandImage)}" alt="${brandText}" class="h-8 w-auto">${brandText}`
-                : `<img src="${escapeAttrValue(brandImage)}" alt="${brandText}" height="30" class="d-inline-block align-text-top me-2">${brandText}`
-        } else {
-            brandHtml = brandText
-        }
+        const brandHtml = themedBrand(block, brandImage, brandText, framework === 'tailwind', includeEditorMetadata, context.artworkMode);
 
         const hamburgerMenu = block.props.hamburgerMenu !== false;
 
@@ -5368,18 +5376,16 @@ ${pad}</${tag}>`
     // Non-pages navbar rendering is generic; inject brand image/text into brand anchor when provided.
     if (block.type === 'navbar' && !(block.props.usePages && pages && pages.length > 0)) {
         const brandImage = String(block.props.brandImage || '').trim();
-        if (brandImage) {
+        if (brandImage || (!includeEditorMetadata && block.props.themeImages)) {
             const brandText = escapeAttrValue(String(block.props.brandText || 'Brand'));
-            const replacementInner = framework === 'tailwind'
-                ? `<img src="${escapeAttrValue(brandImage)}" alt="${brandText}" class="h-8 w-auto">${brandText}`
-                : `<img src="${escapeAttrValue(brandImage)}" alt="${brandText}" height="30" class="d-inline-block align-text-top me-2">${brandText}`;
+            const replacementInner = themedBrand(block, brandImage, brandText, framework === 'tailwind', includeEditorMetadata, context.artworkMode);
 
             const bootstrapBrandPattern = /(<a\b[^>]*class="[^"]*\bnavbar-brand\b[^"]*"[^>]*>)([\s\S]*?)(<\/a>)/;
             const tailwindBrandPattern = /(<a\b[^>]*class="[^"]*\btext-lg\b[^"]*\bfont-semibold\b[^"]*\bno-underline\b[^"]*"[^>]*>)([\s\S]*?)(<\/a>)/;
             const before = renderedHtml;
-            renderedHtml = renderedHtml.replace(bootstrapBrandPattern, `$1${replacementInner}$3`);
+            renderedHtml = renderedHtml.replace(bootstrapBrandPattern, (_, a, _body, end) => a + replacementInner + end);
             if (renderedHtml === before) {
-                renderedHtml = renderedHtml.replace(tailwindBrandPattern, `$1${replacementInner}$3`)
+                renderedHtml = renderedHtml.replace(tailwindBrandPattern, (_, a, _body, end) => a + replacementInner + end)
             }
         }
     }
@@ -5460,7 +5466,7 @@ export function pageToHtml(blocks: Block[], options: PageHtmlOptions = {}): stri
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${metaTags ? metaTags + '\n' : ''}    <title>${escapeAttrValue(effectiveTitle)}</title>
-${frameworkHead}${animationCssTag}${hoverEffectCssTag}${actionEffectCssTag}${customCssTag}</head>
+${frameworkHead}${animationCssTag}${hoverEffectCssTag}${actionEffectCssTag}${presentationStyleTag(bodyHtml, framework)}${customCssTag}</head>
 <body>
 ${bodyHtml}${actionEffectRuntime}
 </body>

@@ -12,6 +12,22 @@ export function commitPageCodeBlocks(pageId: string, blocks: Block[]): void {
   // Monaco round-trips data-block-id. Link metadata belongs to the project,
   // never to the user's HTML or the exported site.
   const previous = project.currentPageId === pageId ? useEditorStore.getState().blocks : target.blocks;
+  const artwork = new Map<string, Block>();
+  function collect(nodes: Block[]) {
+    for (const node of nodes) {
+      if ((node.type === "image" || node.type === "navbar") && node.props.themeImages) artwork.set(node.id, node);
+      collect(node.children);
+    }
+  }
+  collect(previous);
+  if (artwork.size) {
+    const restoreArt = (nodes: Block[]): Block[] => nodes.map(node => {
+      const prior = artwork.get(node.id);
+      const props = prior && prior.type === node.type ? { ...node.props, themeImages: prior.props.themeImages } : node.props;
+      return { ...node, props, children: restoreArt(node.children) };
+    });
+    blocks = restoreArt(blocks);
+  }
   const linked = new Map(linkedRoots(previous).map(block => [block.id, block.sharedComponent]));
   if (linked.size) {
     const restore = (tree: Block[]): Block[] => tree.map(block => {

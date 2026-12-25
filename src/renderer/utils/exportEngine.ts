@@ -2,6 +2,7 @@ import {frameworkAssets} from '../../shared/frameworkAssets'
 import type {Block, FontAsset, FrameworkChoice, Page, PageFolder, ProjectData} from '../store/types'
 import {themeToCSS} from '../store/types'
 import {blockToHtml} from './blockToHtml'
+import {presentationStyleTag} from './sectionPresentation'
 import {buildAnimationStylesCss} from './animationPresets'
 import {buildHoverEffectStylesCss} from './hoverEffects'
 import {buildActionEffectRuntimeScript, buildActionEffectStylesCss} from './actionEffects'
@@ -827,6 +828,7 @@ function buildPageHtml(params: {
     }
 
     // Stylesheet
+    headParts.push(presentationStyleTag(bodyHtml, params.framework).trimEnd());
     if (params.inlineCssText) {
         headParts.push(`    <style>\n${params.inlineCssText}\n    </style>`)
     } else if (params.includeStylesheet) {
