@@ -22,6 +22,8 @@ Open [Tide Atlas](releases/2.1.0/Tide-Atlas.amg) in Amagon 2.1 or later. Try thi
 
 > Find the lighthouse illustration. Show me the filenames and alternative text for both themes. Check the page at phone, tablet and desktop widths and tell me where the layout changes.
 
+For a direct check, call `inspect` with `{"view":"media","query":"gull-point"}`. Copy the image’s `ref` into `{"view":"block","id":"REF"}`. If `themeImages` is shortened, call `read` with `{"operation":"get_blocks","args":{"id":"REF"}}`. That returns just the image block, including the light and dark values under `props.themeImages`.
+
 The home page uses one image block. The light version shows the morning sun and the dark version shows a lighthouse beam. The illustration moves below the text on a phone. You can check the result yourself using the preview buttons in the bottom bar and the size controls above the canvas.
 
 To try **Review edits**, stop sharing, start a new session with that access and reconnect your client. Ask it to change just the browser title. Review the proposed values in Amagon and choose **Reject** to keep the original. Stopping sharing invalidates the previous configuration.

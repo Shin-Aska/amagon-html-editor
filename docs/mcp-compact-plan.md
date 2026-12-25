@@ -82,7 +82,7 @@ Independently validate the project, examine the six viewport and theme reports, 
 
 ### Repeatable checks
 
-The final local run on Windows passed `npm run typecheck`, `npm run build` and `npm run build:web`. Running `npm test -- --maxWorkers=1` passed 1,495 tests across 131 files. All 61 Electron tests, 13 browser tests against the web preview and 10 process ownership checks passed. The full desktop run includes the visual matrix below. The report count is separate from the number of test cases.
+The initial Windows verification of compact mode passed `npm run typecheck`, `npm run build` and `npm run build:web`. Running `npm test -- --maxWorkers=1` passed 1,495 tests across 131 files. All 61 Electron tests, 13 browser tests against the web preview and 10 process ownership checks passed. The full desktop run includes the visual matrix below. The report count is separate from the number of test cases. See the [2.1.0 release checks](releases/2.1.0/validation.md) for the subsequent regression added for edits during a save and the packaged builds.
 
 1. Run `npm test -- --maxWorkers=1 src/main/mcp src/renderer/editor`. Contract tests cover visibility, catalog size, guides and exact native schemas. Editor tests apply token overrides and real section slots, compare checkpoints and exercise the normal undo and review paths.
 2. Run `npm run typecheck` and `npm run build`.
