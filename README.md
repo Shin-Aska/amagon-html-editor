@@ -41,6 +41,8 @@ New desktop projects use the portable `.amg` format: one ZIP64-capable file cont
 
 Legacy projects with missing images still open for editing and identify the missing asset paths in a notice that stays until dismissed. Restore the files or replace their references before converting to `.amg`. Media imports preserve filenames containing spaces, Unicode, `#`, and literal `%` characters. Autosave keeps a pending tick through imports and in-flight saves so newly imported assets and font metadata are saved after the current operation settles.
 
+**Asset Manager**, media pickers, and **Web Search** adjust the number of thumbnails per page to fit the window. You can resize the window or change pages without losing your selection.
+
 In an `.amg` project, deleting a file in **Asset Manager** clears its references throughout the project. The blocks stay in place so you can choose replacement media. Undo won’t restore a deleted file.
 
 For large projects, **Locate multiple files** repairs matching filenames in batches, and searchable lists show 25 entries at a time. The conversion dialog and **Asset Manager → Review unused assets** offer cleanup of unused files and unused missing font entries. Review the selection, confirm, and use **Undo cleanup** to restore it before leaving or converting the project. Files move to project trash and are excluded from the saved bundle; assets with uncertain usage are kept.

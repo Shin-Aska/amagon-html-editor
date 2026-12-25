@@ -105,6 +105,8 @@ Monaco 0.54 word-highlighter cancellation is handled by a scoped build/developme
 
 Imported font filenames use raw paths at native mutation boundaries and current-session URLs in the renderer. Save encodes new font paths once; font deletion decodes only the current session, and export reads the original scoped URL while writing safe, distinct output filenames. Regression coverage includes font import/save/reopen/export/delete alongside media filename cases.
 
+Asset Manager, media pickers, Web Search, and the Google Fonts grid use `useGridPagination` to follow the available CSS grid tracks. Keep the Web Search provider batch size independent of the visible page size. Resizing must not trigger a new search.
+
 Only `.amg` sessions clear references after Asset Manager deletes a file. Match the exact current-session URL, preserve unrelated edits, and keep the existing missing-file checks for saves and conversion.
 
 Desktop manual Save/Save As on a legacy JSON project opens the lazy native `LegacyProjectDialog`. It explains `.amg` conversion, lists missing assets, supports exact-path Locate file repair through an explicit picker, and rechecks externally restored files. Conversion remains disabled until all references validate. Cancel preserves edits and repairs; autosave is paused while this dialog is open. Conversion creates a new owned bundle, preserves the original JSON, and copies the full project asset library (including unreferenced imported assets). Browser JSON persistence and low-level legacy Save remain supported.
