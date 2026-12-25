@@ -18,7 +18,7 @@ Claude prompts, docs, and visual regression setup.
 | `docs/images/mcp-sharing.png` | 1387 x 839 | PNG | Local sharing controls with read-only access selected |
 | `docs/images/mcp-yolo.png` | 1387 x 839 | PNG | YOLO mode and its warning before sharing starts |
 | `docs/images/tutorial-frameworks.png` | 1436 × 850 | PNG | Getting started with the three welcome screen frameworks |
-| `docs/images/tutorial-2.0.png` | 1436 × 850 | PNG | First desktop project with the editor tour and the offline MCP introduction |
+| `docs/images/tutorial-mcp.png` | 1436 × 850 | PNG | First desktop project with the editor tour and the offline MCP introduction |
 | `docs/images/tutorial-views.png` | 1436 × 850 | PNG | Prism tour highlighting the Canvas, Split and Code switcher |
 | `docs/images/tutorial-appearance.png` | 1436 × 850 | PNG | Overprint tour highlighting the workspace appearance control |
 | `docs/images/tutorial-topics.png` | 1436 × 850 | PNG | Topic selection with two completed tutorials |
@@ -44,7 +44,7 @@ Claude prompts, docs, and visual regression setup.
 - When prompting visual redesign tasks, include the specific screenshot path so Claude can target the correct surface.
 - Capture the current app in a temporary profile with demonstration projects. Keep private filenames and credentials out of screenshots.
 
-The [Tide Atlas project](../releases/2.1.0/Tide-Atlas.amg) contains the editable blocks and both illustrations from the 2.1 screenshots. The screenshots show a disposable sharing session with no client credentials visible.
+The [Tide Atlas project](../releases/2.1.0/Tide-Atlas.amg) contains the editable blocks and both illustrations from the 2.1 screenshots. The MCP setup and review screenshots use a temporary sharing session with no client credentials visible. The six tutorial screenshots use the 2.1.0 desktop app with sharing off. The footer exercise runs on the built-in Loopform sample while Tide Atlas stays open.
 
 ## Asset Gaps
 

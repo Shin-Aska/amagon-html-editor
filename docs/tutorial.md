@@ -10,9 +10,11 @@ On the welcome screen, select **Tutorials**. On desktop, choose **Getting starte
 
 ## Start with your own page
 
-Create or open a project and choose **Explore the editor**. The first time you open a desktop project, Amagon also offers an offline MCP sample. Choose **Next** to practice on that sample. If startup tutorials are off, use the **?** in the editor’s status bar or **Settings → General → Restart Tutorial**.
+To follow the screenshots, download [Tide Atlas](releases/2.1.0/Tide-Atlas.amg) and open it in Amagon 2.1 or later. You can also use your own project.
 
-![The first desktop project offers the editor walkthrough and the offline sample](images/tutorial-2.0.png)
+Choose **Explore the editor** to work on the open page. The first time you open a desktop project, Amagon also offers an offline MCP sample. Choose **Next** to practice on that sample. If startup tutorials are off, use the **?** in the editor’s status bar or **Settings → General → Restart Tutorial**.
+
+![Explore the editor and the offline Explore MCP lesson with Tide Atlas open](images/tutorial-mcp.png)
 
 1. In **Pages**, open the **…** menu or right-click a page to find **Page Properties**. The title and URL slug live here.
 2. In **Widgets**, search for a button. Drag it onto the canvas to add it to your project. Choose **Skip step** to continue without changing the page. In a narrow window, the drawer moves out of the way as you drag.
@@ -59,7 +61,7 @@ The six lessons use a small simulation of Loopform, a festival website. The samp
 
 ![After detaching Visit, a footer change applies to Home and Program together](images/tutorial-footer.png)
 
-The two linked pages update together in the example. The open project behind the tutorial stays unchanged.
+In the screenshot, Home and Program say *Visitor guide* while Visit still says *Plan your visit*. The exercise runs inside the tutorial. Tide Atlas stays unchanged on the canvas.
 
 ## Continue on a real site
 
