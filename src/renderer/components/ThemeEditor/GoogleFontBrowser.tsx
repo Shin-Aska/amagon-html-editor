@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {AlertCircle, Check, ChevronLeft, ChevronRight, Download, Search} from 'lucide-react';
 import {useProjectStore} from '../../store/projectStore';
 import {useToastStore} from '../../store/toastStore';
+import {useGridPagination} from '../../hooks/useGridPagination';
 import {type GoogleFontMeta, googleFontsCatalog} from '../../data/googleFontsCatalog';
 import {
     applyGoogleFontPreviewStyle,
@@ -12,12 +13,10 @@ import './GoogleFontBrowser.css';
 import {projectCommands} from '../../project/projectCommands';
 
 const CATEGORIES = ['All', 'sans-serif', 'serif', 'display', 'handwriting', 'monospace'];
-const RESULTS_PER_PAGE = 8;
 
 export default function GoogleFontBrowser(): JSX.Element {
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('All');
-    const [page, setPage] = useState(1);
     const [selectedFont, setSelectedFont] = useState<GoogleFontMeta | null>(null);
     const [selectedVariants, setSelectedVariants] = useState<Set<string>>(new Set());
     const [downloading, setDownloading] = useState(false);
@@ -35,22 +34,8 @@ export default function GoogleFontBrowser(): JSX.Element {
         });
     }, [query, category]);
 
-    const totalPages = Math.max(1, Math.ceil(filteredFonts.length / RESULTS_PER_PAGE));
-
-    // Reset page when filters change
-    useEffect(() => {
-        setPage(1);
-    }, [query, category]);
-
-    // Ensure page is in bounds
-    const currentPage = Math.min(page, totalPages);
-
-    const visibleEndIndex = currentPage * RESULTS_PER_PAGE;
-    const visibleStartIndex = visibleEndIndex - RESULTS_PER_PAGE;
-    const visibleFonts = useMemo(
-        () => filteredFonts.slice(visibleStartIndex, visibleEndIndex),
-        [filteredFonts, visibleStartIndex, visibleEndIndex],
-    );
+    const {gridRef, visibleItems: visibleFonts, currentPage, totalPages, previousPage, nextPage} =
+        useGridPagination(filteredFonts, `${category}:${query}`);
 
     useEffect(() => {
         const cancellation = { cancelled: false };
@@ -175,8 +160,8 @@ export default function GoogleFontBrowser(): JSX.Element {
                 </div>
             </div>
 
-            <div className="gfont-grid">
-                {visibleFonts.length === 0 ? (
+            <div className="gfont-grid paginated-grid" ref={gridRef}>
+                {filteredFonts.length === 0 ? (
                     <div className="gfont-empty">No fonts found matching your criteria.</div>
                 ) : (
                     visibleFonts.map((font) => {
@@ -187,7 +172,7 @@ export default function GoogleFontBrowser(): JSX.Element {
                             <div key={font.family} className="theme-font-card gfont-card">
                                 <div className="theme-font-header">
                                     <div>
-                                        <div className="theme-font-name">{font.family}</div>
+                                        <div className="theme-font-name" title={font.family}>{font.family}</div>
                                         <div className="theme-font-badges">
                                             <span className="theme-font-badge">{font.category}</span>
                                             <span className="theme-font-badge">{font.variants.length} styles</span>
@@ -230,7 +215,7 @@ export default function GoogleFontBrowser(): JSX.Element {
             {totalPages > 1 && (
                 <div className="gfont-pagination">
                     <button
-                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        onClick={previousPage}
                         disabled={currentPage === 1}
                         className="gfont-page-btn"
                     >
@@ -240,7 +225,7 @@ export default function GoogleFontBrowser(): JSX.Element {
             Page {currentPage} of {totalPages}
           </span>
                     <button
-                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        onClick={nextPage}
                         disabled={currentPage === totalPages}
                         className="gfont-page-btn"
                     >

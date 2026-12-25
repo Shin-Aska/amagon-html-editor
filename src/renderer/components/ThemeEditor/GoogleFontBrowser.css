@@ -2,6 +2,7 @@
 .google-font-browser {
   display: flex;
   flex-direction: column;
+  height: 100%;
   gap: 16px;
 }
 
@@ -87,10 +88,11 @@
 }
 
 .gfont-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  --card-min-width: 280px;
+  --card-min-height: 140px;
+  flex: 1 1 50vh;
   gap: 12px;
-  min-height: 200px;
+  min-height: var(--card-min-height);
 }
 
 .gfont-empty {
@@ -104,9 +106,47 @@
 }
 
 .gfont-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   transition:
     transform 0.15s,
     box-shadow 0.15s;
+}
+
+.gfont-card .theme-font-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.gfont-card .theme-font-header > div:first-child { min-width: 0; }
+
+.gfont-card .theme-font-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.gfont-card .theme-font-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.gfont-card .theme-font-preview {
+  font-size: 16px;
+  line-height: 1.4;
 }
 
 .gfont-card:hover {
