@@ -21,6 +21,7 @@ export default function McpSettings({ onStartTour }: { onStartTour: () => void }
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [compact, setCompact] = useState(false);
   const api = window.api?.mcp;
 
   async function run(action: () => Promise<unknown>, success = "") {
@@ -71,7 +72,7 @@ export default function McpSettings({ onStartTour }: { onStartTour: () => void }
           <div className="settings-row">
             <div>
               <h3>{accessLabels[status.mode]}</h3>
-              <code>{status.url}</code>
+              <code>{status.url}{compact ? "/compact" : ""}</code>
               {status.mode === "yolo" && <small className="mcp-warning">Changes apply immediately without review.</small>}
             </div>
             <button type="button" className="settings-btn-danger" disabled={busy} onClick={() => run(() => api.stop())}>
@@ -81,10 +82,16 @@ export default function McpSettings({ onStartTour }: { onStartTour: () => void }
           <div>
             <h3>Connect a client</h3>
             <p className="settings-subcopy">Use Streamable HTTP with a bearer token. Each start creates a new token. Both configurations include it.</p>
+            <label className="mcp-compact">
+              <input type="checkbox" checked={compact} onChange={event => setCompact(event.target.checked)} />
+              <span>Copy compact configuration
+                <small>For smaller models. Discover tools and recipes as needed. Both endpoints share the same access and project.</small>
+              </span>
+            </label>
           </div>
           <div className="mcp-actions">
-            {copy("codex", "Copy Codex config")}
-            {copy("json", "Copy JSON config")}
+            {copy(compact ? "compact-codex" : "codex", "Copy Codex config")}
+            {copy(compact ? "compact-json" : "json", "Copy JSON config")}
             {copy("token", "Copy token")}
           </div>
         </>

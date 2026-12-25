@@ -91,7 +91,7 @@ export function registerMcpIpc(
   ipcMain.handle("mcp:copy", (event, kind) => {
     trusted(event);
     if (!active() || !server) throw new Error("Start sharing first.");
-    clipboard.writeText(server.config(z.enum(["codex", "json", "token"]).parse(kind)));
+    return clipboard.writeText(server.config(z.enum(["codex", "json", "token", "compact-json", "compact-codex"]).parse(kind)));
   });
   ipcMain.handle("mcp:reply", (event, id, reply: EditorReply) => {
     trusted(event);
@@ -125,7 +125,13 @@ export function registerMcpIpc(
         async run(request): Promise<CallToolResult> {
           const reply = await askRenderer(sessionId, request);
           if (!isActive()) throw new Error("Sharing stopped.");
-          if ("error" in reply) return { isError: true, content: [{ type: "text", text: reply.error }] };
+          if ("error" in reply) {
+            if (request.compact) {
+              const { failure } = await import("./compact");
+              return failure(reply.error, reply.recovery ?? { code: "unavailable", next: "Read get_project when the editor is ready." });
+            }
+            return { isError: true, content: [{ type: "text", text: reply.error }] };
+          }
           if ("preview" in reply) {
             if (request.name !== "capture_preview") throw new Error("Unexpected preview.");
             const { capturePreview } = await import("./preview");
@@ -134,9 +140,31 @@ export function registerMcpIpc(
             return { content: [{ type: "image", mimeType: "image/png", data }] };
           }
           if ("browser" in reply) {
+            if (request.name === "visual_audit") {
+              const { visualAudit } = await import("./visualAudit");
+              const { failure } = await import("./compact");
+              try {
+                const audit = await visualAudit(request.args, reply.browser, sessions, moduleDirectory, signal);
+                if (!isActive()) throw new Error("Sharing stopped.");
+                const latest = await askRenderer(sessionId, { name: "get_project", args: {} });
+                if (!isActive() || !("data" in latest) || latest.data.revision !== reply.browser.revision) {
+                  return failure("Document changed during the audit.", { code: "stale_revision", next: "Read get_project and repeat the audit." });
+                }
+                const report: CallToolResult = { content: [{ type: "text", text: JSON.stringify(audit.data) }], structuredContent: audit.data };
+                if (audit.image) report.content.push({ type: "image", mimeType: "image/png", data: audit.image });
+                return report;
+              } catch {
+                if (!isActive()) throw new Error("Sharing stopped.");
+                return failure("Offline audit could not complete.", { code: "audit_unavailable", next: "Finish other previews and try one viewport or a visible block." });
+              }
+            }
             if (request.name !== "test_page") throw new Error("Unexpected browser request.");
             const { testPage } = await import("./browserTest");
-            const result = await testPage(request.args, reply.browser, sessions, moduleDirectory, signal, async pageId => {
+            const args = { ...request.args, steps: request.args.steps.map((step, index) => {
+              if (!request.compact || step.action !== "assert_page" || !step.pageId.startsWith("@")) return step;
+              return { ...step, pageId: reply.browser.resolvedPageIds?.[index] ?? step.pageId };
+            }) };
+            const result = await testPage(args, reply.browser, sessions, moduleDirectory, signal, async pageId => {
               if (!isActive()) return undefined;
               const next = await askRenderer(sessionId, { name: "test_page", args: { ...request.args, pageId } });
               return isActive() && "browser" in next ? next.browser : undefined;

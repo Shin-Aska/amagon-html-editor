@@ -27,6 +27,8 @@
     margin-top: var(--space-1);
 }
 .mcp-settings code { overflow-wrap: anywhere; font-size: 13px; user-select: text; }
+.mcp-compact { display: flex; gap: var(--space-3); align-items: flex-start; margin-top: var(--space-3); cursor: pointer; }
+.mcp-compact input { margin-top: 3px; accent-color: var(--color-accent); }
 .mcp-settings .mcp-warning, .mcp-indicator.mcp-warning { color: var(--color-warning); font-weight: 600; }
 .mcp-settings svg.mcp-warning { margin-left: 5px; vertical-align: -2px; }
 .mcp-actions { flex-wrap: wrap; }
