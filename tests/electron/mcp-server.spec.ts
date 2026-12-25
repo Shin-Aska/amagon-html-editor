@@ -1112,12 +1112,14 @@ test("compact artwork survives save, reopen and both exports with theme-specific
     }
     expect(multi + styles).not.toMatch(/app-media:|__HTML_EDITOR_ASSET_|data-amagon-audit|data-block-id/);
     const opened = app.waitForEvent("window");
-    await app.evaluate(async ({ BrowserWindow }, filePath) => {
+    const previewId = await app.evaluate(async ({ BrowserWindow }, filePath) => {
       const win = new BrowserWindow({ show: false, width: 1080, height: 800,
-        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
       await win.loadFile(filePath);
+      return win.id;
     }, single);
     const preview = await opened;
+    const captures: Buffer[] = [];
     for (const [i, colorScheme] of (["light", "dark"] as const).entries()) {
       await preview.emulateMedia({ colorScheme, reducedMotion: "reduce" });
       const shown = preview.getByAltText(i ? "Blue moon" : "Orange sunrise");
@@ -1130,8 +1132,21 @@ test("compact artwork survives save, reopen and both exports with theme-specific
       expect(await shown.evaluate(el => el.closest("a")?.getAttribute("href"))).toBe("data:image/png;base64," + images[i]);
       const background = await shown.evaluate(el => getComputedStyle(el.closest("section")!).backgroundImage);
       expect(background.includes(images[i])).toBe(true);
-      await preview.screenshot({ path: testInfo.outputPath("export-" + colorScheme + ".png"), scale: "css" });
+      // Playwright can stall waiting for a hidden Electron window to paint.
+      // Capture the hidden surface through Electron as the MCP preview does.
+      await preview.evaluate(async () => { await document.fonts.ready; });
+      const png = await app.evaluate(async ({ BrowserWindow }, id) => {
+        const win = BrowserWindow.fromId(id);
+        if (!win) throw new Error("Export preview closed before capture");
+        const shot = await win.webContents.capturePage();
+        if (shot.isEmpty()) throw new Error("Empty export preview");
+        return shot.toPNG().toString("base64");
+      }, previewId);
+      const bytes = Buffer.from(png, "base64");
+      await writeFile(testInfo.outputPath("export-" + colorScheme + ".png"), bytes);
+      captures.push(bytes);
     }
+    expect(captures[0].equals(captures[1])).toBe(false);
     await preview.evaluate(() => { document.documentElement.dataset.pageTheme = "light"; });
     await expect(preview.getByAltText("Orange sunrise")).toBeVisible();
     await expect(preview.getByAltText("Blue moon")).toBeHidden();
