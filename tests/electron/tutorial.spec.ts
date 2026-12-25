@@ -56,7 +56,7 @@ async function expectDialogClear(page: Page, selector: string) {
   })).toBe(true);
 }
 
-test("show the 2.0 sample once after an upgrade, even after completing the previous tutorial", async () => {
+test("show the MCP sample once after an upgrade, even after completing the previous tutorial", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "amagon-upgrade-tour-"));
   await mkdir(path.join(root, "profile"));
   await writeFile(path.join(root, "profile", "app-settings.json"), JSON.stringify({
@@ -64,7 +64,7 @@ test("show the 2.0 sample once after an upgrade, even after completing the previ
   }));
   const { harness, page, app, file, dialog } = await welcome(root);
   try {
-    await expect(dialog).toContainText("What’s new in 2.0");
+    await expect(dialog).toContainText("Explore MCP");
     await dialog.getByRole("button", { name: "Skip for now" }).click();
     const settings = () => page.evaluate(async () => (await window.api.app.getSettings()).settings);
     await expect.poll(settings).toMatchObject({
@@ -80,7 +80,7 @@ test("show the 2.0 sample once after an upgrade, even after completing the previ
     await expect(page.locator(".welcome-tour-dialog, .tutorial-info-box")).toHaveCount(0);
     await expect(page.getByLabel("Show Tutorial on Startup")).not.toBeChecked();
     await page.getByRole("button", { name: "Tutorial topics" }).click();
-    await startTopic(page, "What’s new in 2.0");
+    await startTopic(page, "Explore MCP");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Skip for now" })).toHaveCount(0);
     await finishSample(page);
@@ -94,7 +94,7 @@ test("show the 2.0 sample once after an upgrade, even after completing the previ
     await page.getByTitle("Global Settings", { exact: true }).click();
     await page.getByRole("button", { name: "Tutorial topics" }).click();
     const topics = lesson(page, "branch-choice");
-    await expect(topics.getByRole("button", { name: "What’s new in 2.0" })).toContainText("Completed");
+    await expect(topics.getByRole("button", { name: "Explore MCP" })).toContainText("Completed");
     await expect(topics.getByRole("button", { name: "Web Media Search" })).toBeFocused();
     await page.keyboard.press("Escape");
     expect(await page.evaluate(() => window.api.mcp.status())).toEqual({ running: false });
@@ -105,7 +105,7 @@ test("show the 2.0 sample once after an upgrade, even after completing the previ
   }
 });
 
-test("a previous startup opt-out suppresses the 2.0 sample and still allows manual replay", async () => {
+test("a previous startup opt-out suppresses the MCP sample and still allows manual replay", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "amagon-optout-tour-"));
   await mkdir(path.join(root, "profile"));
   await writeFile(path.join(root, "profile", "app-settings.json"), JSON.stringify({ tutorialEnabled: false, tutorialCompleted: true }));
@@ -118,7 +118,7 @@ test("a previous startup opt-out suppresses the 2.0 sample and still allows manu
     await page.getByRole("button", { name: "Create Project", exact: true }).click();
     await page.getByTitle("Global Settings", { exact: true }).click();
     await expect(page.locator(".welcome-tour-dialog, .tutorial-info-box")).toHaveCount(0);
-    await page.getByRole("button", { name: "What’s new in 2.0" }).click();
+    await page.getByRole("button", { name: "Explore MCP" }).click();
     await expect(lesson(page, "mcp-intro")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect.poll(async () => (await page.evaluate(() => window.api.app.getSettings())).settings)
@@ -130,7 +130,7 @@ test("a previous startup opt-out suppresses the 2.0 sample and still allows manu
   }
 });
 
-test("learn Amagon 2.0 on a sample without editing the site or changing a live MCP session", async ({}, info) => {
+test("explore MCP on a sample without editing the site or changing a live MCP session", async ({}, info) => {
   test.setTimeout(150000);
   const root = await mkdtemp(path.join(os.tmpdir(), "amagon-tour-"));
   const { harness, app, page, file, dialog } = await welcome(root);
@@ -143,7 +143,7 @@ test("learn Amagon 2.0 on a sample without editing the site or changing a live M
       };
     });
     const screenshot = (name: string) => page.screenshot({ path: info.outputPath(name + ".png"), scale: "css", animations: "disabled" });
-    await expect(dialog).toContainText("What’s new in 2.0");
+    await expect(dialog).toContainText("Explore MCP");
     await expect(dialog.getByRole("button", { name: "Next" })).toBeFocused();
     await expect(dialog.getByRole("button", { name: "Explore the editor" })).toBeVisible();
     await expect(page.locator(".welcome-tour-dialog")).toHaveCount(0);
@@ -275,7 +275,7 @@ test("explore all editor lessons, change topic and replay without resetting star
     await lesson(page, "web-media-intro").getByRole("button", { name: "Back" }).click();
     await startTopic(page, "Publish Your Site");
     await lesson(page, "publish-intro").getByRole("button", { name: "Back" }).click();
-    await startTopic(page, "What’s new in 2.0");
+    await startTopic(page, "Explore MCP");
     await expect(lesson(page, "mcp-intro")).toContainText("1 of 6");
     await finishSample(page);
     await checkViewShortcuts(page);
@@ -289,14 +289,14 @@ test("explore all editor lessons, change topic and replay without resetting star
     await settings.getByRole("button", { name: "Tutorial topics" }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath("tutorial-shortcuts.png"), scale: "css", animations: "disabled" });
     await settings.getByRole("button", { name: "Tutorial topics" }).click();
-    await expect(picker.getByRole("button", { name: "What’s new in 2.0" })).toContainText("Completed");
+    await expect(picker.getByRole("button", { name: "Explore MCP" })).toContainText("Completed");
     await expect(picker.getByRole("button", { name: "Web Media Search" })).toBeFocused();
     await picker.getByRole("button", { name: "Finish tutorial" }).click();
     await general.click();
     await startup.check();
     await settings.getByLabel("Show Restart Tutorial Button").uncheck();
     await expect(page.getByRole("button", { name: "Restart tutorial", exact: true })).toHaveCount(0);
-    await settings.getByRole("button", { name: "What’s new in 2.0" }).click();
+    await settings.getByRole("button", { name: "Explore MCP" }).click();
     await expect(lesson(page, "mcp-intro")).toBeVisible();
     await page.screenshot({ path: info.outputPath("alternate-theme.png"), scale: "css", animations: "disabled" });
     await page.keyboard.press("Control+z");
@@ -323,7 +323,7 @@ test("explore all editor lessons, change topic and replay without resetting star
     await page.getByRole("button", { name: /Settings.*Global preferences/ }).click();
     await expect(settings.getByRole("button", { name: "Restart Tutorial", exact: true })).toBeDisabled();
     await expect(settings.getByRole("button", { name: "Tutorial topics" })).toHaveCount(0);
-    await settings.getByRole("button", { name: "What’s new in 2.0" }).click();
+    await settings.getByRole("button", { name: "Explore MCP" }).click();
     await expect(lesson(page, "mcp-intro").getByRole("button", { name: "Back" })).toBeDisabled();
     await finishSample(page);
     await expect(page.locator(".welcome-screen")).toBeVisible();
@@ -399,9 +399,9 @@ test("visit all three topics in one tour without credentials, importing or deplo
     await lesson(page, "drag-carousel-widget").getByRole("button", { name: "Skip step" }).click();
     await lesson(page, "completion").getByRole("button", { name: "More topics" }).click();
     await expect(picker.getByRole("button", { name: "Web Media Search" })).toContainText("Completed");
-    await expect(picker.getByRole("button", { name: "What’s new in 2.0" })).toBeFocused();
+    await expect(picker.getByRole("button", { name: "Explore MCP" })).toBeFocused();
     await page.screenshot({ path: info.outputPath("continue-topics.png"), scale: "css", animations: "disabled" });
-    await startTopic(page, "What’s new in 2.0");
+    await startTopic(page, "Explore MCP");
     for (const id of ["mcp-intro", "mcp-access", "mcp-browser", "mcp-review", "mcp-components"]) await next(page, id);
     await expect(lesson(page, "mcp-stop").getByRole("button", { name: "More topics" })).toBeFocused();
     await page.keyboard.press("ArrowRight");
@@ -446,7 +446,7 @@ test("hands-on editor steps detect real edits and the sample cannot undo an unsa
     await expect(lesson(page, "inspector")).toBeVisible();
     await page.keyboard.press("Escape");
     await page.getByTitle("Global Settings", { exact: true }).click();
-    await page.getByRole("button", { name: "What’s new in 2.0" }).click();
+    await page.getByRole("button", { name: "Explore MCP" }).click();
     await expect(lesson(page, "mcp-intro")).toBeVisible();
     await page.keyboard.press("Control+z");
     await page.keyboard.press("Control+k");

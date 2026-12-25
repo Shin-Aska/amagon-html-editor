@@ -98,10 +98,11 @@ function editorLessons(desktop: boolean): TutorialStep[] {
     ]
 }
 
+// Identifies the existing tour. A new app version or label should not replay it.
 export const whatsNewVersion = '2.0';
 const mcpTopic: TutorialChoice = {
     id: 'mcp-server',
-    label: 'What’s new in 2.0',
+    label: 'Explore MCP',
     description: 'Try MCP sharing, browser tests and shared components on a sample site.',
     icon: createElement(Cable, {size: 24}),
     steps: mcpSteps

@@ -48,14 +48,14 @@ export default function WelcomeTourDialog({
         <X size={17} aria-hidden="true" />
       </button>
       <Brand symbol/>
-      <h2 id="welcome-tour-title">Welcome to Amagon 2.0</h2>
+      <h2 id="welcome-tour-title">Welcome to Amagon 2</h2>
       <p>{onStartMcpTour ? "Choose a tour or jump straight into your project." : "Take a quick tour or jump straight into your project."}</p>
       <div className="welcome-tour-options">
         <EditorTourOption ref={firstChoice} onStart={onStartTour} />
         {onStartMcpTour && (
-          <button type="button" onClick={onStartMcpTour} aria-label="What’s new in 2.0">
+          <button type="button" onClick={onStartMcpTour} aria-label="Explore MCP">
             <Cable aria-hidden="true" />
-            <span><strong>What’s new in 2.0</strong>Try MCP browser tests, page editing and shared components on a sample site.</span>
+            <span><strong>Explore MCP</strong>Try MCP browser tests, page editing and shared components on a sample site.</span>
             <ArrowRight aria-hidden="true" />
           </button>
         )}

@@ -17,7 +17,7 @@ test("web editing needs no model setup and cannot share a project through MCP", 
   await page.getByTitle("Global Settings", { exact: true }).click();
   const settings = page.locator(".settings-dialog");
   await expect(settings.getByRole("button", { name: "AI Assistant" })).toHaveCount(0);
-  await expect(settings.getByRole("button", { name: "What’s new in 2.0" })).toHaveCount(0);
+  await expect(settings.getByRole("button", { name: "Explore MCP" })).toHaveCount(0);
   await expect(settings.getByRole("button", { name: "Tutorial topics" })).toHaveCount(0);
   await settings.getByRole("button", { name: "MCP Server" }).click();
   await expect(settings.getByRole("radio", { name: /YOLO mode/ })).toHaveCount(0);
@@ -47,9 +47,9 @@ test("browser onboarding ends after the editor lessons without offering desktop 
   await page.getByRole("button", { name: /New Project/ }).click();
   await page.getByLabel("Project Name").fill("Try the editor");
   await page.getByRole("button", { name: "Create Project", exact: true }).click();
-  const welcome = page.getByRole("dialog", { name: "Welcome to Amagon 2.0" });
+  const welcome = page.getByRole("dialog", { name: "Welcome to Amagon 2", exact: true });
   await expect(welcome).toBeVisible();
-  await expect(welcome.getByRole("button", { name: "What’s new in 2.0" })).toHaveCount(0);
+  await expect(welcome.getByRole("button", { name: "Explore MCP" })).toHaveCount(0);
   await walkEditorTour(page);
   await expect(lesson(page, "completion")).toContainText("desktop app");
   await lesson(page, "completion").getByRole("button", { name: "Finish" }).click();

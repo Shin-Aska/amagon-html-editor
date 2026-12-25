@@ -1,4 +1,4 @@
-# Amagon 2.0 tutorial design
+# Amagon 2 tutorial design
 
 For user-facing instructions, see the [illustrated tutorial](../../../../docs/tutorial.md). This document describes the shipped flow and the contracts for adding lessons.
 
@@ -6,10 +6,10 @@ For user-facing instructions, see the [illustrated tutorial](../../../../docs/tu
 
 | Entry | Editor tour | Loopform practice | Updates startup completion |
 | --- | --- | --- | --- |
-| Welcome screen → Tutorials | Getting started, before opening a project | What’s new in 2.0 on desktop | No |
-| First desktop project in 2.0 | Explore the editor | Starts automatically when tutorials are enabled | Yes |
-| Welcome after a project opens | Explore the editor | What’s new in 2.0 | Yes |
-| Global Settings → General | Restart Tutorial | What’s new in 2.0 or Tutorial topics | No |
+| Welcome screen → Tutorials | Getting started, before opening a project | Explore MCP on desktop | No |
+| First desktop project with this tour | Explore the editor | Starts automatically when tutorials are enabled | Yes |
+| Welcome after a project opens | Explore the editor | Explore MCP | Yes |
+| Global Settings → General | Restart Tutorial | Explore MCP or Tutorial topics | No |
 | Global Settings → MCP Server | — | Take the MCP tour | No |
 | Status bar | Restart tutorial | Available at the topic picker | No |
 
@@ -48,7 +48,7 @@ The editor tour uses the standard layout temporarily. Restoring the initial layo
 
 ## Desktop topics
 
-### What’s new in 2.0
+### Explore MCP
 
 [`mcpSteps`](branches/mcpTutorial.ts) is shared by the direct shortcut and the topic picker. Each lesson has a null target and a React example. [McpExamples](branches/McpExamples.tsx) keeps interaction state within the lesson. Leaving an example discards that state.
 

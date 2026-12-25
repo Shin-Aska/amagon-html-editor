@@ -8,7 +8,7 @@ Working with a smaller model? Try the [compact client guide](mcp-compact.md). Bo
 
 ## Try the tour
 
-The first desktop project you open in 2.0 starts the sample tour once, unless you’ve disabled startup tutorials. Replay it from **Global Settings → General → What’s new in 2.0** or **MCP Server → Take the MCP tour**. The [six sample lessons](tutorial.md#try-the-new-tools-on-loopform) cover all three access modes, a mobile FAQ test, a change to another page, shared footers and revoking access. You can practice before opening a project. The lessons leave live connections and the clipboard untouched.
+The sample tour starts once when you first open a desktop project with startup tutorials enabled. If you took it in 2.0, your progress carries over. Replay it from **Global Settings → General → Explore MCP** or **MCP Server → Take the MCP tour**. The [six sample lessons](tutorial.md#try-the-new-tools-on-loopform) cover all three access modes, a mobile FAQ test, a change to another page, shared footers and revoking access. You can practice before opening a project. The lessons leave live connections and the clipboard untouched.
 
 ## Start with read-only access
 

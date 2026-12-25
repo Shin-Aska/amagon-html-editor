@@ -10,7 +10,7 @@ On the welcome screen, select **Tutorials**. On desktop, choose **Getting starte
 
 ## Start with your own page
 
-Create or open a project and choose **Explore the editor**. On desktop, the first project in 2.0 also offers an offline MCP sample. Choose **Next** to practice on that sample. If startup tutorials are off, use the **?** in the editor’s status bar or **Settings → General → Restart Tutorial**.
+Create or open a project and choose **Explore the editor**. The first time you open a desktop project, Amagon also offers an offline MCP sample. Choose **Next** to practice on that sample. If startup tutorials are off, use the **?** in the editor’s status bar or **Settings → General → Restart Tutorial**.
 
 ![The first desktop project offers the editor walkthrough and the offline sample](images/tutorial-2.0.png)
 
@@ -34,7 +34,7 @@ The sun or moon beside **Settings** switches Amagon’s appearance. The device, 
 
 The desktop editor tour ends with three topics. You can jump directly to this list from **Global Settings → General → Tutorial topics** with a project open. The web editor finishes after the core lessons.
 
-- **What’s new in 2.0** lets you practice MCP on a sample site.
+- **Explore MCP** lets you practice MCP on a sample site.
 - **Web Media Search** lets you skip external searches and imports.
 - **Publish Your Site** explains the provider and destination fields. Leave credentials blank and follow **Next** to finish without deploying.
 
@@ -46,7 +46,7 @@ To leave directly from a topic’s last screen, choose **Finish**. Either way, y
 
 ## Try the new tools on Loopform
 
-On desktop, choose **What’s new in 2.0** from the welcome dialog or **Global Settings → General**. You can do this before opening a project. The **MCP Server** tab also has a **Take the MCP tour** button.
+On desktop, choose **Explore MCP** from the welcome dialog or **Global Settings → General**. You can do this before opening a project. The **MCP Server** tab also has a **Take the MCP tour** button.
 
 The six lessons use a small simulation of Loopform, a festival website. The sample needs no client, provider key or project file. You can try every control without starting a server, copying a token or changing an existing connection.
 

@@ -64,11 +64,11 @@ New to the codebase? Start with [docs/getting-started-contributing.md](docs/gett
 
 Amagon targets standard Windows 10/11 and mainstream Linux distributions. See [docs/post-install.md](docs/post-install.md) for known compatibility issues and fixes (ReviOS, Ubuntu 24.04+ sandbox crash, etc.).
 
-## Take the Amagon 2.0 tour
+## Take the Amagon 2 tour
 
 Select **Tutorials** on the welcome screen to learn how to start a project, find recent work and switch between Prism and Overprint. With a project open, choose **Explore the editor** to try the canvas, inspector, Split view and Preview. Replay it from **Settings → General → Restart Tutorial** or the **?** in the status bar.
 
-On desktop, **What’s new in 2.0** also offers offline practice on a sample site. It leaves sharing off. Open **Settings → General → Tutorial topics** to see which topics you’ve completed. See the [illustrated tutorial](docs/tutorial.md).
+On desktop, **Explore MCP** also offers offline practice on a sample site. It leaves sharing off. Open **Settings → General → Tutorial topics** to see which topics you’ve completed. See the [illustrated tutorial](docs/tutorial.md).
 
 ## Connect an MCP client
 

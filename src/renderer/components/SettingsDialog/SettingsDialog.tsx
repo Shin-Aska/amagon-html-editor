@@ -339,7 +339,7 @@ export default function SettingsDialog({
                                                 Restart Tutorial
                                             </button>
                                             {window.api?.mcp && <button type="button" className="settings-btn-secondary" onClick={handleMcpTour}>
-                                                What’s new in 2.0
+                                                Explore MCP
                                             </button>}
                                             {window.api?.mcp && projectOpen && <button type="button" className="settings-btn-secondary" onClick={() => {
                                                 onClose()
