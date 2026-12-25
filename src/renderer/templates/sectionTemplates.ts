@@ -199,7 +199,7 @@ function createCtaBannerSectionBlocks(): Block[] {
     return [
         ctaSectionBlock([
             imageBlock(IMAGE_PLACEHOLDER, 'Amagon mark', {classes: ['d-block', 'mx-auto', 'mb-4'], aspectRatio: '1:1', objectFit: 'contain'}),
-            headingBlock('Ready to turn your next campaign into a reusable system?', {level: 1, classes: ['display-5', 'fw-bold', 'text-body-emphasis']}),
+            headingBlock('Launch your next campaign', {level: 1, classes: ['display-5', 'fw-bold', 'text-body-emphasis']}),
             columnBlock([
                 paragraphBlock('Start with a complete page template, customize the content, and publish production-ready HTML by the end of the afternoon.', {
                     lead: true,
