@@ -871,6 +871,12 @@ test("compact visual audits measure responsive columns and isolate a regression 
       computed: { borderRadius: "19px" },
     }]);
     await edit("undo");
+    await edit("update_block", { id: heading, props: {
+      text: "Discover our latest collection of hand-bound books, prints and illustrated field guides for the new season",
+    } });
+    expect((await call("visual_audit", { viewport: "mobile", theme: "light", id: heading })).reports)
+      .toMatchObject([{ findings: expect.arrayContaining([expect.objectContaining({ code: "long_heading" })]) }]);
+    await edit("undo");
     const added = await edit("add_block", { type: "paragraph", props: { text: "A regression" },
       styles: { width: "1400px", backgroundColor: "#ffffff", color: "#eeeeee" } });
     const [id] = z.array(z.string()).parse(added.added);
@@ -887,7 +893,14 @@ test("compact visual audits measure responsive columns and isolate a regression 
     await edit("undo");
     expect((await call("visual_audit")).passed).toBe(true);
     const row = (await call("inspect", { query: "row", view: "block" })).ref;
-    await edit("set_responsive_layout", { id: row, mobile: { columns: 1, gap: 12 }, tablet: { columns: 1 }, desktop: { columns: 2 } });
+    // Center a short card beside a taller one. Their top edges differ, but
+    // both belong to the first row and the third card wraps below them.
+    const [{ children }] = z.array(z.object({ children: z.array(z.object({ id: z.string() })).length(3) }))
+      .parse((await read("get_blocks", { id: row })).blocks);
+    await edit("update_block", { id: children[0].id, styles: { minHeight: "400px" } });
+    await edit("set_responsive_layout", {
+      id: row, mobile: { columns: 1, gap: 12 }, tablet: { columns: 1 }, desktop: { columns: 2, align: "center" },
+    });
     const arranged = await call("visual_audit", { viewport: "all", theme: "light" });
     expect(arranged.reports).toMatchObject([1, 1, 2].map(columns => ({
       overflowPx: 0, layouts: expect.arrayContaining([expect.objectContaining({ items: 3, columns })]),
@@ -977,7 +990,13 @@ for (const framework of ["bootstrap-5", "tailwind", "vanilla"]) {
       await audit("landing");
       for (const template of templates) {
         const section = await edit("create_section", { template });
-        await audit(template, z.string().parse(section.sectionId));
+        const reports = await audit(template, z.string().parse(section.sectionId));
+        if (template === "footer-simple") {
+          for (const { viewportName, layouts } of reports) {
+            const stacked = viewportName === "mobile" || (viewportName === "tablet" && framework === "vanilla");
+            expect.soft(layouts, template + " " + viewportName).toContainEqual({ items: 2, columns: stacked ? 1 : 2 });
+          }
+        }
         await edit("undo");
       }
       for (const { id } of themes) {

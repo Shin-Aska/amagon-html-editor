@@ -113,8 +113,10 @@ export async function measurePage({ target, theme, limit }: Measure) {
       (style.display === "grid" || style.display === "flex" && (style.flexWrap === "wrap" || el.classList.contains("row")))) {
       const children = Array.from(el.children).filter(visible).map(c => c.getBoundingClientRect()).filter(r => r.width && r.height);
       if (children.length >= 2) {
-        const top = Math.min(...children.map(r => r.top));
-        const columns = children.filter(r => Math.abs(r.top - top) <= 2).length;
+        // Centered or bottom-aligned siblings can start at different heights.
+        // Count the items sharing the first vertical band, excluding the next row.
+        const firstBottom = Math.min(...children.map(r => r.bottom));
+        const columns = children.filter(r => r.top < firstBottom).length;
         layouts.push({ marker, items: children.length, columns });
       }
     }
