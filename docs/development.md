@@ -83,7 +83,7 @@ Note: this needs to be re-run after any `npm install` that updates the `electron
 
 `npm run generate:fonts` downloads Fontsource APIv2 metadata from a pinned upstream commit, validates its shape, and fetches optional Google Fonts popularity ranks. The shipped editor continues to use the checked-in catalog offline. To verify generation without changing that catalog, run `npm run generate:fonts -- --output /tmp/amagon-fonts.json`. Update `METADATA_URL` in `scripts/google-fonts-metadata.ts` when intentionally refreshing the upstream snapshot.
 
-The [2.0 validation report](releases/2.0.0/validation.md) covers the desktop and web builds, dependency choices and packaged tests. When updating Bootstrap, Bootstrap Icons or Highlight.js, keep the copies in `public/frameworks` and the paths in `src/shared/frameworkAssets.ts` in sync. The asset tests compare those files with the installed packages.
+The [2.1 validation report](releases/2.1.0/validation.md) covers packaging, the 2.0 upgrade, compact client compatibility and offline exports. The [2.0 report](releases/2.0.0/validation.md) records the original dependency choices. When updating Bootstrap, Bootstrap Icons or Highlight.js, keep the copies in `public/frameworks` and the paths in `src/shared/frameworkAssets.ts` in sync. The asset tests compare those files with the installed packages.
 
 
 ## Backend test portability

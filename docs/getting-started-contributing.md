@@ -151,7 +151,7 @@ The **Canvas + Code** layout places a resizable canvas on the left and code edit
 Canvas widget clicks switch an open code editor to HTML, scroll to the widget’s opening tag, and highlight its complete markup. Re-clicking the same widget reveals it again. Source-only widget identities preserve export markup; a single-version source-range cache uses the existing HTML parser and preserves code drafts.
 
 
-Amagon 2 bundles Bootstrap 5.3.9, Bootstrap Icons 1.13.2 and Highlight.js 11.13.0 for offline previews and exports. The asset tests compare the checked-in files with their installed npm packages. The font catalog generator fetches validated, pinned upstream data. See the [2.0 release checks](releases/2.0.0/validation.md) for package details and the [1.11.1 report](releases/1.11.1/validation.md) for earlier results.
+Amagon 2 bundles Bootstrap 5.3.9, Bootstrap Icons 1.13.2 and Highlight.js 11.13.0 for offline previews and exports. The asset tests compare the checked-in files with their installed npm packages. The font catalog generator fetches validated, pinned upstream data. See the [2.1 release checks](releases/2.1.0/validation.md) for packaging, upgrades and the offline sample. The [2.0 report](releases/2.0.0/validation.md) documents the dependency choices and the [1.11.1 report](releases/1.11.1/validation.md) covers earlier results.
 
 Bundled framework fonts and icons use the CORS-enabled `app-framework` protocol, registered together with `app-media` in one call before Electron is ready.
 

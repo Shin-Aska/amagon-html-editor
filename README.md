@@ -6,16 +6,18 @@
 
 **Design visually. Own the HTML.** Amagon is a local-first desktop editor for building websites with a visual canvas and editable HTML and CSS.
 
-[amagon.app](https://amagon.app)
+[amagon.app](https://amagon.app) · [What’s new in 2.1](docs/releases/2.1.0/notes.md) · [Open the Tide Atlas sample](docs/releases/2.1.0/Tide-Atlas.amg)
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/welcome-2-light.png">
-  <img src="docs/images/welcome-2.png" alt="Amagon 2 welcome screen with new and open project actions and recent site thumbnails">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/releases/2.1.0/editor-prism.png">
+  <img src="docs/releases/2.1.0/editor-overprint.png" alt="Amagon editing the Tide Atlas homepage with a selected heading and a lighthouse illustration">
 </picture>
+
+In **Tide Atlas**, use the sun and moon in the bottom bar to change the website preview. The lighthouse illustration and its alternative text switch together. For an assistant with a small context window, try the [compact MCP guide](docs/mcp-compact.md).
 
 ## Welcome to Amagon 2
 
-Choose **New Project**, open an existing file, or start directly with Bootstrap 5, Tailwind CSS, or vanilla HTML and CSS. After you open a project, switch between a gallery and a list of recent files. Search by name, path, or framework, and use the project menu to pin a favorite or remove an entry.
+On the [welcome screen](docs/images/welcome-2.png), choose **New Project**, open an existing file, or start directly with Bootstrap 5, Tailwind CSS, or vanilla HTML and CSS. After you open a project, switch between a gallery and a list of recent files. Search by name, path, or framework, and use the project menu to pin a favorite or remove an entry.
 
 Use the sun or moon on the welcome screen or in the editor to switch modes. The default theme pairs **Prism** in dark mode with **Overprint** in light mode. Pick another theme, including Amagon Classic, or create your own in **Settings → Appearance**. The welcome artwork follows your palette. Your website keeps its own colors.
 
