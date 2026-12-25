@@ -80,6 +80,7 @@ const setup = (choice: "save" | "discard" | "cancel" = "cancel") => {
     },
     fonts: { importFile: vi.fn(), downloadGoogleFont: vi.fn(), copySystemFont: vi.fn(), deleteFont: vi.fn() },
     mediaSearch: { downloadAndImport: vi.fn() },
+    clearDeletedMedia: vi.fn(),
     readProject: () => {
       if (snapshotError !== null) throw snapshotError;
       return { project: data, currentPageId: "home", blocks: [], customCss: "" };

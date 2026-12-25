@@ -67,7 +67,10 @@ export default function AssetManager({onClose, onSelect}: AssetManagerProps): JS
 
     const handleDeleteAsset = async (asset: Asset, e: React.MouseEvent) => {
         e.stopPropagation();
-        if (!confirm(`Delete "${asset.name}"? This cannot be undone.`)) return;
+        const prompt = projectCommandState.session?.kind === 'amg'
+            ? `Delete "${asset.name}" and clear its references throughout this project? This cannot be undone.`
+            : `Delete "${asset.name}"? This cannot be undone.`;
+        if (!confirm(prompt)) return;
 
         try {
             const result = await projectCommands.deleteAsset(asset.relativePath);

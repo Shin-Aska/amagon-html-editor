@@ -12,6 +12,7 @@ import { useToastStore } from "../store/toastStore";
 import type { FontAsset } from "../store/types";
 import { getApi, getLegacyBrowserProjectApi } from "../utils/api";
 import { createProjectCommands } from "./projectCommandController";
+import { clearDeletedMedia } from "./clearDeletedMedia";
 import type { AssetCommands, ProjectCommands } from "./projectCommandTypes";
 
 const missingMutation = <T>(request: SessionRequest): MutationResult<T> => ({
@@ -170,6 +171,7 @@ export const createRuntimeProjectCommands = (): ProjectCommands => {
   const electron = window.api;
   const commands = createProjectCommands({
     project: electron?.project ?? createLegacyBrowserProjectBridge(getLegacyBrowserProjectApi()),
+    importAsset: electron?.mcp?.importAsset,
     assets: {
       listPaths: async (expectedSessionId) => {
         if (electron && expectedSessionId) {
@@ -195,6 +197,7 @@ export const createRuntimeProjectCommands = (): ProjectCommands => {
       deleteFont: electron?.fonts.deleteFont ?? unavailableFonts.deleteFont,
     },
     mediaSearch: { downloadAndImport: electron?.mediaSearch.downloadAndImport ?? (async (request) => missingMutation<AssetInfo>(request)) },
+    clearDeletedMedia,
     readProject: () => {
       flushCodeEdits();
       const project = useProjectStore.getState();

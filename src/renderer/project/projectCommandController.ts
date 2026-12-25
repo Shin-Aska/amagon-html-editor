@@ -233,7 +233,10 @@ export const createProjectCommands = (dependencies: ProjectCommandDependencies):
     }
   };
 
-  const runMutation = async <T>(perform: MutationPerformer<T>): Promise<ProjectCommandResult<T>> => {
+  const runMutation = async <T>(
+    perform: MutationPerformer<T>,
+    onChanged?: (session: ProjectSession) => void,
+  ): Promise<ProjectCommandResult<T>> => {
     if (sessionRuntime.coordinator === null || state.session === null) return fail({ tone: "error", title: "No project is open", detail: "Open or create a project first.", locations: [] });
     if (mutating || state.busy !== null) return fail({ tone: "info", title: "Project operation in progress", detail: "Wait for the current file operation to finish.", locations: [] });
     mutating = true;
@@ -244,6 +247,8 @@ export const createProjectCommands = (dependencies: ProjectCommandDependencies):
       if (result.changed) {
         dependencies.markDirty();
         publish({ dirty: sessionRuntime.coordinator.state.dirty });
+        // Apply the matching document edit before refreshing the inventory or releasing autosave.
+        if (result.success) onChanged?.(state.session);
         try {
           sessionRuntime.availableAssetPaths = await dependencies.assets.listPaths(state.session?.sessionId);
         } catch {
@@ -300,8 +305,17 @@ export const createProjectCommands = (dependencies: ProjectCommandDependencies):
     selectImages: () => runMutation((expectedSessionId) => dependencies.assets.selectImage({ expectedSessionId })),
     selectSingleImage: () => runMutation((expectedSessionId) => dependencies.assets.selectSingleImage({ expectedSessionId })),
     selectVideos: () => runMutation((expectedSessionId) => dependencies.assets.selectVideo({ expectedSessionId })),
-    deleteAsset: (relativePath) => runMutation((expectedSessionId) => dependencies.assets.delete({ expectedSessionId, relativePath })),
+    deleteAsset: (relativePath) => runMutation(
+      (expectedSessionId) => dependencies.assets.delete({ expectedSessionId, relativePath }),
+      (session) => {
+        if (session.kind === "amg") dependencies.clearDeletedMedia(session.sessionId, relativePath);
+      },
+    ),
     importFonts: () => runMutation((expectedSessionId) => dependencies.fonts.importFile({ expectedSessionId })),
+    importAsset: file => runMutation(expectedSessionId => {
+      if (!dependencies.importAsset) throw new Error("Asset upload is unavailable.");
+      return dependencies.importAsset({ expectedSessionId, ...file });
+    }),
     copySystemFont: (familyName) => runMutation((expectedSessionId) => dependencies.fonts.copySystemFont({ expectedSessionId, familyName })),
     downloadGoogleFont: (family, variants) => runMutation((expectedSessionId) => dependencies.fonts.downloadGoogleFont({ expectedSessionId, family, variants })),
     deleteFont: (relativePath) => runMutation((expectedSessionId) => dependencies.fonts.deleteFont({ expectedSessionId, relativePath })),

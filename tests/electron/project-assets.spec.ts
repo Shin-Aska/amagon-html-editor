@@ -3,10 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { MENU_ACTION_CHANNEL } from "../../src/shared/menuContract";
-import { TEST_PROJECT } from "../../src/main/projects/amgArchiveFixtures";
+import { buildAmgFixture, TEST_PROJECT } from "../../src/main/projects/amgArchiveFixtures";
 import { queueNativeDialogs, type AmagonHarness } from "./electronHarness";
 import { launchPortableEditor, stopPortableEditor } from "./portableEditorHarness";
-import { closeProjectThroughUi, createProjectThroughUi, importMediaThroughUi, openProjectThroughUi } from "./projectUi";
+import { closeProjectThroughUi, createProjectThroughUi, importMediaThroughUi, materializeCurrentSession, openProjectThroughUi } from "./projectUi";
 
 const filenames = [
   ["plain.png", "plain.png"],
@@ -82,6 +82,57 @@ test("literal media filenames display and survive a portable project round trip"
     await page.getByTitle("Asset Manager", { exact: true }).click();
     await expect(page.getByRole("img", { name: "literal%20name.png", exact: true })).toHaveCount(0);
     await expectLoadedImage(page, "literal name.png");
+    expect(harness.pageErrors).toEqual([]);
+  } finally {
+    await stopPortableEditor(harness);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("deleting an image used by an AMG page keeps the project savable and the block editable", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "amagon-delete-media-"));
+  const harness = await launchPortableEditor(root);
+  const { page } = harness;
+  try {
+    const filePath = path.join(root, "delete-media.amg");
+    const bytes = await readFile(path.resolve("docs/images/logo.png"));
+    const project = {
+      ...TEST_PROJECT,
+      pages: [{ id: "home", title: "Home", slug: "index", meta: {}, blocks: [
+        { id: "hero", type: "image", props: { src: "assets/hero%2520image.png", alt: "Hero" }, styles: {}, classes: [], children: [] },
+        { id: "other", type: "image", props: { src: "assets/hero%20image.png", alt: "Other" }, styles: {}, classes: [], children: [] },
+      ] }],
+    };
+    const fixture = await buildAmgFixture({ payloads: [
+      { path: "project.json", bytes: Buffer.from(JSON.stringify(project)) },
+      { path: "assets/hero image.png", bytes },
+      { path: "assets/hero%20image.png", bytes },
+    ] });
+    await writeFile(filePath, fixture.archive);
+    await openProjectThroughUi({ harness, filePath });
+    const hero = page.frameLocator(".canvas-iframe").getByAltText("Hero", { exact: true });
+    await hero.click();
+    await page.locator(".inspector").getByRole("tab", { name: "Content", exact: true }).click();
+    await page.locator(".inspector").getByRole("textbox", { name: "Alt Text", exact: true }).fill("Edited hero");
+    await page.getByTitle("Asset Manager", { exact: true }).click();
+    const asset = page.locator(".am-asset-item").filter({ hasText: "hero%20image.png" });
+    const remove = asset.getByTitle("Delete asset", { exact: true });
+    page.once("dialog", dialog => dialog.dismiss());
+    await remove.click();
+    await expectLoadedImage(page, "hero%20image.png");
+    page.once("dialog", dialog => dialog.accept());
+    await remove.click();
+    await expect(asset).toHaveCount(0);
+    await page.locator(".am-close-btn").click();
+    await expect(page.frameLocator(".canvas-iframe").getByAltText("Edited hero")).toHaveAttribute("src", /^data:image\//);
+    await page.getByRole("button", { name: "Save project", exact: true }).click();
+    await expect(page.locator(".status-icon").filter({ hasText: /^Saved$/ })).toBeVisible();
+    await expect(page.locator(".toast-error")).toHaveCount(0);
+    const reopened = await materializeCurrentSession(harness);
+    expect(reopened.data.pages[0].blocks[0]).toMatchObject({ id: "hero", props: { src: "", alt: "Edited hero" } });
+    expect(reopened.data.pages[0].blocks[1].props.src).toBe("assets/hero%20image.png");
+    const listed = await page.evaluate(() => window.api.assets.list());
+    expect(listed).toMatchObject({ success: true, assets: [{ relativePath: "assets/hero image.png" }] });
     expect(harness.pageErrors).toEqual([]);
   } finally {
     await stopPortableEditor(harness);

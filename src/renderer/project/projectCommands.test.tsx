@@ -61,6 +61,7 @@ type Harness = {
   readonly load: ReturnType<typeof vi.fn>;
   readonly save: ReturnType<typeof vi.fn>;
   readonly selectImage: ReturnType<typeof vi.fn>;
+  readonly deleteAsset: ReturnType<typeof vi.fn>;
 };
 
 const harness = (initial = project(), overrides: Partial<ProjectCommandDependencies> = {}): Harness => {
@@ -72,6 +73,7 @@ const harness = (initial = project(), overrides: Partial<ProjectCommandDependenc
   const load = vi.fn(async () => ({ success: true as const, session: session(initial) }));
   const close = vi.fn(async () => ({ success: true as const, ...session(initial) }));
   const save = vi.fn(async () => ({ success: true as const, session: session(initial, 1, 0) }));
+  const deleteAsset = vi.fn<ProjectCommandDependencies["assets"]["delete"]>();
   const selectImage = vi.fn<() => Promise<MutationResult<readonly AssetInfo[]>>>(async () => ({
     success: true,
     sessionId: SESSION,
@@ -101,7 +103,7 @@ const harness = (initial = project(), overrides: Partial<ProjectCommandDependenc
       selectImage,
       selectSingleImage: vi.fn(),
       selectVideo: vi.fn(),
-      delete: vi.fn(),
+      delete: deleteAsset,
     },
     fonts: {
       importFile: vi.fn(),
@@ -110,6 +112,7 @@ const harness = (initial = project(), overrides: Partial<ProjectCommandDependenc
       deleteFont: vi.fn(),
     },
     mediaSearch: { downloadAndImport: vi.fn() },
+    clearDeletedMedia: vi.fn(),
     readProject: () => ({
       project: initial,
       currentPageId: "home",
@@ -137,10 +140,70 @@ const harness = (initial = project(), overrides: Partial<ProjectCommandDependenc
     load,
     save,
     selectImage,
+    deleteAsset,
   };
 };
 
 describe("project commands", () => {
+  it("clears references after a confirmed AMG deletion before a queued autosave takes its snapshot", async () => {
+    const path = "assets/cover.png";
+    const source = project();
+    const clearDeletedMedia = vi.fn(() => { source.pages[0].blocks[0].props.src = ""; });
+    const test = harness(source, { clearDeletedMedia });
+    test.listPaths.mockResolvedValueOnce([path]);
+    await test.commands.openProject();
+    source.pages[0].blocks[0].props.src = `app-media://project-asset/${SESSION}/${path}`;
+    test.edits();
+    test.deleteAsset.mockResolvedValueOnce({
+      success: true, sessionId: SESSION, workspaceGeneration: parseWorkspaceGeneration(1), changed: true, value: null,
+    });
+    test.save.mockResolvedValueOnce({ success: true, session: session(project(), 1, 1) });
+    const deleting = test.commands.deleteAsset(path);
+    const saving = test.commands.autosave();
+    expect(clearDeletedMedia).not.toHaveBeenCalled();
+    expect((await deleting).ok).toBe(true);
+    expect(clearDeletedMedia).toHaveBeenCalledExactlyOnceWith(SESSION, path);
+    expect((await saving).ok).toBe(true);
+    expect(test.save.mock.calls[0][0].snapshot.pages[0].blocks[0].props.src).toBe("");
+    expect(test.commands.state.dirty).toBe(false);
+  });
+
+  it("leaves the document alone for failed, stale and unchanged AMG deletions", async () => {
+    const clearDeletedMedia = vi.fn();
+    const test = harness(project(), { clearDeletedMedia });
+    await test.commands.openProject();
+    const base = { sessionId: SESSION, workspaceGeneration: parseWorkspaceGeneration(0), changed: false };
+    test.deleteAsset.mockResolvedValueOnce({ ...base, success: false, error: { code: "INTERNAL", message: "Delete failed" } });
+    expect((await test.commands.deleteAsset("assets/cover.png")).ok).toBe(false);
+    test.deleteAsset.mockResolvedValueOnce({ ...base, success: true, changed: true, sessionId: "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", value: null });
+    expect((await test.commands.deleteAsset("assets/cover.png")).ok).toBe(false);
+    test.deleteAsset.mockResolvedValueOnce({ ...base, success: true, value: null });
+    expect((await test.commands.deleteAsset("assets/cover.png")).ok).toBe(true);
+    expect(clearDeletedMedia).not.toHaveBeenCalled();
+    expect(test.commands.state.dirty).toBe(false);
+  });
+
+  it("keeps a deleted legacy asset's reference for repair and still blocks conversion", async () => {
+    const path = "assets/cover.png";
+    const source = project(path);
+    const clearDeletedMedia = vi.fn();
+    const test = harness(source, { clearDeletedMedia });
+    test.load.mockResolvedValueOnce({ success: true, session: { ...session(source), kind: "legacy-json" } });
+    test.listPaths.mockResolvedValueOnce([path]);
+    await test.commands.openProject();
+    test.deleteAsset.mockResolvedValueOnce({
+      success: true, sessionId: SESSION, workspaceGeneration: parseWorkspaceGeneration(1), changed: true, value: null,
+    });
+    expect((await test.commands.deleteAsset(path)).ok).toBe(true);
+    expect(clearDeletedMedia).not.toHaveBeenCalled();
+    expect(await test.commands.inspectConversion()).toMatchObject({
+      ok: false, offenders: [{ code: "missing-asset", reference: path }],
+    });
+    test.save.mockResolvedValueOnce({ success: true, session: { ...session(source, 0, 1), kind: "legacy-json" } });
+    expect((await test.commands.autosave()).ok).toBe(true);
+    expect(test.save.mock.calls[0][0].snapshot.pages[0].blocks[0].props.src).toBe(path);
+  });
+
   it('pauses autosave and project transitions while the unused asset review is open', async () => {
     let finish: (value: boolean) => void = () => undefined;
     const prepareAssetCleanup = vi.fn(() => new Promise<boolean>(resolve => {finish = resolve;}));
@@ -487,6 +550,7 @@ describe("project commands", () => {
       },
       fonts: { importFile: vi.fn(), downloadGoogleFont: vi.fn(), copySystemFont: vi.fn(), deleteFont: vi.fn() },
       mediaSearch: { downloadAndImport: vi.fn() },
+      clearDeletedMedia: vi.fn(),
       readProject: () => ({ project: runtimeProject, currentPageId: "home", blocks: runtimeProject.pages[0]?.blocks ?? [], customCss: runtimeProject.customCss }),
       installProject: (installed) => { runtimeProject = installed; }, closeProject: vi.fn(), markSaved: vi.fn(), markDirty: vi.fn(),
       subscribeRendererEdits: () => () => undefined,

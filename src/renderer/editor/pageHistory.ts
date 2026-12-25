@@ -1,4 +1,5 @@
 import { portableText } from "../../shared/editor/portableText";
+import { clearMediaReferences } from "../../shared/projects/projectPortability";
 import type { Block, HistoryChange, Page } from "../store/types";
 import { hasInvalidHtmlDraft } from "../utils/codeEditingSession";
 import type { PageEdit } from "./sharedComponents";
@@ -79,6 +80,10 @@ export function pageHistory(
   };
   return {
     ...diff, pageIds, label, language: "json", preserveCanvas: !old.has(currentPageId),
+    withoutMedia(url) {
+      const updated = clearMediaReferences(edits, url);
+      return updated === edits ? this : pageHistory(label, updated, currentPageId, access);
+    },
     current() {
       if (matches(next)) return diff.after;
       if (matches(old)) return diff.before;

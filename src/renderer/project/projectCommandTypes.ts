@@ -15,6 +15,8 @@ import type {
   WorkspaceGeneration,
 } from "../../shared/projects/projectIpcContract";
 import type { FontAsset, ProjectData } from "../store/types";
+import type { UploadedAsset } from "../../shared/editor/files";
+import type { McpBridge } from "../../shared/editor/tools";
 import type {AssetMaintenanceBridge, AssetUsageReview, AssetCleanupResult, AssetCleanupUndoResult, BatchRepairResult} from '../../shared/projects/assetMaintenanceContract';
 
 export type ProjectCommandMessage = {
@@ -53,7 +55,9 @@ export type ProjectCommandDependencies = {
   readonly assets: AssetCommands;
   readonly fonts: FontMutationBridge<FontAsset>;
   readonly mediaSearch: MediaMutationBridge;
+  readonly importAsset?: McpBridge["importAsset"];
   readonly readProject: () => SnapshotSource;
+  readonly clearDeletedMedia: (sessionId: ProjectSession["sessionId"], relativePath: string) => void;
   readonly installProject: (project: ProjectData, displayPath: string) => void;
   readonly closeProject: () => void;
   readonly markSaved: () => void;
@@ -94,6 +98,7 @@ export interface ProjectCommands {
   readonly selectVideos: () => Promise<ProjectCommandResult<readonly AssetInfo[]>>;
   readonly deleteAsset: (relativePath: string) => Promise<ProjectCommandResult<null>>;
   readonly importFonts: () => Promise<ProjectCommandResult<readonly FontAsset[]>>;
+  readonly importAsset: (file: UploadedAsset) => Promise<ProjectCommandResult<{ relativePath: string; font?: FontAsset }>>;
   readonly copySystemFont: (familyName: string) => Promise<ProjectCommandResult<readonly FontAsset[]>>;
   readonly downloadGoogleFont: (family: string, variants: readonly { readonly weight: string; readonly style: string }[]) => Promise<ProjectCommandResult<readonly FontAsset[]>>;
   readonly deleteFont: (relativePath: string) => Promise<ProjectCommandResult<null>>;

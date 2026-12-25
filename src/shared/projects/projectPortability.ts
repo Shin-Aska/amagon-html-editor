@@ -12,6 +12,42 @@ const BILLING_PERIOD_LABEL = /^\/(?:day|week|month|year|mo|yr)$/iu;
 const DRIVE_PATH = /^[A-Za-z]:[\\/]/u,
   RUNTIME_PREFIX = "app-media://project-asset/";
 
+/** Clear one materialized URL in the same CSS and HTML forms that Save checks. */
+function clearMediaReference(value: string, url: string): string {
+  if (value === url) return "";
+  if (!value.includes(url)) return value;
+  const clearSrcset = (srcset: string): string => {
+    const candidates = srcset.split(",");
+    const kept = candidates.filter(candidate => candidate.trim().split(/\s+/u, 1)[0] !== url);
+    return kept.length === candidates.length ? srcset : kept.join(",").trim();
+  };
+  return value
+    .replace(CSS_URL, (whole, _prefix, _quote, reference: string) => reference.trim() === url ? "none" : whole)
+    .replace(HTML_SRCSET, (_whole, prefix: string, quote: string, srcset: string) =>
+      prefix + quote + clearSrcset(srcset) + quote)
+    .replace(HTML_ATTRIBUTE, (whole, prefix: string, quote: string, reference: string) =>
+      reference === url ? prefix + quote + quote : whole)
+    .replace(HTML_UNQUOTED, (whole, prefix: string, name: string, reference: string) => {
+      if (name.toLowerCase() === "srcset") return prefix + (clearSrcset(reference) || '""');
+      return reference === url ? prefix + '""' : whole;
+    });
+}
+
+// Media can occur in nested properties, tab documents, saved blocks and theme CSS.
+// Copy only changed branches so an unused file doesn't create a document edit.
+export function clearMediaReferences<T>(value: T, url: string): T {
+  if (typeof value === "string") return clearMediaReference(value, url) as T;
+  if (value === null || typeof value !== "object") return value;
+  let result = value;
+  for (const key of Object.keys(value) as (keyof T)[]) {
+    const next = clearMediaReferences(value[key], url);
+    if (next === value[key]) continue;
+    if (result === value) result = Array.isArray(value) ? value.slice() as typeof value : { ...value };
+    result[key] = next;
+  }
+  return result;
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 const propertyLocation = (base: string, key: string): string => (/^[A-Za-z_$][\w$]*$/u.test(key) ? `${base}.${key}` : `${base}[${JSON.stringify(key)}]`);

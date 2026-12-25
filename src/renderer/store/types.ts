@@ -835,6 +835,8 @@ export interface ProjectData {
 export interface HistoryChange {
     pageIds?: string[]
     preserveCanvas?: boolean
+    /** Rebuild any page snapshots captured by the undo/redo callbacks. */
+    withoutMedia?: (url: string) => HistoryChange
     label: string
     language: 'css' | 'json'
     before: string
