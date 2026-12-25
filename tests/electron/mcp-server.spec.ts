@@ -11,6 +11,8 @@ import { inspectAmgArchive } from "./archiveAssertions";
 import { queueNativeDialogs, type AmagonHarness } from "./electronHarness";
 import { launchPortableEditor, stopPortableEditor } from "./portableEditorHarness";
 import { closeProjectThroughUi, createProjectThroughUi, openProjectThroughUi, settleEditor } from "./projectUi";
+import { recipes } from "../../src/shared/editor/recipes";
+import { allEditorTools } from "../../src/shared/editor/tools";
 
 // Keep ephemeral test tokens out of Playwright traces and the user's clipboard.
 test.use({ trace: "off" });
@@ -52,10 +54,27 @@ async function fixture(harness: AmagonHarness) {
     await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { Authorization: token } } }));
     return { client, token };
   }
+  async function compact(token: string) {
+    const endpoint = new URL(url.href + "/compact");
+    await settings.getByLabel(/Copy compact configuration/).check();
+    await expect(settings.getByText(endpoint.href, { exact: true })).toBeVisible();
+    await settings.getByRole("button", { name: "Copy JSON config" }).click();
+    // Only return the URL to the test. Keep the actual content inside this disposable Electron process.
+    await expect.poll(() => app.evaluate(() => JSON.parse(String(Reflect.get(globalThis, "mcpClipboard"))).mcpServers.amagon.url))
+      .toBe(endpoint.href);
+    await settings.getByRole("button", { name: "Copy Codex config" }).click();
+    await expect.poll(() => app.evaluate((_, url) => String(Reflect.get(globalThis, "mcpClipboard")).includes('url = "' + url + '"'), endpoint.href))
+      .toBe(true);
+    await settings.getByLabel(/Copy compact configuration/).uncheck();
+    const client = new Client({ name: "compact-e2e", version: "1" });
+    clients.push(client);
+    await client.connect(new StreamableHTTPClientTransport(endpoint, { requestInit: { headers: { Authorization: token } } }));
+    return client;
+  }
   await app.evaluate(({ clipboard }) => {
-    clipboard.writeText = (value: string) => { Reflect.set(globalThis, "mcpClipboard", value); };
+    clipboard.writeText = async (value: string) => { Reflect.set(globalThis, "mcpClipboard", value); };
   });
-  return { app, page, clients, url, settings, start };
+  return { app, page, clients, url, settings, start, compact };
 }
 
 test("share only the open project, review native changes and revoke access", async ({}, testInfo) => {
@@ -703,6 +722,428 @@ test("review changes across pages and test a journey in an isolated browser", as
     await expect.poll(windows).toBe(1);
     expect(await inFlight).toBe(true);
     expect(await page.evaluate(() => window.api.mcp.status())).toEqual({ running: false });
+    expect(harness.pageErrors).toEqual([]);
+  } finally {
+    for (const client of clients) await client.close();
+    await stopPortableEditor(harness);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+const demo = {
+  title: "Orbit", description: "Keep every project in view.", action: "Explore features",
+  items: ["Plan", "Meet", "Review"].map(title => ({ title, text: "Make room to " + title.toLowerCase() + "." })),
+  preset: "cobalt", replaceStarter: true,
+};
+
+async function compactCommands(client: Client) {
+  const call = reader(client);
+  const read = (operation: string, args: object = {}) => call("read", { operation, args });
+  let { revision } = await call("get_project");
+  const edit = async (operation: string, args: object = {}) => {
+    let result = await call("edit", { operation, args, revision });
+    if (result.status === "applying") {
+      const { proposalId } = result;
+      await expect.poll(async () => {
+        result = await call("get_change_status", { proposalId });
+        return result.status;
+      }).not.toBe("applying");
+    }
+    expect(result.status, JSON.stringify(result)).toBe("applied");
+    revision = result.revision;
+    return result;
+  };
+  return { call, read, edit };
+}
+
+test("compact discovery shares approvals, revisions and revocation with the original client", async ({}, testInfo) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "amagon-compact-review-"));
+  const harness = await launchPortableEditor(root);
+  const { clients, settings, start, compact, page, url } = await fixture(harness);
+  try {
+    await createProjectThroughUi({ harness, filePath: path.join(root, "review.amg"), name: "Orbit" });
+    await page.getByTitle("Global Settings", { exact: true }).click();
+    await settings.getByRole("button", { name: "MCP Server" }).click();
+    const first = await start();
+    const viewer = await compact(first.token);
+    expect((await viewer.listTools()).tools).toHaveLength(6);
+    expect((await viewer.listResources()).resources.every(r => r.name !== "landing")).toBe(true);
+    expect((await viewer.callTool({ name: "discover", arguments: { operation: "save_project" } })).isError).toBe(true);
+    await settings.getByRole("button", { name: "Stop sharing" }).click();
+    await settings.getByRole("radio", { name: /Review edits/ }).check();
+    const { client, token } = await start();
+    const second = await compact(token);
+    await expect(page.locator(".mcp-compact")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("compact-sharing.png"), scale: "css" });
+    await settings.getByRole("button", { name: "Done" }).click();
+    expect((await fetch(url.href + "/compact", { headers: { Authorization: first.token } })).status).toBe(401);
+    expect((await client.listTools()).tools).toHaveLength(42);
+    expect((await second.listTools()).tools).toHaveLength(8);
+    const classic = reader(client);
+    const read = reader(second);
+    const { revision } = await classic("get_project");
+    const firstCompact = await read("get_project");
+    expect(firstCompact).toMatchObject({ revision: expect.stringMatching(/^@r/), starter: "welcome" });
+    // A compact client can still use an unabridged revision from a standard client.
+    const pending = await read("edit", { operation: "create_landing_page", revision, args: demo });
+    expect(pending).toMatchObject({ status: "pending", revision: firstCompact.revision });
+    expect(await classic("get_change_status", { proposalId: pending.proposalId })).toMatchObject({ status: "pending", revision });
+    expect((await classic("get_page_html")).html).toContain("Getting Started");
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await expect(page.locator(".mcp-summary")).toContainText("Replace welcome and tips only");
+    await page.locator(".mcp-review .settings-btn-primary").click();
+    const applied = await read("get_change_status", { proposalId: pending.proposalId });
+    expect(applied.status).toBe("applied");
+    expect(applied.revision).not.toBe(firstCompact.revision);
+    expect(await read("get_project")).toMatchObject({ revision: applied.revision });
+    const current = (await classic("get_project")).revision;
+    expect(current).not.toBe(revision);
+    expect(await classic("get_change_status", { proposalId: pending.proposalId })).toMatchObject({ status: "applied", revision: current });
+    expect((await classic("get_page_html")).html).toContain('href="#features"');
+    for (const stale of [revision, firstCompact.revision]) {
+      const invalid = await second.callTool({ name: "edit", arguments: { operation: "undo", revision: stale } });
+      expect(invalid.structuredContent).toMatchObject({ code: "stale_revision", revision: applied.revision, changes: expect.any(Array) });
+    }
+    await page.evaluate(() => window.api.mcp.stop());
+    await expect(fetch(url.href + "/compact")).rejects.toThrow();
+    expect(harness.pageErrors).toEqual([]);
+  } finally {
+    for (const client of clients) await client.close();
+    await stopPortableEditor(harness);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("compact visual audits measure responsive columns and isolate a regression before checkpoint restore", async ({}, testInfo) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "amagon-compact-audit-"));
+  const harness = await launchPortableEditor(root);
+  const { clients, settings, start, compact, page, app } = await fixture(harness);
+  try {
+    await createProjectThroughUi({ harness, filePath: path.join(root, "audit.amg"), name: "Orbit" });
+    await page.getByTitle("Global Settings", { exact: true }).click();
+    await settings.getByRole("button", { name: "MCP Server" }).click();
+    await settings.getByRole("radio", { name: /YOLO mode/ }).check();
+    const { token } = await start();
+    const client = await compact(token);
+    await settings.getByRole("button", { name: "Done" }).click();
+    const { call, read, edit } = await compactCommands(client);
+    expect((await call("discover", { recipe: "landing" })).steps).toContainEqual(expect.objectContaining({ tool: "edit" }));
+    const { checkpointId } = await edit("create_checkpoint", { name: "Before homepage" });
+    const { sectionId } = await edit("create_landing_page", demo);
+    const outline = await call("inspect");
+    expect((await read("test_page", { viewport: "mobile", steps: [
+      { action: "assert_count", selector: "h1", count: 1 }, { action: "assert_text", selector: "h1", text: demo.title },
+      { action: "assert_no_overflow", selector: "html" }, { action: "click", selector: 'a[href="#features"]' },
+      { action: "assert_page", pageId: outline.page, fragment: "features" },
+    ] })).passed).toBe(true);
+    const audit = await client.callTool({ name: "visual_audit", arguments: { viewport: "all", theme: "both", screenshot: true } });
+    expect(audit.structuredContent).toMatchObject({ passed: true, errors: 0,
+      summary: { visible: 6, total: 6, maxOverflowPx: 0, oneH1: true, matchedAnchors: ["#features"] },
+      imageFor: { viewport: "mobile", theme: "light" } });
+    const shots = audit.content.filter(s => s.type === "image");
+    expect(shots).toHaveLength(1);
+    await writeFile(testInfo.outputPath("mobile.png"), Buffer.from(shots[0].data, "base64"));
+    const reports = z.array(z.object({
+      h1: z.literal(1), viewportName: z.string(), overflowPx: z.literal(0), theme: z.string(),
+      background: z.string(), color: z.string(), layouts: z.array(z.object({ items: z.number(), columns: z.number() })),
+    })).length(6).parse(z.object({ reports: z.unknown() }).parse(audit.structuredContent).reports);
+    expect(new Set(reports.map(r => r.background)).size).toBe(2);
+    expect(new Set(reports.map(r => r.color)).size).toBe(2);
+    for (const r of reports.filter(r => r.viewportName !== "tablet")) {
+      expect(r.layouts).toContainEqual({ items: 3, columns: r.viewportName === "desktop" ? 3 : 1 });
+    }
+    const [{ ref }] = z.array(z.object({ ref: z.string() })).parse((await call("inspect", { query: "Explore features" })).items);
+    const crop = await client.callTool({ name: "visual_audit", arguments: { id: ref, theme: "dark", viewport: "desktop", screenshot: true } });
+    expect(crop.structuredContent).toMatchObject({ passed: true, imageFor: { viewport: "desktop", theme: "dark" } });
+    const shot = crop.content.find(c => c.type === "image");
+    if (!shot || shot.type !== "image") throw new Error("Missing control crop");
+    const image = Buffer.from(shot.data, "base64");
+    expect(image.readUInt32BE(16)).toBeLessThan(1200);
+    expect(image.readUInt32BE(20)).toBeLessThan(300);
+    await writeFile(testInfo.outputPath("dark-button.png"), image);
+    await edit("apply_design_tokens", { preset: "editorial", components: { button: { borderRadius: "19px" } } });
+    const heading = z.array(z.object({ heading: z.number().optional(), ref: z.string() })).parse(outline.items)
+      .find(item => item.heading === 1)!.ref;
+    expect((await call("visual_audit", { id: heading, theme: "dark" })).reports).toMatchObject([{
+      computed: { fontFamily: expect.stringContaining("Georgia"), fontWeight: "700" },
+    }]);
+    expect((await call("visual_audit", { id: ref, theme: "light" })).reports).toMatchObject([{
+      computed: { borderRadius: "19px" },
+    }]);
+    await edit("undo");
+    const added = await edit("add_block", { type: "paragraph", props: { text: "A regression" },
+      styles: { width: "1400px", backgroundColor: "#ffffff", color: "#eeeeee" } });
+    const [id] = z.array(z.string()).parse(added.added);
+    const broken = await call("visual_audit", { viewport: "mobile", theme: "light" });
+    expect(broken.passed).toBe(false);
+    expect(broken.reports).toMatchObject([{ findings: expect.arrayContaining([
+      expect.objectContaining({ code: "contrast", id }), expect.objectContaining({ code: "overflow" }),
+    ]) }]);
+    expect(await read("compare_checkpoint", { checkpointId })).toMatchObject({ total: 1 });
+    await edit("restore_checkpoint", { checkpointId });
+    expect(await call("get_project")).toMatchObject({ starter: "welcome" });
+    await edit("undo");
+    expect((await call("inspect", { id: sectionId, view: "block" })).type).toBe("hero");
+    await edit("undo");
+    expect((await call("visual_audit")).passed).toBe(true);
+    const row = (await call("inspect", { query: "row", view: "block" })).ref;
+    await edit("set_responsive_layout", { id: row, mobile: { columns: 1, gap: 12 }, tablet: { columns: 1 }, desktop: { columns: 2 } });
+    const arranged = await call("visual_audit", { viewport: "all", theme: "light" });
+    expect(arranged.reports).toMatchObject([1, 1, 2].map(columns => ({
+      overflowPx: 0, layouts: expect.arrayContaining([expect.objectContaining({ items: 3, columns })]),
+    })));
+    await edit("set_block_variants", { id: sectionId, light: { background: "#ffffff", color: "#161616" },
+      dark: { background: "#000000", color: "#ffffff" } });
+    expect((await call("visual_audit", { id: sectionId })).reports).toMatchObject([
+      { color: "rgb(22, 22, 22)", background: "rgb(255, 255, 255)" },
+      { color: "rgb(255, 255, 255)", background: "rgb(0, 0, 0)" },
+    ]);
+    await edit("set_block_variants", { id: sectionId, dark: null });
+    expect((await call("visual_audit", { id: sectionId })).reports).toMatchObject([
+      { color: "rgb(22, 22, 22)", background: "rgb(255, 255, 255)" },
+      { background: "rgb(18, 37, 76)" },
+    ]);
+    await edit("update_block", { id: ref, props: { href: "#missing" } });
+    expect((await call("visual_audit", { theme: "light" })).reports).toMatchObject([
+      { findings: expect.arrayContaining([expect.objectContaining({ code: "anchor" })]) },
+    ]);
+    // Neither a result from the previous revision nor a screenshot after revocation
+    // may reach the client. Wait for the real preview window before invalidating it.
+    const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+    const scan = () => client.callTool({ name: "visual_audit", arguments: { viewport: "all", theme: "both", screenshot: true } });
+    expect(await windows()).toBe(1);
+    const old = scan();
+    await expect.poll(windows, { intervals: [20, 30, 50] }).toBe(2);
+    await edit("undo");
+    const stale = await old;
+    expect(stale).toMatchObject({ isError: true, structuredContent: { code: "stale_revision" } });
+    expect(stale.content.some(item => item.type === "image")).toBe(false);
+    const revoked = scan().then(reply => reply.isError === true && reply.content.every(item => item.type !== "image"), () => true);
+    await expect.poll(windows, { intervals: [20, 30, 50] }).toBe(2);
+    await page.evaluate(() => window.api.mcp.stop());
+    await expect.poll(windows).toBe(1);
+    expect(await revoked).toBe(true);
+    expect(harness.pageErrors).toEqual([]);
+  } finally {
+    for (const client of clients) await client.close();
+    await stopPortableEditor(harness);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+const sectionGuides = recipes.filter(recipe => !recipe.id.startsWith("section-") && recipe.steps.some(s => s.tool === "create_section"));
+for (const framework of ["bootstrap-5", "tailwind", "vanilla"]) {
+  test("compact design matrix in " + framework, async ({}, testInfo) => {
+    test.setTimeout(360_000);
+    const root = await mkdtemp(path.join(os.tmpdir(), "amagon-compact-design-"));
+    const harness = await launchPortableEditor(root);
+    const { clients, settings, start, compact, page, app } = await fixture(harness);
+    try {
+      await queueNativeDialogs(app, { saves: [path.join(root, "design.amg")] });
+      await page.getByRole("button", { name: /New Project/ }).click();
+      await page.getByLabel("Project Name").fill("Workshop");
+      await page.locator('input[name="framework"][value="' + framework + '"]').check();
+      await page.getByRole("button", { name: "Create Project" }).click();
+      await settleEditor(harness);
+      await page.getByTitle("Global Settings", { exact: true }).click();
+      await settings.getByRole("button", { name: "MCP Server" }).click();
+      await settings.getByRole("radio", { name: /YOLO mode/ }).check();
+      const { token } = await start();
+      const client = await compact(token);
+      await settings.getByRole("button", { name: "Done" }).click();
+      const { edit, call } = await compactCommands(client);
+      expect((await call("get_project")).framework).toBe(framework);
+      const templates = z.array(z.string()).min(18).parse((await call("discover", { template: "list" })).templates);
+      const themes = z.array(z.object({ id: z.string() })).min(24).parse((await call("discover", { theme: "list" })).themes);
+      const summary: Record<string, unknown> = {};
+      async function audit(key: string, id?: string) {
+        const result = await call("visual_audit", { viewport: "all", theme: "both", ...(id && { id }) });
+        const reports = z.array(z.object({
+          viewportName: z.string(), theme: z.string(), measured: z.number(), uncertain: z.number(), overflowPx: z.number(),
+          visible: z.boolean(), findings: z.array(z.unknown()),
+          layouts: z.array(z.object({ columns: z.number(), items: z.number() })).optional(),
+        })).length(6).parse(result.reports);
+        summary[key] = reports;
+        expect.soft(result, key + " " + JSON.stringify(reports.filter(r => r.findings.length))).toMatchObject({
+          passed: true, errors: 0, warnings: 0,
+        });
+        expect.soft(reports, key).toMatchObject(reports.map(() => ({ visible: true, overflowPx: 0, uncertain: 0 })));
+        return reports;
+      }
+      await edit("create_landing_page", demo);
+      await audit("landing");
+      for (const template of templates) {
+        const section = await edit("create_section", { template });
+        await audit(template, z.string().parse(section.sectionId));
+        await edit("undo");
+      }
+      for (const { id } of themes) {
+        await edit("apply_design_tokens", { preset: id });
+        await audit("theme-" + id);
+        await edit("undo");
+      }
+      // Replay the personalized section examples. Resolve sample links and image paths
+      // against this fixture exactly as a client would in a real project.
+      const dataBase64 = await app.evaluate(({ nativeImage }) => nativeImage.createFromBitmap(
+        Buffer.alloc(120 * 80 * 4, Buffer.from([94, 61, 19, 255])), { width: 120, height: 80 }).toPNG().toString("base64"));
+      await edit("import_asset", { kind: "images", file: {
+        name: "sample.png", dataBase64, totalBytes: Buffer.from(dataBase64, "base64").length,
+      } });
+      for (const { id, steps } of sectionGuides) {
+        expect((await call("discover", { recipe: id })).steps).toEqual(steps);
+        const create = steps.find(s => s.tool === "create_section")!;
+        const { revision: _, ...args } = allEditorTools.create_section.inputSchema.parse(create.input);
+        if (args.images) args.images = args.images.map(image => ({ ...image, src: "assets/sample.png" }));
+        if (args.actions) args.actions = args.actions.map(action => ({ ...action, href: "#features" }));
+        if (args.anchor === "features") args.anchor = "more-features";
+        const sectionId = z.string().parse((await edit("create_section", args)).sectionId);
+        const layout = steps.find(s => "operation" in s.input && s.input.operation === "set_responsive_layout");
+        if (layout && "args" in layout.input) {
+          const items = z.array(z.object({ type: z.string(), ref: z.string() }))
+            .parse((await call("inspect", { id: sectionId })).items);
+          const row = items.find(item => item.type === "row");
+          expect(row, id).toBeDefined();
+          await edit("set_responsive_layout", { ...layout.input.args, id: row!.ref });
+        }
+        const reports = await audit("recipe-" + id, sectionId);
+        if (id === "team-speakers" || id === "team-text") {
+          for (const { viewportName, layouts } of reports) {
+            const columns = layouts?.find(l => l.items === args.items?.length)?.columns;
+            if (viewportName === "mobile") expect.soft(columns, id).toBe(1);
+            if (viewportName === "desktop") expect.soft(columns, id).toBe(args.items?.length);
+            if (viewportName === "tablet" && id === "team-speakers") expect.soft(columns, id).toBe(2);
+          }
+        }
+        if (layout) await edit("undo");
+        await edit("undo");
+      }
+      await writeFile(testInfo.outputPath("measurements.json"), JSON.stringify(summary));
+      expect(harness.pageErrors).toEqual([]);
+    } finally {
+      for (const client of clients) await client.close();
+      await stopPortableEditor(harness);
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+}
+
+test("compact artwork survives save, reopen and both exports with theme-specific accessible images", async ({}, testInfo) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "amagon-compact-art-"));
+  const site = path.join(root, "art.amg");
+  const harness = await launchPortableEditor(root);
+  const { clients, settings, start, compact, page, app } = await fixture(harness);
+  try {
+    await createProjectThroughUi({ harness, filePath: site, name: "Artwork" });
+    const images = await app.evaluate(({ app, dialog, nativeImage }, folder) => {
+      app.setPath("downloads", folder);
+      const blocked = async (): Promise<never> => { throw new Error("Unexpected native dialog"); };
+      dialog.showOpenDialog = blocked;
+      dialog.showSaveDialog = blocked;
+      return [[15, 40, 230, 255], [220, 120, 25, 255]].map(pixel =>
+        nativeImage.createFromBitmap(Buffer.alloc(120 * 80 * 4, Buffer.from(pixel)), { width: 120, height: 80 }).toPNG().toString("base64"));
+    }, root);
+    await page.getByTitle("Global Settings", { exact: true }).click();
+    await settings.getByRole("button", { name: "MCP Server" }).click();
+    await settings.getByRole("radio", { name: /YOLO mode/ }).check();
+    const connection = await start();
+    const { call, read, edit } = await compactCommands(await compact(connection.token));
+    await settings.getByRole("button", { name: "Done" }).click();
+    for (const [i, name] of ["sun.png", "moon.png"].entries()) {
+      await edit("import_asset", { kind: "images", file: {
+        name, dataBase64: images[i], totalBytes: Buffer.from(images[i], "base64").length,
+      } });
+    }
+    expect((await call("inspect", { view: "assets" })).items).toEqual(expect.arrayContaining(["assets/sun.png", "assets/moon.png"]));
+    const { sectionId } = await edit("create_landing_page", { ...demo, image: { src: "assets/sun.png", alt: "Base image" } });
+    const [card] = z.array(z.object({ ref: z.string() })).parse((await call("inspect", { query: "Base image" })).items);
+    // A Bootstrap display utility plus a manual inspector setting yields inline
+    // !important. It must not make both theme-specific lightbox links visible.
+    await edit("update_block", { id: card.ref, props: { lightbox: true },
+      classes: ["img-fluid", "d-block"], styles: { display: "block" } });
+    const pair = { light: { image: "assets/sun.png", alt: "Orange sunrise" }, dark: { image: "assets/moon.png", alt: "Blue moon" } };
+    await edit("set_block_variants", { id: card.ref, ...pair });
+    const canvas = page.frameLocator(".canvas-iframe");
+    const cardId = (await call("inspect", { id: card.ref, view: "block" })).id;
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(canvas.locator('[data-block-id="' + cardId + '"]')).toHaveCount(1);
+      await expect(canvas.getByAltText(colorScheme === "dark" ? "Blue moon" : "Orange sunrise")).toBeVisible();
+      await expect(canvas.getByAltText(colorScheme === "light" ? "Blue moon" : "Orange sunrise")).toHaveCount(0);
+    }
+    const nav = await edit("add_block", { type: "navbar", index: 0, props: { brandText: "Orbit", usePages: true } });
+    const [navId] = z.array(z.string()).parse(nav.added);
+    await edit("set_block_variants", { id: navId, light: { image: "assets/sun.png", alt: "Day logo" },
+      dark: { image: "assets/moon.png", alt: "Night logo" } });
+    // Image selection is always part of the rendered document, independent of user CSS.
+    await edit("update_css", { css: "body { margin: 0; }" });
+    await edit("set_block_variants", { id: sectionId, light: { backgroundImage: "assets/sun.png" },
+      dark: { backgroundImage: "assets/moon.png" } });
+    const report = await call("visual_audit", { id: card.ref, theme: "both" });
+    expect(report, JSON.stringify(report)).toMatchObject({ errors: 0, warnings: 0, reports: [
+      { visible: true, images: [{ source: "assets/sun.png", alt: "Orange sunrise" }] },
+      { visible: true, images: [{ source: "assets/moon.png", alt: "Blue moon" }] },
+    ] });
+    expect(await call("inspect", { view: "media", query: "moon.png" })).toMatchObject({ total: 3 });
+    expect((await read("validate_project")).valid).toBe(true);
+    expect(await edit("save_project")).toMatchObject({ saved: true, dirty: false });
+    const archive = await inspectAmgArchive(site, "themed-project.json");
+    expect(archive.projectText).toContain("themeImages");
+    expect(archive.projectText).not.toMatch(/app-media:|data-amagon-audit|Bearer /);
+    const download = async (mode: "single" | "multi") => {
+      const result = await edit("export_project", { mode });
+      const { fileName } = z.object({ fileName: z.string() }).parse(result.export);
+      expect(path.basename(fileName)).toBe(fileName);
+      return path.join(root, fileName);
+    };
+    const single = await download("single");
+    const html = await readFile(single, "utf8");
+    expect(html).not.toMatch(/app-media:|__HTML_EDITOR_ASSET_|data-amagon-audit|data-block-id|themeImages/);
+    for (const data of images) expect(html.includes("data:image/png;base64," + data)).toBe(true);
+    const zip = unzipSync(await readFile(await download("multi")));
+    const multi = Buffer.from(zip["index.html"]).toString();
+    const styles = Buffer.from(zip["styles.css"]).toString();
+    for (const [i, file] of ["sun.png", "moon.png"].entries()) {
+      expect(multi).toContain("./assets/" + file);
+      expect(styles).toContain("./assets/" + file);
+      expect(Buffer.from(zip["assets/" + file]).toString("base64")).toBe(images[i]);
+    }
+    expect(multi + styles).not.toMatch(/app-media:|__HTML_EDITOR_ASSET_|data-amagon-audit|data-block-id/);
+    const opened = app.waitForEvent("window");
+    await app.evaluate(async ({ BrowserWindow }, filePath) => {
+      const win = new BrowserWindow({ show: false, width: 1080, height: 800,
+        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+      await win.loadFile(filePath);
+    }, single);
+    const preview = await opened;
+    for (const [i, colorScheme] of (["light", "dark"] as const).entries()) {
+      await preview.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      const shown = preview.getByAltText(i ? "Blue moon" : "Orange sunrise");
+      await expect(shown).toBeVisible();
+      await expect(preview.getByAltText(i ? "Orange sunrise" : "Blue moon")).toBeHidden();
+      await expect(preview.getByAltText(i ? "Night logo" : "Day logo")).toBeVisible();
+      await expect(preview.getByAltText(i ? "Day logo" : "Night logo")).toBeHidden();
+      expect(await shown.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(120);
+      expect(await shown.getAttribute("src")).toBe("data:image/png;base64," + images[i]);
+      expect(await shown.evaluate(el => el.closest("a")?.getAttribute("href"))).toBe("data:image/png;base64," + images[i]);
+      const background = await shown.evaluate(el => getComputedStyle(el.closest("section")!).backgroundImage);
+      expect(background.includes(images[i])).toBe(true);
+      await preview.screenshot({ path: testInfo.outputPath("export-" + colorScheme + ".png"), scale: "css" });
+    }
+    await preview.evaluate(() => { document.documentElement.dataset.pageTheme = "light"; });
+    await expect(preview.getByAltText("Orange sunrise")).toBeVisible();
+    await expect(preview.getByAltText("Blue moon")).toBeHidden();
+    await preview.close();
+    await closeProjectThroughUi(harness);
+    await openProjectThroughUi({ harness, filePath: site });
+    await page.getByTitle("Global Settings", { exact: true }).click();
+    await settings.getByRole("button", { name: "MCP Server" }).click();
+    const reopened = await start();
+    const view = reader(await compact(reopened.token));
+    const result = await view("inspect", { query: "Base image" });
+    const [{ ref }] = z.array(z.object({ ref: z.string() })).parse(result.items);
+    const block = await view("inspect", { id: ref, view: "block" });
+    expect(block.props).toMatchObject({ themeImages: { light: { src: "assets/sun.png" }, dark: { src: "assets/moon.png" } } });
+    expect(await view("visual_audit", { id: ref, theme: "both" })).toMatchObject({ warnings: 0, errors: 0 });
     expect(harness.pageErrors).toEqual([]);
   } finally {
     for (const client of clients) await client.close();
