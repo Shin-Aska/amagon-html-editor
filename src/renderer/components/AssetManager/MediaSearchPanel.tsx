@@ -1,5 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react'
 import {getApi} from '../../utils/api'
+import {useGridPagination} from '../../hooks/useGridPagination'
+import MediaPagination from './MediaPagination'
 import './MediaSearchPanel.css'
 import {AlertTriangle, Image, Play, Search, Settings} from 'lucide-react'
 import type {MediaSearchResult} from '../../../shared/projects/projectIpcContract'
@@ -23,7 +25,6 @@ const PROVIDER_LABELS: Record<string, string> = {
 };
 
 const SEARCH_RESULTS_PER_PAGE = 20;
-const VISIBLE_RESULTS_PER_PAGE = 8;
 
 function mergeResults(existing: MediaSearchResult[], incoming: MediaSearchResult[]): MediaSearchResult[] {
     const merged = [...existing];
@@ -50,19 +51,14 @@ export default function MediaSearchPanel({
     const [error, setError] = useState<string | null>(null);
     const [config, setConfig] = useState<{ enabled: boolean; provider: string; apiKey: string } | null>(null);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-    const [page, setPage] = useState(1);
-    const [currentVisiblePage, setCurrentVisiblePage] = useState(1);
+    const [providerPage, setProviderPage] = useState(1);
     const [hasMore, setHasMore] = useState(true);
     const [showConfig, setShowConfig] = useState(false);
     const [configForm, setConfigForm] = useState({enabled: false, provider: 'unsplash', apiKey: ''});
     const [encryptionSecure, setEncryptionSecure] = useState(true);
     const searchInputRef = useRef<HTMLInputElement>(null);
     const api = getApi();
-    const totalVisiblePages = Math.max(1, Math.ceil(results.length / VISIBLE_RESULTS_PER_PAGE));
-    const visibleStartIndex = (currentVisiblePage - 1) * VISIBLE_RESULTS_PER_PAGE;
-    const visibleResults = results.slice(visibleStartIndex, visibleStartIndex + VISIBLE_RESULTS_PER_PAGE);
-    const visibleStart = results.length === 0 ? 0 : visibleStartIndex + 1;
-    const visibleEnd = Math.min(visibleStartIndex + VISIBLE_RESULTS_PER_PAGE, results.length);
+    const page = useGridPagination(results, mode);
 
     // Load config on mount + check encryption status
     useEffect(() => {
@@ -118,6 +114,7 @@ export default function MediaSearchPanel({
                 } else {
                     setResults(newResults)
                 }
+                setProviderPage(pageNum);
                 setHasMore(newResults.length === SEARCH_RESULTS_PER_PAGE)
             }
         } catch (err) {
@@ -129,33 +126,26 @@ export default function MediaSearchPanel({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        setPage(1);
-        setCurrentVisiblePage(1);
+        page.showItem(0);
         setSelectedIds(new Set());
         handleSearch(query, 1, false)
     };
 
     const loadMore = () => {
-        const nextPage = page + 1;
-        setPage(nextPage);
-        handleSearch(query, nextPage, true)
+        handleSearch(query, providerPage + 1, true)
     };
 
     useEffect(() => {
         setResults([]);
         setSelectedIds(new Set());
-        setPage(1);
-        setCurrentVisiblePage(1);
+        setProviderPage(1);
         setHasMore(true);
         setError(null)
     }, [mode]);
 
-    useEffect(() => {
-        setCurrentVisiblePage((prev) => Math.min(prev, totalVisiblePages))
-    }, [totalVisiblePages]);
-
-    const handleResultClick = (result: MediaSearchResult) => {
+    const handleResultClick = (result: MediaSearchResult, index: number) => {
         if (multiSelect) {
+            page.showItem(page.startIndex + index);
             setSelectedIds(prev => {
                 const next = new Set(prev);
                 if (next.has(result.id)) {
@@ -192,14 +182,10 @@ export default function MediaSearchPanel({
     };
 
     // Keyboard navigation
-    const handleKeyDown = (e: React.KeyboardEvent, result: MediaSearchResult) => {
+    const handleKeyDown = (e: React.KeyboardEvent, result: MediaSearchResult, index: number) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-            if (multiSelect) {
-                handleResultClick(result)
-            } else {
-                onSelect([result])
-            }
+            handleResultClick(result, index)
         }
     };
 
@@ -340,17 +326,17 @@ export default function MediaSearchPanel({
                 </div>
             )}
 
-            <div className="msp-results-grid" data-tutorial="media-search-results">
-                {visibleResults.map((result) => {
+            <div className="msp-results-grid paginated-grid" ref={page.gridRef} data-tutorial="media-search-results">
+                {page.visibleItems.map((result, index) => {
                     const isSelected = selectedIds.has(result.id);
                     return (
                         <div
                             key={result.id}
                             className={`msp-result-item ${isSelected ? 'selected' : ''}`}
                             data-tutorial="media-search-result-item"
-                            onClick={() => handleResultClick(result)}
+                            onClick={() => handleResultClick(result, index)}
                             onDoubleClick={() => handleResultDoubleClick(result)}
-                            onKeyDown={(e) => handleKeyDown(e, result)}
+                            onKeyDown={(e) => handleKeyDown(e, result, index)}
                             tabIndex={0}
                             role="button"
                             aria-pressed={isSelected}
@@ -373,7 +359,7 @@ export default function MediaSearchPanel({
                   {result.alt.slice(0, 30)}{result.alt.length > 30 ? '...' : ''}
                 </span>
                                 {result.photographer && (
-                                    <span className="msp-result-photographer">by {result.photographer}</span>
+                                    <span className="msp-result-photographer" title={result.photographer}>by {result.photographer}</span>
                                 )}
                             </div>
                             {mode === 'video' &&
@@ -383,49 +369,22 @@ export default function MediaSearchPanel({
                 })}
             </div>
 
-            {loading && <div className="msp-loading">Searching...</div>}
+            {loading && !results.length && <div className="msp-loading">Searching...</div>}
 
-            {results.length > 0 && (
-                <div className="msp-pagination">
-          <span className="msp-pagination-summary">
-            Showing {visibleStart}-{visibleEnd} of {results.length}
-          </span>
-                    <div className="msp-pagination-controls">
-                        <button
-                            className="msp-page-btn"
-                            onClick={() => setCurrentVisiblePage((prev) => Math.max(1, prev - 1))}
-                            disabled={currentVisiblePage === 1}
-                        >
-                            Previous
+            <MediaPagination page={page}>
+                <div className="msp-actions">
+                    {hasMore && (
+                        <button className="am-page-btn msp-load-more" onClick={loadMore} disabled={loading}>
+                            {loading ? 'Searching...' : 'Load more results'}
                         </button>
-                        <span className="msp-page-status">
-              Page {currentVisiblePage} of {totalVisiblePages}
-            </span>
-                        <button
-                            className="msp-page-btn"
-                            onClick={() => setCurrentVisiblePage((prev) => Math.min(totalVisiblePages, prev + 1))}
-                            disabled={currentVisiblePage === totalVisiblePages}
-                        >
-                            Next
+                    )}
+                    {multiSelect && selectedIds.size > 0 && (
+                        <button className="msp-btn-primary" onClick={handleConfirmSelection}>
+                            {confirmLabel} ({selectedIds.size})
                         </button>
-                    </div>
+                    )}
                 </div>
-            )}
-
-            {hasMore && results.length > 0 && !loading && (
-                <button className="msp-load-more" onClick={loadMore}>
-                    Load more results
-                </button>
-            )}
-
-            {multiSelect && selectedIds.size > 0 && (
-                <div className="msp-selection-bar">
-                    <span>{selectedIds.size} selected</span>
-                    <button className="msp-btn-primary" onClick={handleConfirmSelection}>
-                        {confirmLabel}
-                    </button>
-                </div>
-            )}
+            </MediaPagination>
         </div>
     )
 }
