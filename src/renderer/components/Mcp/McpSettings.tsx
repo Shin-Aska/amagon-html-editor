@@ -9,7 +9,7 @@ import { useSharing } from "./McpConnection";
 const descriptions: Record<AccessMode, string> = {
   read: "Inspect pages, capture previews and test controls offline.",
   review: "You approve or reject each change before it takes effect.",
-  yolo: "Clients can edit or delete content and save app-wide UI themes without asking. Use only with a client you trust.",
+  yolo: "Clients can edit or delete content, import assets, save the open .amg, export to Downloads and save app-wide UI themes without asking. Use only with a client you trust.",
 };
 
 export default function McpSettings({ onStartTour }: { onStartTour: () => void }) {

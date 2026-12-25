@@ -26,7 +26,7 @@ export function ConnectionExample() {
 const accessFeedback: Record<AccessMode, string> = {
   read: "Start here. The client can inspect unsaved pages and code, capture previews and test controls offline.",
   review: "The client can also propose edits. You review the changes in Amagon and decide whether to apply them.",
-  yolo: "The client can change or delete content without review. App-wide UI theme changes save immediately. Only use this mode with a trusted client.",
+  yolo: "The client can change or delete content, upload assets, save the project and export to Downloads without review. App-wide UI theme changes save immediately. Only use this mode with a trusted client.",
 };
 
 export function AccessExample() {

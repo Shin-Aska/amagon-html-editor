@@ -10,6 +10,7 @@ import { createEditorSession, type Review } from "./session";
 import { proposeBlocks } from "./blockChanges";
 import { portableText } from "./readProject";
 import { setInvalidHtmlDraft } from "../utils/codeEditingSession";
+import { clearDeletedMedia } from "../project/clearDeletedMedia";
 import { useAppSettingsStore } from "../store/appSettingsStore";
 import { BUILTIN_APP_THEMES } from "../themes/appThemes";
 import { blockToHtml } from "../utils/blockToHtml";
@@ -18,10 +19,10 @@ import { widgetTypeSchema } from "../../shared/editor/widgetTypes";
 import { LegacyProjectDocumentSchema } from "../../shared/projects/projectDocumentSchema";
 
 const commandState = vi.hoisted(() => ({
-  session: { sessionId: "a".repeat(32), kind: "amg" }, busy: null as string | null,
+  session: { sessionId: "a".repeat(32), kind: "amg" }, busy: null as string | null, dirty: false,
 }));
 const commands = vi.hoisted(() => ({
-  state: commandState, workspaceGeneration: 0, importFonts: vi.fn(),
+  state: commandState, workspaceGeneration: 0, importFonts: vi.fn(), importAsset: vi.fn(), save: vi.fn(),
 }));
 vi.mock("../project/projectCommands", () => ({ projectCommands: commands }));
 
@@ -52,6 +53,7 @@ async function decide(accept = true) {
 beforeAll(registerBlocks);
 beforeEach(() => {
   commandState.session.sessionId = sessionId;
+  commandState.session.kind = "amg";
   commandState.busy = null;
   commands.workspaceGeneration = 0;
   setInvalidHtmlDraft("p", false);
@@ -147,6 +149,10 @@ describe("live editor connection", () => {
     expect(await connection.run({ name: "set_ui_mode", args: { revision: String(base), mode: "light" } })).toHaveProperty("error");
     expect(await connection.run({ name: "delete_widget_type", args: { revision: String(base), type: "custom-offer" } })).toHaveProperty("error");
     expect(await connection.run({ name: "export_project", args: { revision: await revision() } })).toHaveProperty("error");
+    expect(await connection.run({ name: "save_project", args: { revision: await revision() } })).toHaveProperty("error");
+    expect(await connection.run({ name: "update_page", args: { revision: await revision(), title: "Other" } })).toHaveProperty("error");
+    expect(await connection.run({ name: "import_asset", args: { revision: await revision(), kind: "images",
+      file: { name: "icon.png", dataBase64: "iVBORw0KGgo=" } } })).toHaveProperty("error");
     commandState.busy = "save";
     await expect(revision()).rejects.toThrow(/busy/);
     commandState.busy = null;
@@ -224,6 +230,17 @@ describe("live editor connection", () => {
     editor().setCustomCss("body { margin: 0 }");
     editor().undo();
     expect(editor().customCss).toContain("margin: 0");
+  });
+
+  it("keeps the rest of a stylesheet undoable after deleting its background in an AMG project", async () => {
+    editor().setCustomCss(`body { color: red; background: url(app-media://project-asset/${sessionId}/assets/a%20b.png) }`);
+    await read({ name: "update_css", args: { revision: await revision(), css: "body { color: blue }" } });
+    await decide();
+    clearDeletedMedia(sessionId, "assets/a b.png");
+    editor().undo();
+    expect(editor().customCss).toBe("body { color: red; background: none }");
+    editor().redo();
+    expect(editor().customCss).toBe("body { color: blue }");
   });
 
   it("protects invalid HTML drafts and checks assets again when applying a proposal", async () => {
@@ -424,6 +441,176 @@ async function approve(request: EditorRequest) {
   expect(outcome.status).toBe("applied");
   return outcome;
 }
+
+describe("dialog-free MCP operations", () => {
+  const file = { name: "A star.png", dataBase64: "iVBORw0KGgo=" };
+  const status = (proposalId: unknown) => read({ name: "get_change_status", args: { proposalId: String(proposalId) } });
+
+  it("patches only the requested page, preserves its metadata and supports undo and redo", async () => {
+    project().updatePage("p", { meta: { author: "Lee", description: "old", remove: "me" } });
+    const other = project().addPage("News", "news");
+    const blocks = editor().blocks;
+    const base = await revision();
+    const args = { revision: base, pageId: "p", pageTitle: "Astra & friends", meta: { description: "Hello", remove: null },
+      fullWidthFormControls: false, tags: ["New"] };
+    const update = await read({ name: "update_page", args });
+    expect(project().pages[0].pageTitle).toBeUndefined();
+    expect(review?.after).toContain("Astra & friends");
+    await decide();
+    expect(await status(update.proposalId)).toMatchObject({ status: "applied", pageIds: ["p"] });
+    expect(project().currentPageId).toBe(other.id);
+    expect(editor().blocks).toBe(blocks);
+    expect((await read({ name: "list_pages", args: {} })).items).toContainEqual(expect.objectContaining({
+      id: "p", title: "Home", pageTitle: args.pageTitle, meta: { author: "Lee", description: "Hello" }, tags: ["New"],
+    }));
+    expect((await read({ name: "get_page_html", args: { pageId: "p" } })).html).toContain("Astra &amp; friends");
+    await expect(read({ name: "update_page", args })).rejects.toThrow(/Stale/);
+    await approve({ name: "undo", args: { revision: await revision() } });
+    expect(project().pages[0].meta).toEqual({ author: "Lee", description: "old", remove: "me" });
+    await approve({ name: "redo", args: { revision: await revision() } });
+    expect(project().pages[0].pageTitle).toBe(args.pageTitle);
+    expect(editor().blocks).toBe(blocks);
+    const current = await revision();
+    for (const patch of [{ slug: "news" }, { title: "<script>" }, { meta: { token: "secret" } }, { pageId: "gone" }]) {
+      await expect(read({ name: "update_page", args: { ...args, revision: current, ...patch } })).rejects.toThrow();
+    }
+    expect(review).toBeNull();
+  });
+
+  it("stages only matching chunks and reviews the file once without exposing binary data", async () => {
+    const base = await revision();
+    const send = (chunk: typeof file & { totalBytes?: number; offset?: number; uploadId?: string }) =>
+      read({ name: "import_asset", args: { revision: base, kind: "images", file: chunk } });
+    const first = await send({ ...file, totalBytes: 10 });
+    expect(first).toMatchObject({ status: "uploading", revision: base, nextOffset: 8 });
+    expect(review).toBeNull();
+    const last = { ...file, dataBase64: "AAE=", offset: 8, uploadId: String(first.uploadId) };
+    for (const patch of [{ name: "other.png" }, { offset: 7 }, { uploadId: "other" }, { dataBase64: "AQID" }]) {
+      await expect(send({ ...last, ...patch })).rejects.toThrow();
+    }
+    expect(commands.importAsset).not.toHaveBeenCalled();
+    const proposed = await send(last);
+    expect(proposed.status).toBe("pending");
+    expect(review?.after).toContain(file.name);
+    expect(review?.after).not.toContain(file.dataBase64);
+    expect(commands.importAsset).not.toHaveBeenCalled();
+    commands.importAsset.mockImplementationOnce(async () => {
+      commands.workspaceGeneration++;
+      return { ok: true, value: { relativePath: "assets/A star.png" } };
+    });
+    await decide();
+    const done = await status(proposed.proposalId);
+    expect(done).toMatchObject({ status: "applied", asset: "assets/A%20star.png", revision: await revision() });
+    expect(done.revision).not.toBe(base);
+    expect(commands.importAsset.mock.calls[0][0].bytes).toEqual(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 1]));
+  });
+
+  it("discards uploads across revisions, rejects mismatched headers and honors rejection", async () => {
+    const base = await revision();
+    const first = await read({ name: "import_asset", args: { revision: base, kind: "images", file: { ...file, totalBytes: 16 } } });
+    project().updatePage("p", { title: "Changed" });
+    const args = { revision: await revision(), kind: "images" as const, file };
+    await expect(read({ name: "import_asset", args: { ...args, file: { ...file, offset: 8, uploadId: String(first.uploadId) } } })).rejects.toThrow(/Upload/);
+    await expect(read({ name: "import_asset", args: { ...args, kind: "fonts" } })).rejects.toThrow(/header/);
+    const proposed = await read({ name: "import_asset", args });
+    await decide(false);
+    expect(await status(proposed.proposalId)).toMatchObject({ status: "rejected" });
+    expect(commands.importAsset).not.toHaveBeenCalled();
+  });
+
+  it("checks approval, stale requests, invalid drafts and legacy projects before saving", async () => {
+    const base = await revision();
+    const save = (revision: string) => read({ name: "save_project", args: { revision } });
+    const rejected = await save(base);
+    await decide(false);
+    expect(await status(rejected.proposalId)).toMatchObject({ status: "rejected" });
+    const stale = await save(base);
+    project().updatePage("p", { title: "Changed locally" });
+    await decide();
+    expect(await status(stale.proposalId)).toMatchObject({ status: "stale" });
+    commandState.session.kind = "legacy-json";
+    await expect(save(await revision())).rejects.toThrow(/legacy/);
+    commandState.session.kind = "amg";
+    project().addPage("News", "news");
+    setInvalidHtmlDraft("p", true);
+    await expect(save(await revision())).rejects.toThrow(/draft/);
+    setInvalidHtmlDraft("p", false);
+    expect(commands.save).not.toHaveBeenCalled();
+    commands.save.mockResolvedValueOnce({ ok: true });
+    expect(await approve({ name: "save_project", args: { revision: await revision() } })).toMatchObject({ saved: true, dirty: false });
+    commands.save.mockResolvedValueOnce({ ok: false, message: { detail: "C:\\private\\site.amg" } });
+    const failed = await save(await revision());
+    await decide();
+    const result = await status(failed.proposalId);
+    expect(result).toMatchObject({ status: "failed", message: expect.stringContaining("Save failed") });
+    expect(JSON.stringify(result)).not.toContain("private");
+  });
+
+  it("exports a selected page after approval and refuses a snapshot changed while rendering", async () => {
+    const current = project().addPage("Visible", "visible");
+    const settings = { ...project().settings, framework: "vanilla" as const };
+    useProjectStore.setState({ settings });
+    const receipt = { destination: "downloads", fileName: "site.html", entryPoint: "site.html", fileCount: 1, bytes: 321 };
+    const writeExport = vi.fn().mockResolvedValue(receipt);
+    Object.assign(window.api, { mcp: { writeExport } });
+    const args = { revision: await revision(), mode: "single" as const, pageId: "p", includeJs: false };
+    const pending = await read({ name: "export_project", args });
+    expect(writeExport).not.toHaveBeenCalled();
+    await decide();
+    expect(await status(pending.proposalId)).toMatchObject({ status: "applied", export: receipt });
+    expect(project().currentPageId).toBe(current.id);
+    expect(writeExport).toHaveBeenCalledWith(expect.objectContaining({
+      expectedSessionId: sessionId, mode: "single", files: [{ path: "index.html", content: expect.stringContaining("<title>Home</title>") }],
+    }));
+    expect(writeExport.mock.calls[0][0].files[0].content).not.toContain("<script");
+    const fresh = await read({ name: "export_project", args: { ...args, revision: await revision() } });
+    const decision = decide();
+    project().updatePage("p", { pageTitle: "New title" });
+    await decision;
+    expect(await status(fresh.proposalId)).toMatchObject({ status: "stale" });
+    expect(writeExport).toHaveBeenCalledOnce();
+    expect(openExport).not.toHaveBeenCalled();
+  });
+
+  it("keeps slow saves pollable and releases the edit lock when the save completes", async () => {
+    connection.dispose();
+    connection = createEditorSession({ ...context, mode: "yolo" });
+    const base = await revision();
+    let finish!: () => void;
+    commands.save.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve({ ok: true }); }));
+    vi.useFakeTimers();
+    try {
+      const operation = read({ name: "save_project", args: { revision: base } });
+      await vi.advanceTimersByTimeAsync(2100);
+      const response = await operation;
+      expect(response.status).toBe("applying");
+      expect((await status(response.proposalId)).status).toBe("applying");
+      await expect(read({ name: "save_project", args: { revision: base } })).rejects.toThrow(/in progress/);
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await status(response.proposalId)).toMatchObject({ status: "applied", saved: true, dirty: false });
+      expect(commands.save).toHaveBeenCalledOnce();
+      expect((await read({ name: "update_page", args: { revision: base, title: "Updated" } })).status).toBe("applied");
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("does not start an export on rejection, malformed options or disconnect", async () => {
+    const args = { revision: await revision() };
+    await expect(read({ name: "export_project", args: { ...args, minify: true } })).rejects.toThrow(/mode/);
+    await expect(read({ name: "export_project", args: { ...args, mode: "multi", pageId: "p" } })).rejects.toThrow(/single/);
+    const direct = { name: "export_project", args: { ...args, mode: "single" } } as const;
+    const proposal = await read(direct);
+    expect(review?.after).toContain("Downloads");
+    await decide(false);
+    expect(await status(proposal.proposalId)).toMatchObject({ status: "rejected" });
+    await read(direct);
+    const old = review;
+    connection.dispose();
+    await old?.decide(true);
+    expect(openExport).not.toHaveBeenCalled();
+    expect(report).not.toHaveBeenCalled();
+  });
+});
 
 describe("project widget types", () => {
   const type = "custom-offer";

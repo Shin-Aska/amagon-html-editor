@@ -6,7 +6,9 @@ import { useEditorStore } from "../store/editorStore";
 import { useAppSettingsStore } from "../store/appSettingsStore";
 import { useProjectStore } from "../store/projectStore";
 import { assertWritablePage } from "./sharedComponents";
-import { buildProposal, type Proposal } from "./proposals";
+import { buildProposal, type FileResult, type Proposal } from "./proposals";
+import { AssetUpload } from "./assetUpload";
+import { FileOperationError, uploadProposal } from "./fileProposals";
 import { portableText, readProject } from "./readProject";
 import { isUiThemeEdit } from "./uiThemes";
 
@@ -23,15 +25,23 @@ interface Context {
   report(message: string): void;
 }
 
-type Outcome = Pick<Proposal, "componentId" | "pageIds" | "added" | "themeId" | "widgetType"> & { status: "pending" | "applying" | "applied" | "rejected" | "stale" | "failed" };
+type Outcome = Pick<Proposal, "componentId" | "pageIds" | "added" | "themeId" | "widgetType"> & FileResult &
+  { status: "pending" | "applying" | "applied" | "rejected" | "stale" | "failed"; message?: string };
 
 export function createEditorSession({ sessionId, mode, openExport, showReview, report }: Context) {
   const outcomes = new Map<string, Outcome>();
+  const upload = new AssetUpload();
   let editing = false;
   let disposed = false;
   let revision = crypto.randomUUID();
   let workspace = projectCommands.workspaceGeneration;
-  const invalidate = () => { revision = crypto.randomUUID(); };
+  const invalidate = () => { upload.clear(); revision = crypto.randomUUID(); };
+  function syncWorkspace() {
+    if (workspace !== projectCommands.workspaceGeneration) {
+      workspace = projectCommands.workspaceGeneration;
+      invalidate();
+    }
+  }
   const unsubEditor = useEditorStore.subscribe((s, prev) => {
     if (s.blocks !== prev.blocks || s.customCss !== prev.customCss || s.historyIndex !== prev.historyIndex) invalidate();
   });
@@ -49,10 +59,7 @@ export function createEditorSession({ sessionId, mode, openExport, showReview, r
     if (disposed || sessionId !== projectCommands.state.session?.sessionId || !useProjectStore.getState().isProjectLoaded) {
       throw new Error("The project is no longer shared.");
     }
-    if (workspace !== projectCommands.workspaceGeneration) {
-      workspace = projectCommands.workspaceGeneration;
-      invalidate();
-    }
+    syncWorkspace();
     if (statusOnly) return;
     const editor = useEditorStore.getState();
     if (projectCommands.state.busy || editor.isDragging || editor.isTypingCode || editor.activeTabEditBlockId) {
@@ -65,7 +72,7 @@ export function createEditorSession({ sessionId, mode, openExport, showReview, r
     if (expected !== undefined && revision !== expected) throw new Error("Stale revision. Read the project again.");
   }
 
-  async function submit(proposal: Proposal, base: string, opensPicker: boolean): Promise<EditorReply> {
+  async function submit(proposal: Proposal, base: string, operation?: "picker" | "file"): Promise<EditorReply> {
     if (proposal.before === proposal.after) throw new Error("No change to apply.");
     if (proposal.before.length + proposal.after.length > 2_000_000) throw new Error("Change too large. Split it into smaller edits.");
     const id = crypto.randomUUID();
@@ -74,26 +81,32 @@ export function createEditorSession({ sessionId, mode, openExport, showReview, r
 
     async function apply(): Promise<EditorReply> {
       outcomes.set(id, { status: "applying" });
-      let applying = false;
-      try {
+      let checking = false;
+      function checkCurrent() {
+        checking = true;
         guard(base, false, proposal.pageIds);
         for (const pageId of proposal.pageIds ?? []) {
           const page = useProjectStore.getState().pages.find(p => p.id === pageId);
           if (!page) throw new Error("Page removed.");
           assertWritablePage(page);
         }
-        applying = true;
-        await proposal.apply();
+        checking = false;
+      }
+      try {
+        checkCurrent();
+        const fileResult = await proposal.apply(checkCurrent);
         if (disposed) return { error: "The project is no longer shared." };
-        const result: Outcome = { status: "applied", added: proposal.added, componentId: proposal.componentId,
+        syncWorkspace();
+        const result: Outcome = { status: "applied", ...fileResult, added: proposal.added, componentId: proposal.componentId,
           pageIds: proposal.pageIds, themeId: proposal.themeId, widgetType: proposal.widgetType };
         outcomes.set(id, result);
         return { data: { proposalId: id, revision, ...result } };
-      } catch {
-        const stale = !applying && revision !== base;
-        const message = stale ? "The project or appearance changed. Read the project again." : "The requested operation did not complete.";
+      } catch (error) {
+        const stale = checking && revision !== base;
+        const message = stale ? "The project or appearance changed. Read the project again." :
+          error instanceof FileOperationError ? error.message : "The requested operation did not complete.";
         if (!disposed) {
-          outcomes.set(id, { status: stale ? "stale" : "failed" });
+          outcomes.set(id, { status: stale ? "stale" : "failed", message });
           report(message);
         }
         return { error: message };
@@ -104,9 +117,17 @@ export function createEditorSession({ sessionId, mode, openExport, showReview, r
 
     if (mode === "yolo") {
       const result = apply();
-      // A native picker can outlive the IPC request. Keep its outcome available to poll.
-      if (opensPicker) return { data: { proposalId: id, revision, status: "applying",
+      // A picker or large save/export can outlive the 10 second renderer request.
+      if (operation === "picker") return { data: { proposalId: id, revision, status: "applying",
         message: "Waiting for file selection in Amagon. Check get_change_status." } };
+      if (operation === "file") {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const pending = new Promise<EditorReply>(resolve => {
+          timer = setTimeout(() => resolve({ data: { proposalId: id, revision, status: "applying",
+            message: "File operation in progress. Check get_change_status." } }), 2000);
+        });
+        try { return await Promise.race([result, pending]); } finally { clearTimeout(timer); }
+      }
       return result;
     }
 
@@ -159,8 +180,15 @@ export function createEditorSession({ sessionId, mode, openExport, showReview, r
         editor.selectBlock(id);
         return { data: { revision, selectedBlockId: id } };
       }
+      if (request.name === "import_asset" && request.args.file) {
+        const file = upload.append(request.args.kind, request.args.file);
+        if ("status" in file) return { data: { revision, ...file } };
+        return await submit(uploadProposal(file), revision, "file");
+      }
       const proposal = buildProposal(request, sessionId, new Set(paths), openExport);
-      return await submit(proposal, revision, request.name === "import_asset");
+      const operation = request.name === "import_asset" ? "picker" :
+        request.name === "save_project" || (request.name === "export_project" && request.args.mode) ? "file" : undefined;
+      return await submit(proposal, revision, operation);
     } catch (error) {
       return { error: error instanceof Error ? portableText(error.message).slice(0, 240) : "Editor request failed." };
     }
@@ -174,6 +202,7 @@ export function createEditorSession({ sessionId, mode, openExport, showReview, r
       unsubProject();
       unsubAppearance();
       outcomes.clear();
+      upload.clear();
       showReview(null);
     },
   };

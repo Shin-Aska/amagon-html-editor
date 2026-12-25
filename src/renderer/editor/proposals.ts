@@ -1,8 +1,12 @@
 import type { EditorRequest } from "../../shared/editor/tools";
+import type { ExportReceipt } from "../../shared/editor/files";
+import type { ProjectSessionId } from "../../shared/projects/projectIpcContract";
+import { exportProposal, saveProposal } from "./fileProposals";
 import { projectCommands } from "../project/projectCommands";
 import { historyTarget, useEditorStore } from "../store/editorStore";
 import { useProjectStore } from "../store/projectStore";
-import { getThemeVariant, type ProjectTheme, type HistoryChange } from "../store/types";
+import { getThemeVariant, type ProjectTheme, type HistoryChange, type Page } from "../store/types";
+import { assertWritablePage } from "./sharedComponents";
 import { blockProposal } from "./blockProposals";
 import { checkCss, checkKey, checkText } from "../../shared/editor/validation";
 import { portableText } from "./readProject";
@@ -11,6 +15,13 @@ import { widgetProposal } from "./widgetProposals";
 import type { AppColorTheme } from "../../shared/uiTheme";
 import type { WidgetType } from "../../shared/editor/widgetTypes";
 
+export interface FileResult {
+  saved?: boolean;
+  dirty?: boolean;
+  asset?: string;
+  export?: ExportReceipt;
+}
+
 export interface Proposal {
   label: string;
   summary?: string[];
@@ -18,7 +29,7 @@ export interface Proposal {
   language: "json" | "css";
   before: string;
   after: string;
-  apply(): void | Promise<void>;
+  apply(checkCurrent: () => void): void | Promise<void | FileResult>;
   added?: string[];
   componentId?: string;
   themeId?: string;
@@ -30,9 +41,9 @@ export interface Proposal {
 
 const format = (value: unknown) => JSON.stringify(value, (_, v) => typeof v === "string" ? portableText(v) : v, 2);
 
-function styleProposal(change: HistoryChange): Proposal {
+function historyProposal(change: HistoryChange): Proposal {
   return { ...change, apply: () => {
-    if (change.current() !== change.before) throw new Error("Styles have changed.");
+    if (change.current() !== change.before) throw new Error("The project has changed.");
     change.apply("redo");
     useEditorStore.getState().recordHistoryChange(change);
   } };
@@ -58,7 +69,7 @@ function themeProposal(args: Extract<EditorRequest, { name: "update_theme" }>["a
     Object.assign(next, { [group]: { ...before[group], ...patch } });
   }
   const tokens = ({ colors, typography, borders }: ProjectTheme) => ({ colors, typography, borders });
-  return styleProposal({
+  return historyProposal({
     label: `Update the ${mode} theme`, language: "json", before: format(tokens(before)), after: format(tokens(next)),
     current: () => format(tokens(current())),
     apply(direction) {
@@ -73,18 +84,51 @@ function cssProposal({ css: after, fileId }: Extract<EditorRequest, { name: "upd
   const before = current();
   if (before === undefined) throw new Error("Unknown stylesheet. Use get_theme.");
   checkCss(after);
-  return styleProposal({
+  return historyProposal({
     label: "Update " + (file()?.name ?? "styles.css"), language: "css", before, after, current,
     apply(direction) {
-      const css = direction === "undo" ? before : after;
+      const css = direction === "undo" ? this.before : this.after;
       if (fileId) useProjectStore.getState().updateCssFile(fileId, { css });
       else useEditorStore.getState().setCustomCss(css);
     },
   });
 }
 
+function pageProposal(args: Extract<EditorRequest, { name: "update_page" }>["args"]): Proposal {
+  const { pages, currentPageId } = useProjectStore.getState();
+  const page = pages.find(p => p.id === (args.pageId ?? currentPageId));
+  if (!page) throw new Error("Unknown page. Use list_pages.");
+  assertWritablePage(page);
+  const properties = ({ title, pageTitle, slug, meta, tags, fullWidthFormControls }: Page) =>
+    ({ title, pageTitle, slug, meta, tags, fullWidthFormControls });
+  const before = properties(page);
+  const after = { ...before, meta: { ...before.meta } };
+  if (args.title !== undefined) { checkText(args.title); after.title = args.title; }
+  if (args.pageTitle !== undefined) { checkText(args.pageTitle); after.pageTitle = args.pageTitle || undefined; }
+  if (args.tags !== undefined) { args.tags.forEach(checkText); after.tags = args.tags; }
+  if (args.fullWidthFormControls !== undefined) after.fullWidthFormControls = args.fullWidthFormControls;
+  if (args.slug !== undefined) {
+    if (pages.some(p => p.id !== page.id && p.slug.toLowerCase() === args.slug)) throw new Error("Page slug already in use.");
+    after.slug = args.slug;
+  }
+  for (const [key, value] of Object.entries(args.meta ?? {})) {
+    checkKey(key);
+    if (value === null) delete after.meta[key];
+    else { checkText(value); after.meta[key] = value; }
+  }
+  return historyProposal({
+    label: "Update page properties · " + portableText(page.title), pageIds: [page.id], preserveCanvas: true,
+    language: "json", before: format(before), after: format(after),
+    current() {
+      const active = useProjectStore.getState().pages.find(p => p.id === page.id);
+      return active && format(properties(active));
+    },
+    apply(direction) { useProjectStore.getState().updatePage(page.id, direction === "undo" ? before : after); },
+  });
+}
+
 export function buildProposal(
-  request: EditorRequest, sessionId: string, assets: ReadonlySet<string>, openExport: () => void,
+  request: EditorRequest, sessionId: ProjectSessionId, assets: ReadonlySet<string>, openExport: () => void,
 ): Proposal {
   if (isUiThemeEdit(request)) return uiThemeProposal(request);
   const editor = useEditorStore.getState();
@@ -103,6 +147,7 @@ export function buildProposal(
         apply() { project.addPage(title, slug); editor.markDirty(); },
       };
     }
+    case "update_page": return pageProposal(request.args);
     case "update_theme": return themeProposal(request.args);
     case "create_widget_type": case "update_widget_type": case "delete_widget_type":
       return widgetProposal(request);
@@ -141,7 +186,12 @@ export function buildProposal(
         },
       };
     }
+    case "save_project": return saveProposal();
     case "export_project":
+      if (request.args.mode) return exportProposal(request.args, sessionId);
+      if (request.args.pageId || request.args.includeJs !== undefined || request.args.minify !== undefined) {
+        throw new Error("Specify export mode single or multi with export options.");
+      }
       return {
         label: "Open the export dialog", confirmLabel: "Open export", language: "json", before: "",
         after: format({ project: project.settings.name, action: "You choose the export options and destination." }),

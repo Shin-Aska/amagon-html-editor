@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { z } from "zod";
+import { unzipSync } from "fflate";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -275,6 +276,111 @@ test("YOLO applies validated edits without a review and resets to read only afte
     await expect(settings.getByRole("radio", { name: /Read only/ })).toBeChecked();
     await settings.getByRole("button", { name: "Done" }).click();
     await closeProjectThroughUi(harness);
+    expect(harness.pageErrors).toEqual([]);
+  } finally {
+    for (const client of clients) await client.close();
+    await stopPortableEditor(harness);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("build, save and export a site over MCP with all file dialogs blocked", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "amagon-mcp-files-"));
+  const site = path.join(root, "example.amg");
+  const harness = await launchPortableEditor(root);
+  const { app, page, clients, settings, start } = await fixture(harness);
+  try {
+    // Bootstrap only the shared project. From here all site operations go over HTTP.
+    await createProjectThroughUi({ harness, filePath: site, name: "Site Demo" });
+    await app.evaluate(({ app, dialog }, folder) => {
+      app.setPath("downloads", folder);
+      Reflect.set(globalThis, "mcpFileDialogs", 0);
+      const blocked = async (): Promise<never> => {
+        Reflect.set(globalThis, "mcpFileDialogs", Number(Reflect.get(globalThis, "mcpFileDialogs")) + 1);
+        throw new Error("Unexpected native file dialog");
+      };
+      dialog.showOpenDialog = blocked;
+      dialog.showSaveDialog = blocked;
+    }, root);
+    await page.getByTitle("Global Settings", { exact: true }).click();
+    await settings.getByRole("button", { name: "MCP Server" }).click();
+    await settings.getByRole("radio", { name: /YOLO mode/ }).check();
+    const { client } = await start();
+    await settings.getByRole("button", { name: "Done" }).click();
+    const read = reader(client);
+    let { revision } = await read("get_project");
+    const perform = async (name: string, args: object = {}) => {
+      let result = await read(name, { revision, ...args });
+      if (result.status === "applying") {
+        const { proposalId } = result;
+        await expect.poll(async () => {
+          result = await read("get_change_status", { proposalId });
+          return result.status;
+        }).not.toBe("applying");
+      }
+      expect(result.status, JSON.stringify(result)).toBe("applied");
+      revision = result.revision;
+      return result;
+    };
+    const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+    const name = "mcp-cover.png";
+    const first = await read("import_asset", {
+      revision, kind: "images", file: { name, dataBase64: image.subarray(0, 20).toString("base64"), totalBytes: image.length },
+    });
+    expect(first).toMatchObject({ revision, status: "uploading", nextOffset: 20 });
+    const imported = await perform("import_asset", { kind: "images", file: {
+      name, dataBase64: image.subarray(20).toString("base64"), offset: first.nextOffset, uploadId: first.uploadId,
+    } });
+    expect(imported.asset).toBe("assets/mcp-cover.png");
+    expect((await read("list_assets")).items).toContain(imported.asset);
+
+    await perform("update_page", { pageTitle: "Astra in Amagon", meta: { description: "An MCP demo" } });
+    await perform("update_css", { css: ".tablet-probe{display:none}@media(width:768px){.tablet-probe{display:block}}" });
+    const blocks = z.array(z.object({ id: z.string() })).parse((await read("get_blocks", { outline: true })).blocks);
+    await perform("edit_blocks", { changes: [
+      ...blocks.map(block => ({ op: "remove", id: block.id })),
+      { op: "add", type: "heading", props: { level: 1, text: "Meet Astra" } },
+      { op: "add", type: "paragraph", classes: ["tablet-probe"], props: { text: "Tablet" } },
+      { op: "add", type: "image", props: { src: imported.asset, alt: "Astra" } },
+    ] });
+    expect((await read("validate_project")).valid).toBe(true);
+    expect((await read("test_page", { viewport: "mobile", steps: [
+      { action: "assert_text", selector: "h1", text: "Meet Astra" },
+      { action: "assert_visible", selector: "img" },
+      { action: "assert_hidden", selector: ".tablet-probe" },
+    ] })).passed).toBe(true);
+    expect((await read("test_page", { viewport: "tablet", steps: [
+      { action: "assert_visible", selector: ".tablet-probe" },
+    ] })).passed).toBe(true);
+    expect(await perform("save_project")).toMatchObject({ saved: true, dirty: false });
+    expect((await read("get_project")).dirty).toBe(false);
+    const archive = await inspectAmgArchive(site, "dialog-free-site.json");
+    expect(archive.paths).toContain(imported.asset);
+    expect(archive.projectText).toContain("Astra in Amagon");
+    expect(archive.projectText).toContain("An MCP demo");
+
+    const download = async (mode: "single" | "multi") => {
+      const result = await perform("export_project", { mode });
+      const receipt = z.object({ destination: z.literal("downloads"), fileName: z.string(), bytes: z.number() }).parse(result.export);
+      expect(receipt.fileName).toBe(path.basename(receipt.fileName));
+      expect(JSON.stringify(result)).not.toContain(root);
+      const content = await readFile(path.join(root, receipt.fileName));
+      expect(content.byteLength).toBe(receipt.bytes);
+      return content;
+    };
+    const html = (await download("single")).toString();
+    expect(html).toContain("<title>Astra in Amagon</title>");
+    expect(html).toContain('name="description" content="An MCP demo"');
+    expect(html).toContain("data:image/png;base64," + image.toString("base64"));
+    expect(html).toContain("data:font/woff2;base64,");
+    expect(html).not.toContain("../fonts/bootstrap-icons.");
+    expect(html).not.toContain("app-media:");
+    const files = unzipSync(await download("multi"));
+    expect(Buffer.from(files["index.html"]).toString()).toContain("./assets/mcp-cover.png");
+    expect(Buffer.from(files["assets/mcp-cover.png"])).toEqual(image);
+    expect(files["styles.css"]).toBeDefined();
+    expect(await app.evaluate(() => Reflect.get(globalThis, "mcpFileDialogs"))).toBe(0);
+    await expect(page.locator(".export-overlay,.mcp-prompt")).toHaveCount(0);
     expect(harness.pageErrors).toEqual([]);
   } finally {
     for (const client of clients) await client.close();

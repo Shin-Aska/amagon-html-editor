@@ -103,12 +103,15 @@ export function readProject(request: EditorRequest, revision: string, paths: rea
   switch (request.name) {
     case "get_project":
       return result({
-        name: settings.name, framework: settings.framework, mode, dirty: projectCommands.state.dirty, pageCount: pages.length, currentPageId,
+        name: settings.name, framework: settings.framework, mode, projectKind: projectCommands.state.session?.kind,
+        dirty: projectCommands.state.dirty, pageCount: pages.length, currentPageId,
         hasInvalidDraft: hasInvalidHtmlDraft(currentPageId), selectedBlockId: editor.selectedBlockId, canUndo: !!historyTarget(editor, 'undo'),
         canRedo: !!historyTarget(editor, 'redo'),
       });
     case "list_pages":
-      return result(range(pages.map(({ id, title, slug }) => ({ id, title, slug, hasInvalidDraft: hasInvalidHtmlDraft(id) })), request.args));
+      return result(range(pages.map(({ id, title, pageTitle, slug, meta, tags, fullWidthFormControls }) => ({
+        id, title, pageTitle, slug, meta, tags, fullWidthFormControls, hasInvalidDraft: hasInvalidHtmlDraft(id),
+      })), request.args));
     case "list_components": {
       const { componentId } = request.args;
       return result(range(componentList(pages).filter(c => !componentId || c.id === componentId), request.args));
