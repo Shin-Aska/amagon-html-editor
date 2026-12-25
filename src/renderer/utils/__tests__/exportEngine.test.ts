@@ -387,7 +387,16 @@ describe('exportEngine', () => {
         const cssText = cssFile && typeof cssFile.content === 'string' ? cssFile.content : '';
         expect(cssText).toContain('@font-face {');
         expect(cssText).toContain('font-family: "My Font";');
-        expect(cssText).toContain('src: url("./assets/fonts/MyFont-Regular.woff2");')
+        expect(cssText).toContain('src: url("./assets/fonts/MyFont-Regular.woff2");');
+
+        const inline = await exportProject(project, {
+            inlineAssets: true, inlineCss: true,
+            resolveAsset: async () => ({bytes: new Uint8Array([9, 8, 7]), mimeType: 'font/woff2'})
+        });
+        expect(inline).toHaveLength(1);
+        expect(inline[0].content).toContain('src: url("data:font/woff2;base64,CQgH");');
+        expect(inline[0].content).not.toContain('./assets/fonts/');
+        expect(project.projectSettings.fonts?.[0].relativePath).toBe('assets/fonts/MyFont-Regular.woff2')
     });
 
     it('skips Google Fonts CDN links for self-hosted font families but keeps missing families', async () => {

@@ -34,6 +34,8 @@ export interface ExportEngineOptions {
     inlineAssets?: boolean
     onlyPageId?: string
     inlineFrameworkAssets?: boolean
+    /** Fail the export if a project file cannot be included. Never fetch arbitrary URLs. */
+    requireLocalAssets?: boolean
 }
 
 export interface ResolvedAsset {
@@ -145,10 +147,30 @@ export async function exportProject(
         }
     });
 
-    const resolveAsset = options.resolveAsset ?? createDefaultAssetResolver();
+    const resolver = options.resolveAsset ?? createDefaultAssetResolver();
+    const resolveAsset = async (url: string) => {
+        if (options.requireLocalAssets && !/^(?:app-media:\/\/project-asset\/|data:)/i.test(url)) {
+            throw new Error('Only project assets can be embedded in this export.')
+        }
+        const resolved = await resolver(url);
+        if (!resolved && options.requireLocalAssets) throw new Error('A project asset is unavailable.');
+        return resolved
+    };
     ctx.frameworkAssets = await loadFrameworkAssets(project.projectSettings.framework, options.includeJs ?? true);
+    if (options.requireLocalAssets && project.projectSettings.framework !== 'vanilla' &&
+        (!ctx.frameworkAssets.iconsCss || (project.projectSettings.framework === 'bootstrap-5' && !ctx.frameworkAssets.css) ||
+            (options.includeJs !== false && !ctx.frameworkAssets.js))) {
+        throw new Error('Bundled framework files are unavailable.')
+    }
     const assetFiles = await buildAssetFiles(ctx, resolveAsset, Boolean(options.inlineAssets));
     const fontFiles = await buildFontFiles(exportFonts, resolveAsset);
+    if (options.inlineAssets) {
+        const sources = new Map(fontFiles.map(file => [file.path, bytesToBase64(file.content)]));
+        for (const font of exportFonts) {
+            const data = sources.get(font.relativePath);
+            if (data) font.relativePath = `data:font/${font.format};base64,${data}`
+        }
+    }
     const selfHostedFamilies = getSelfHostedFontFamilies(exportFonts);
 
     const cssRaw = replaceAssetTokens(buildStylesCss(ctx, project, exportFonts, options.customCss), ctx);
@@ -195,9 +217,8 @@ export async function exportProject(
     }
 
     if (!options.inlineAssets) {
-        files.push(...assetFiles)
+        files.push(...assetFiles, ...fontFiles)
     }
-    files.push(...fontFiles);
     return files
 }
 
@@ -640,10 +661,10 @@ function normalizeFontsForExport(fonts: FontAsset[] | undefined, sessionId: stri
 async function buildFontFiles(
     fonts: ExportFont[],
     resolveAsset: (url: string) => Promise<ResolvedAsset | null>
-): Promise<ExportFile[]> {
+): Promise<{ path: string; content: Uint8Array }[]> {
     if (!fonts || fonts.length === 0) return [];
 
-    const files: ExportFile[] = [];
+    const files: { path: string; content: Uint8Array }[] = [];
     const written = new Set<string>();
 
     for (const font of fonts) {
@@ -869,6 +890,28 @@ function getFrameworkHead(
     }
 }
 
+// The bundled icons stylesheet uses ../fonts/ relative to its original
+// location. Those URLs break when the stylesheet moves into an HTML page.
+async function loadIconStyles(): Promise<string | null> {
+    try {
+        const response = await fetch(BOOTSTRAP_ICONS_EXPORT_CSS_URL);
+        if (!response.ok) return null;
+        let css = await response.text();
+        for (const format of ['woff2', 'woff']) {
+            const relative = '../fonts/bootstrap-icons.' + format;
+            if (!css.includes(relative)) continue;
+            const font = await fetch(new URL(relative, BOOTSTRAP_ICONS_EXPORT_CSS_URL).href);
+            if (!font.ok) return null;
+            const data = bytesToBase64(new Uint8Array(await font.arrayBuffer()));
+            css = css.replace(/\.\.\/fonts\/bootstrap-icons\.(woff2?)(?:\?[^'")]+)?/g,
+                (url, type) => type === format ? 'data:font/' + format + ';base64,' + data : url)
+        }
+        return css
+    } catch {
+        return null
+    }
+}
+
 async function loadFrameworkAssets(
     framework: FrameworkChoice,
     includeJs: boolean
@@ -890,14 +933,14 @@ async function loadFrameworkAssets(
     if (framework === 'bootstrap-5') {
         const [css, iconsCss, js] = await Promise.all([
             loadText(BOOTSTRAP_EXPORT_CSS_URL),
-            loadText(BOOTSTRAP_ICONS_EXPORT_CSS_URL),
+            loadIconStyles(),
             includeJs ? loadText(BOOTSTRAP_EXPORT_JS_URL) : Promise.resolve(null)
         ]);
         return {css, js, iconsCss}
     }
 
     const [iconsCss, js] = await Promise.all([
-        loadText(BOOTSTRAP_ICONS_EXPORT_CSS_URL),
+        loadIconStyles(),
         includeJs ? loadText(TAILWIND_EXPORT_JS_URL) : Promise.resolve(null)
     ]);
     return {css: null, js, iconsCss}
@@ -919,9 +962,6 @@ function buildFrameworkAssetFiles(
         if (assets.js) {
             files.push({path: `assets/frameworks/${frameworkAssets.bootstrapJs}`, content: assets.js})
         }
-        // Bootstrap Icons font files are referenced by the CSS via relative ../fonts/ path
-        // They need to be available, but we cannot fetch binary files from the renderer.
-        // For now, non-inlined Tailwind/Bootstrap exports fall back to CDN unless icons are inlined as base64.
     } else if (framework === 'tailwind') {
         if (assets.iconsCss) {
             files.push({path: `assets/frameworks/${frameworkAssets.iconsCss}`, content: assets.iconsCss})
