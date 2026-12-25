@@ -945,6 +945,9 @@ for (const framework of ["bootstrap-5", "tailwind", "vanilla"]) {
       await page.locator('input[name="framework"][value="' + framework + '"]').check();
       await page.getByRole("button", { name: "Create Project" }).click();
       await settleEditor(harness);
+      // The matrix repeatedly adds and undoes sections for longer than one autosave
+      // interval. Keep background saves out of this disposable layout fixture.
+      expect(await page.evaluate(() => window.api.autosave.stop())).toMatchObject({ success: true });
       await page.getByTitle("Global Settings", { exact: true }).click();
       await settings.getByRole("button", { name: "MCP Server" }).click();
       await settings.getByRole("radio", { name: /YOLO mode/ }).check();

@@ -157,6 +157,8 @@ A single editable image or navbar can hold alternate artwork. If a mode has no a
 
 ## Check and recover
 
+A `busy` response can mean that autosave is in progress or someone is editing. Wait for that operation to finish, call `get_project` and check the target again before deciding whether an edit is still needed.
+
 In review mode, wait for approval. For `pending` or `applying` poll `get_change_status` with the returned `proposalId`. Use the latest returned revision after `applied`. Stop on rejection. A revision conflict requires a fresh inspection and a new decision about the intended change. Never replay a write automatically. Compact operation errors include a short recovery hint where available. A client can also reject invalid tool arguments before sending them.
 
 A checkpoint is an in-memory snapshot of page trees and metadata, the main stylesheet, website themes, component tokens and project widget definitions. Use `edit` with `create_checkpoint` and `{"name":"Before redesign"}`. Keep the returned `checkpointId`. Use `read` with `list_checkpoints` or `compare_checkpoint`. The comparison shows the scope and changed field names. Only after reviewing that scope, use `edit` with `restore_checkpoint` and `{"checkpointId":"CHECKPOINT"}` to replace subsequent website changes as one undo step.

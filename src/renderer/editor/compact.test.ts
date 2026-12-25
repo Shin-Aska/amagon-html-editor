@@ -19,7 +19,7 @@ import { createEditorSession, type Review } from "./session";
 
 const sessionId = parseProjectSessionId("a".repeat(32));
 const commands = vi.hoisted(() => ({
-  workspaceGeneration: 0, state: { session: { sessionId: "a".repeat(32), kind: "amg" }, busy: null, dirty: false },
+  workspaceGeneration: 0, state: { session: { sessionId: "a".repeat(32), kind: "amg" }, busy: null as "save" | null, dirty: false },
 }));
 vi.mock("../project/projectCommands", () => ({ projectCommands: commands }));
 const editor = useEditorStore.getState;
@@ -99,6 +99,25 @@ describe("compact sessions", () => {
     editor().setCustomCss("body { color: red; }");
     expect(await run("read_css", { offset: 7, length: 5 })).toMatchObject({ css: "color" });
   });
+
+  it("refuses a compact edit while saving and allows a fresh decision once the save completes", async () => {
+    const { revision } = await run("get_project");
+    commands.state.busy = "save";
+    try {
+      expect(await call("create_section", { revision, template: "hero-centered" })).toMatchObject({
+        recovery: { code: "busy", next: expect.stringContaining("get_project") },
+      });
+      expect(editor().blocks).toHaveLength(0);
+    } finally {
+      commands.state.busy = null;
+    }
+    const fresh = await run("get_project");
+    expect(fresh.revision).toBe(revision);
+    expect(await run("create_section", { revision: fresh.revision, template: "hero-centered" }))
+      .toMatchObject({ status: "applied" });
+    expect(editor().blocks).toHaveLength(1);
+  });
+
   it("reports revision causes while selection alone keeps the revision", async () => {
     set([createBlock("paragraph")]);
     const { revision } = await run("get_project");
