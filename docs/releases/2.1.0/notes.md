@@ -37,6 +37,7 @@ If you started in read-only mode, restart sharing with **Review edits** and reco
 
 - Choose from **160 recipes**, including ten ways to build and edit team sections. Headings, portraits, cards and links stay editable on the canvas.
 - Apply one of **24 website themes** with paired light and dark palettes. Change just the colors to keep your typography and spacing.
+- New Tailwind galleries and team sections keep space between cards, even when names or captions are short. The split hero in vanilla HTML keeps its heading, description and actions in reading order.
 - Run offline checks for overflow, contrast, missing images and broken page anchors. Inspect a specific section when a check flags a problem.
 - Make a checkpoint before a redesign, compare the changes and restore the website in one undoable step. Checkpoints last for the sharing session. Save an `.amg` file to keep your work.
 
@@ -47,6 +48,12 @@ Sharing starts off. Both endpoints use the same permissions and session token. A
 - An editing client can [import media, update page properties, save the open project and export HTML or a ZIP](../../mcp.md#build-and-export-without-file-dialogs). **Review edits** asks for approval. **YOLO mode** can write files immediately, including exports to Downloads.
 - Deleting media from an `.amg` project no longer prevents the next save. Asset pickers, web results and Google Fonts adjust the number of cards per page when you resize the window.
 - Single-file exports embed project fonts and bundled icon fonts. Tabs keep one widget ID and leave the editor’s default-tab setting out of the HTML. Tablet previews keep their requested width on Windows.
+
+## Upgrading from 2.0
+
+Open your existing `.amg` project from the recent projects list. It needs no conversion. Amagon keeps your editor appearance and tour progress. To replay the sample, choose **Global Settings → General → Explore MCP**.
+
+The standard endpoint still accepts all 2.0 tools. Compact mode is optional. Each new sharing session gets a fresh token, so copy the new configuration before reconnecting.
 
 ## Downloads
 
