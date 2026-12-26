@@ -877,6 +877,26 @@ test("compact visual audits measure responsive columns and isolate a regression 
     expect((await call("visual_audit", { viewport: "mobile", theme: "light", id: heading })).reports)
       .toMatchObject([{ findings: expect.arrayContaining([expect.objectContaining({ code: "long_heading" })]) }]);
     await edit("undo");
+    // The dimensions can be correct while the compositor still shows the top
+    // of the page. Inspect the pixels from a distinctive block below the fold.
+    const panel = await edit("add_block", { type: "paragraph", props: { text: "Scroll target" },
+      styles: { height: "1100px", backgroundColor: "#00dd00", color: "#000000" } });
+    const [panelId] = z.array(z.string()).parse(panel.added);
+    const scrolled = await client.callTool({ name: "visual_audit", arguments: {
+      viewport: "mobile", theme: "light", id: panelId, screenshot: true,
+    } });
+    const frame = scrolled.content.find(c => c.type === "image");
+    if (!frame || frame.type !== "image") throw new Error("Missing scrolled preview");
+    const green = await app.evaluate(({ nativeImage }, data) => {
+      const pixels = nativeImage.createFromBuffer(Buffer.from(data, "base64")).toBitmap();
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] < 32 && pixels[i + 1] > 190 && pixels[i + 2] < 32) count++;
+      }
+      return count / (pixels.length / 4);
+    }, frame.data);
+    expect(green).toBeGreaterThan(0.95);
+    await edit("undo");
     const added = await edit("add_block", { type: "paragraph", props: { text: "A regression" },
       styles: { width: "1400px", backgroundColor: "#ffffff", color: "#eeeeee" } });
     const [id] = z.array(z.string()).parse(added.added);

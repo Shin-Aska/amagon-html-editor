@@ -8,12 +8,12 @@ import { loadPreview, withPreviewWindow } from "./preview";
 type Theme = "light" | "dark" | "device";
 type Viewport = "mobile" | "tablet" | "desktop";
 type Finding = { code: string; severity: "error" | "warning"; message: string; marker?: string };
-type Measure = { target?: string; theme: Theme; limit: number };
+type Measure = { target?: string; theme: Theme; limit: number; capture?: boolean };
 type Layout = { marker: string; items: number; columns: number };
 type VisibleImage = { marker?: string; source: string; alt: string };
 
 /** Self-contained. Only this bundled function and primitive options enter Chromium's isolated world. */
-export async function measurePage({ target, theme, limit }: Measure) {
+export async function measurePage({ target, theme, limit, capture }: Measure) {
   document.documentElement.dataset.pageTheme = theme;
   const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   const documentRoot = document.documentElement;
@@ -59,6 +59,12 @@ export async function measurePage({ target, theme, limit }: Measure) {
   if (!settled) report(root, "loading", "Fonts or images are still loading. Repeat this measurement.");
   if (target) {
     root.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    await frame();
+  }
+  if (capture) {
+    // Animation frame callbacks precede paint. Allow a complete paint cycle after
+    // a scroll or theme change before capturePage reads the compositor surface.
+    await frame();
     await frame();
   }
   const area = root.getBoundingClientRect();
@@ -206,7 +212,9 @@ export async function visualAudit(input: AuditInput, doc: BrowserDocument, sessi
         { cssOrigin: "user" });
       const output = [];
       for (const theme of modes) {
-        const { clip, findings, layouts, artwork, anchors, ...measured } = await evaluate(win, { target, theme, limit: input.limit ?? 12 });
+        const { clip, findings, layouts, artwork, anchors, ...measured } = await evaluate(win, {
+          target, theme, limit: input.limit ?? 12, capture: input.screenshot && !image,
+        });
         if (measured.computed) measured.computed.fontFamily = portableText(measured.computed.fontFamily);
         for (const href of anchors) if (matchedAnchors.size < 8) matchedAnchors.add(portableText(href));
         const items = findings.map(({ marker, ...item }) => ({
