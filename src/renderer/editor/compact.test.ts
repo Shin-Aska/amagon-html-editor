@@ -218,6 +218,31 @@ describe("native design actions", () => {
     await run("undo");
     expect(editor().blocks).toEqual([]);
   });
+  it.each(["team-3-col", "gallery-grid", "features-3-col", "process-3-steps"])(
+    "keeps the gutters between Tailwind cards in %s", async template => {
+      project().updateSettings({ framework: "tailwind" });
+      await run("create_section", { template });
+      const html = blockToHtml(editor().blocks, { framework: "tailwind" });
+      for (const cls of ["grid-cols-1", "md:grid-cols-2", "lg:grid-cols-3", "gap-6"]) expect(html).toContain(cls);
+      expect(html).not.toMatch(/-mx-2|(?:md|lg):w-\d+\/12/);
+    },
+  );
+  it.each([1, 2])("keeps a short Tailwind team of %i free of empty tracks", async count => {
+    project().updateSettings({ framework: "tailwind" });
+    const people = Array.from({ length: count }, (_, i) => ({ title: "Writer " + i }));
+    await run("create_section", { template: "team-3-col", items: people });
+    const html = blockToHtml(editor().blocks, { framework: "tailwind" });
+    expect(html).toContain("grid-cols-1");
+    expect(html.includes("md:grid-cols-2")).toBe(count === 2);
+    expect(html).not.toContain("lg:grid-cols-3");
+  });
+  it("stacks the split hero copy in vanilla HTML without Bootstrap utilities", async () => {
+    project().updateSettings({ framework: "vanilla" });
+    await run("create_section", { template: "hero-split" });
+    const [text, art] = editor().blocks[0].children[0].children[0].children;
+    expect(text.styles).toMatchObject({ flexDirection: "column", flexWrap: "nowrap", alignItems: "stretch" });
+    expect(art.styles).not.toHaveProperty("flexDirection");
+  });
   it("uses supplied carousel slides as a complete list, with asset checks, media lookup and one undo", async () => {
     const template = "testimonial-slider";
     const slots = await run("inspect_template", { template });

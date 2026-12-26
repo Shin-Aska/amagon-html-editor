@@ -201,7 +201,20 @@ function styleSection(nodes: Block[], template: Section["template"]) {
       if (node.props.level === 4) node.props.level = 3;
     }
     if (template === "navbar-branded" && node.type === "container") node.styles.flexWrap = "wrap";
-    if (node.type === "row") node.classes = node.classes.map(c => c === "g-5" ? "g-4" : c);
+    if (node.type === "row") {
+      node.classes = node.classes.map(c => c === "g-5" ? "g-4" : c);
+      // A Tailwind flex row sizes short cards by their content and drops the gap.
+      // Let the row own the tracks so the original gutters survive at every width.
+      if (framework === "tailwind" && ["team-3-col", "gallery-grid", "features-3-col", "process-3-steps"].includes(template)) {
+        node.classes.push("row-cols-1");
+        if (node.children.length >= 2) node.classes.push("row-cols-md-2");
+        if (node.children.length >= 3) node.classes.push("row-cols-lg-3");
+        for (const column of node.children) column.classes = column.classes.filter(c => !c.startsWith("col-"));
+      }
+    }
+    if (framework === "vanilla" && node.type === "column" && node.classes.includes("flex-column")) {
+      Object.assign(node.styles, { flexDirection: "column", flexWrap: "nowrap", alignItems: "stretch" });
+    }
     if (framework === "vanilla" && (node.type === "row" || node.type === "pricing-table")) {
       const min = template === "logo-cloud" ? 9 : template === "stats-4-up" ? 14 : node.children.length === 2 ? 24 : 17;
       Object.assign(node.styles, { display: "grid", gap: "1.25rem",

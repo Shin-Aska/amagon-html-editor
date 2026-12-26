@@ -1028,6 +1028,20 @@ for (const framework of ["bootstrap-5", "tailwind", "vanilla"]) {
           await edit("set_responsive_layout", { ...layout.input.args, id: row!.ref });
         }
         const reports = await audit("recipe-" + id, sectionId);
+        if (["gallery", "team-credits", "features", "process"].includes(id)) {
+          const items = id === "gallery" || id === "team-credits" ? 6 : 3;
+          const tablet = framework === "bootstrap-5" && id !== "gallery" ? 3 : 2;
+          for (const { viewportName, layouts } of reports) {
+            const columns = viewportName === "mobile" ? 1 : viewportName === "tablet" ? tablet : 3;
+            expect.soft(layouts, id + " " + viewportName).toContainEqual({ items, columns });
+          }
+        }
+        if (id === "split-hero" && framework === "vanilla") {
+          // The heading, description and actions must not form a wrapping row.
+          for (const { viewportName, layouts } of reports) {
+            expect.soft(layouts, id + " " + viewportName).toEqual([{ items: 2, columns: viewportName === "desktop" ? 2 : 1 }]);
+          }
+        }
         if (id === "team-speakers" || id === "team-text") {
           for (const { viewportName, layouts } of reports) {
             const columns = layouts?.find(l => l.items === args.items?.length)?.columns;
